@@ -203,7 +203,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .history h3, .playtest h3 { font-family: var(--serif); color: var(--gold); margin: 0 0 6px; }
 .history p { line-height: 1.55; font-size: 15px; color: var(--ink2); margin: 0; }
 .playtest label { display: block; font-size: 15px; margin: 10px 0; line-height: 1.4; }
-.playtest textarea, .copybox { display: block; width: 100%; margin-top: 6px; background: #120e0b; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 15px/1.4 var(--sans); -webkit-user-select: text; user-select: text; }
+.playtest textarea, .copybox { display: block; width: 100%; margin-top: 6px; background: #120e0b; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: 16px/1.4 var(--sans); -webkit-user-select: text; user-select: text; }
 .q { font-size: 15px; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 @media (max-width: 420px) { #title h1 { font-size: 34px; } .valve { padding: 8px 2px; } #dpad { transform: scale(.92); transform-origin: bottom left; } body.left #dpad { transform-origin: bottom right; } }
 

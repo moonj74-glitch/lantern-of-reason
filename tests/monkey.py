@@ -1,0 +1,135 @@
+"""Randomized playtester. Usage: python3 tests/monkey.py SEED [max_steps]
+Plays with random choices, random wandering, menus, puzzles, and random reloads.
+Fails on: page errors, console warnings/errors (e.g. a missing dialogue node), out-of-range values,
+a dialogue that can't be advanced, or never reaching the end screen."""
+import sys, random, time, json; sys.path.insert(0, 'tests')
+from harness import *
+from playwright.sync_api import TimeoutError as PWTimeout
+
+seed = int(sys.argv[1]); max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 2500
+rng = random.Random(seed)
+V = {'problems': [], 'reloads': 0, 'last': None, 'same': 0, 'races': 0}
+
+STATE_JS = """() => {
+  const L = window.__LR; const m = document.querySelector('#modal');
+  return { screen: L.screen, modal: m.classList.contains('open'), mcls: m.className,
+           dlg: document.querySelector('#dlg').classList.contains('open'), D: L.D,
+           S: L.S ? {trust: L.S.trust, crowd: L.S.crowd, hcrowd: L.S.hcrowd, map: L.S.map, hearing: L.S.hearing, done: !!L.S.done, x: Math.round(L.S.x), y: Math.round(L.S.y)} : null,
+           ch: [...document.querySelectorAll('#dlgChoices button')].map(b => ({id: b.dataset.cid, dis: b.disabled})),
+           next: !document.querySelector('#dlgNext').hidden, lan: !document.querySelector('#lanternBtnD').hidden,
+           cont: !document.querySelector('#continueBtn').hidden };
+}"""
+
+def step(r, s, steps):
+    pr = V['problems']
+    if s['S']:
+        v = s['S']
+        if not (0 <= v['trust'] <= 10 and 0 <= v['crowd'] <= 100 and 0 <= v['hcrowd'] <= 100):
+            pr.append(f'out of range at step {steps}: {v}')
+    sig = json.dumps([s['screen'], s['modal'], s['D'], s['ch'], s['S']])
+    V['same'] = V['same'] + 1 if sig == V['last'] else 0; V['last'] = sig
+    if V['same'] > 40 and s['dlg']:
+        pr.append(f'dialogue stuck at {s["D"]} choices={s["ch"]} next={s["next"]}'); return 'stop'
+    if s['screen'] == 'end':
+        # a finished game must survive a reload
+        r.page.reload(); r.page.wait_for_timeout(400); V['reloads'] += 1
+        if r.page.is_visible('#continueBtn') and r.page.inner_text('#continueBtn') == 'See your ending':
+            r.click('#continueBtn'); r.page.wait_for_timeout(300)
+            if r.js('() => window.__LR.screen') != 'end': pr.append('See your ending did not show the end screen')
+        else: pr.append('finished game lost its ending after reload')
+        return 'stop'
+    if s['screen'] == 'title':
+        if s['cont'] and rng.random() < 0.95: r.click('#continueBtn')
+        else:
+            r.click('#newBtn'); r.page.wait_for_timeout(100)
+            r.page.fill('#nameIn', rng.choice(['Ari', 'Zoë', "O'Neil", 'Ana-María', 'X'])); r.click('#nameGo')
+        r.page.wait_for_timeout(300); return
+    if s['screen'] == 'intro':
+        r.click('#introSkip' if rng.random() < 0.7 else '#introNext'); r.page.wait_for_timeout(150); return
+    if rng.random() < 0.012 and V['reloads'] < 12:   # reload at a random moment
+        r.page.wait_for_timeout(rng.choice([50, 400])); r.page.reload(); r.page.wait_for_timeout(400); V['reloads'] += 1; return
+    if s['modal']:
+        m = s['mcls']
+        if 'puzzle' in m:
+            if r.page.locator('#goIn').count(): r.click('#goIn')
+            elif r.page.locator('.valve').count():
+                if rng.random() < 0.25:
+                    for k, on in {'N': True, 'W': True, 'E': False}.items():
+                        if ('open' in (r.page.locator(f'.valve[data-v="{k}"]').get_attribute('class') or '')) != on: r.click(f'.valve[data-v="{k}"]')
+                    r.click('#lever')
+                elif rng.random() < 0.15: r.click('#modalClose')
+                else:
+                    r.click(f'.valve[data-v="{rng.choice("NWE")}"]')
+                    if rng.random() < 0.4: r.click('#lever')
+            else:
+                opts = r.page.locator('.opts .choice')
+                if opts.count() and rng.random() < 0.85: opts.nth(rng.randrange(opts.count())).click(timeout=1500)
+                else: r.click('#modalClose')
+        elif 'journal' in m and rng.random() < 0.5:
+            tabs = r.page.locator('.tab'); tabs.nth(rng.randrange(tabs.count())).click(timeout=1500)
+        elif 'settings' in m and rng.random() < 0.15 and r.page.locator('#toTitle').count():
+            r.click('#toTitle')
+        else:
+            r.click('#modalClose')
+        r.page.wait_for_timeout(60); return
+    if s['dlg']:
+        if s['D'] and s['D']['typing']: r.click('#dlgText'); return
+        if s['lan'] and rng.random() < 0.3: r.click('#lanternBtnD'); return
+        if rng.random() < 0.02: r.click('#menuBtn'); return   # open settings mid-conversation
+        enabled = [c['id'] for c in s['ch'] if not c['dis']]
+        if enabled:
+            r.click(f'#dlgChoices button[data-cid="{rng.choice(enabled)}"]'); r.page.wait_for_timeout(30); return
+        if s['ch']: pr.append(f'all choices disabled at {s["D"]}'); return 'stop'
+        if s['next']: r.click('#dlgNext'); r.page.wait_for_timeout(20); return
+        r.page.wait_for_timeout(80); return
+    if s['screen'] != 'world':
+        r.page.wait_for_timeout(100); return
+    x = rng.random(); late = steps > max_steps * 0.6
+    if x < 0.08: r.click('#lanternBtn')
+    elif x < 0.11: r.click('#journalBtn')
+    elif x < 0.12: r.click('#menuBtn')
+    elif x < 0.14: r.page.mouse.click(rng.randrange(20, 360), rng.randrange(120, 600))
+    else:
+        ents = r.js('() => window.__LR.ents()'); hidden = r.js('() => window.__LR.hiddenEnts()')
+        if s['S']['map'] == 'station' and rng.random() < 0.25: target = 'exit'
+        elif late and 'hale' in ents and rng.random() < 0.5: target = 'hale'
+        else:
+            pool = ents + hidden; target = rng.choice(pool) if pool else None
+        if target:
+            if target in hidden and not r.js('() => window.__LR.lantern()'): r.click('#lanternBtn')
+            r.js(f"() => window.__LR.walkTo('{target}')")
+            for _ in range(80):
+                r.page.wait_for_timeout(100)
+                if not r.js('() => window.__LR.walking()'): break
+            r.page.wait_for_timeout(150)
+            s2 = r.js(STATE_JS)
+            if s2['screen'] == 'world' and not s2['dlg'] and not s2['modal'] and rng.random() < 0.6:
+                r.page.keyboard.press('Space')
+    r.page.wait_for_timeout(30)
+
+with sync_playwright() as pw:
+    dev = rng.choice(['iPhone 13', 'iPhone SE', 'iPad Mini', None])
+    r = Run(f'M{seed}', pw=pw, device=dev)
+    warns = []
+    r.page.on('console', lambda m: warns.append(m.text) if m.type in ('warning', 'error') else None)
+    _click = r.click
+    r.click = lambda sel, timeout=1500: _click(sel, timeout=timeout)
+    t0 = time.time(); steps = 0
+    while steps < max_steps:
+        steps += 1
+        try:
+            if step(r, r.js(STATE_JS), steps) == 'stop': break
+        except PWTimeout:
+            V['races'] += 1
+            if V['races'] > 80: V['problems'].append('too many click timeouts'); break
+    end = r.js('() => window.__LR.screen') == 'end'
+    S = r.js('() => window.__LR.S')
+    missing = [w for w in warns if 'missing node' in w]
+    other = [w for w in warns if 'missing node' not in w]
+    checks = [('reached the ending', end), ('no missing dialogue nodes', not missing), ('no console warnings/errors', not other), ('no invariant problems', not V['problems'])]
+    fl = (S or {}).get('flags', {})
+    print(f'seed {seed} device {dev} steps {steps} reloads {V["reloads"]} click-races {V["races"]} {time.time()-t0:.0f}s ending={S and S.get("ending")} proposal={fl.get("proposal")} rebuild={fl.get("rebuild")} clues={S and len(S["clueOrder"])}')
+    for p in V['problems'] + missing[:5] + other[:5]: print('   ', p[:300])
+    ok = report(r, checks)
+    r.close()
+    sys.exit(0 if ok else 1)

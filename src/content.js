@@ -137,10 +137,11 @@ const spared = () => {
   if (G.has('brewery')) out.push('Hollis\u2019s brewery workers, two of whom live by the market, drank their own well water and stayed well.');
   return out.join(' ');
 };
-const caseBasis = () => { const b = [has('water') && 'who got sick', (has('brewery') || has('fishmarket') || has('crew')) && 'who didn\u2019t', has('seep') && 'what\u2019s in that cistern', has('log') && 'the broken drain above it', has('wren') && 'the water clouding after the storm'].filter(Boolean); return b.length ? b : ['what we found before the vote']; };
+const caseBasis = () => { const b = [has('water') && 'which water the sick drank', (has('brewery') || has('fishmarket') || has('crew')) && 'who stayed well', has('seep') && 'what\u2019s in the Harbor Pump\u2019s cistern', has('log') && 'the broken drain above the cistern', has('wren') && 'the water clouding after the storm'].filter(Boolean); return b.length ? b : ['what we found before the vote']; };
+const resolveV = (v) => typeof v === 'function' ? v() : v;
 const listJoin = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (a.length > 2 ? ',' : '') + ' and ' + a[a.length - 1];
 const corrNote = () => 'The sick lived near the market stink, but also near the Harbor Pump. ' + spared();
-const sparedShort = () => G.has('fishmarket') ? 'The fish-stall folk breathe the stink all day and they\u2019re fine.' : 'Hollis\u2019s people live by the market and they\u2019re fine.';
+const sparedShort = () => G.has('fishmarket') ? 'The fish-stall folk breathe the stink all day and they\u2019re fine.' : 'Two of Hollis\u2019s people live right by the market, and they\u2019re fine.';
 
 /* ---------- Dialogue and debate script ----------
    Node: { sp, t, next | ch | end, fx, crowd, lantern:{words,note} }
@@ -264,7 +265,7 @@ const NODES = {
         fx: () => G.set('belief', 'dismissed'),
         why: { tone: 'ok', t: 'Maybe you’re right. But right now you haven’t checked anything, so this is a guess too, just a different one.' } },
     ] },
-  'oren.miasma3': { sp: 'oren', t: 'Let’s see what the stall-keepers say, then.', end: true },
+  'oren.miasma3': { sp: 'oren', t: () => has('fishmarket') ? 'Let’s go over what the stall-keepers told us, then.' : 'Let’s see what the stall-keepers say, then.', end: true },
   'oren.reasoned': { sp: 'oren', t: 'Huh. You’re right. Then Eudora was wrong about this one? ...Write that down. She’d want you to.', end: true },
 
   'oren.rev.accepted': { key: true, sp: 'oren', t: () => 'Wait. ' + sparedShort() + ' And most of the sick households drink Harbor water. So... it’s not the air?',
@@ -445,7 +446,7 @@ const NODES = {
       { id: 'go', t: 'I’m ready. Begin the hearing.', if: () => f('metSabine'), go: 'hale.confirm' },
       { id: 'no', t: 'Not yet.', go: null },
     ] },
-  'hale.confirm': { sp: 'narr', t: 'Once the hearing begins, you can’t gather more evidence. Your journal has everything you’ve found, if you want to look it over first.',
+  'hale.confirm': { sp: 'narr', t: 'Once the hearing begins, you can’t go back out to look for more evidence. Your journal has everything you’ve found, if you want to look it over first.',
     ch: [
       { id: 'go', t: 'Begin the hearing.', go: 'hear.0', fx: () => G.startHearing() },
       { id: 'no', t: 'Not yet. I’ll look around more.', go: null },
@@ -508,9 +509,9 @@ const NODES = {
   'hear.3': { sp: 'gorran', crowd: true, t: () => f('grantedCarrier') ? 'At the harbor you said they might carry it without being sick. So which is it?' : 'Maybe they carry it without getting sick themselves!',
     ch: [
       { id: 'grantt', tag: 'Concede', if: () => has('water') && (has('firstcase') || has('wren') || has('log')), go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4',
-        t: () => 'It’s possible, and it could play some part. But the sick sort by water, not by who met a Vessari: 26 of 31 sick households drink Harbor water. And the trouble started before they came.' + (has('wren') || has('log') ? ' The Harbor water went cloudy after the storm, two weeks before they docked.' : '') + (has('firstcase') ? ' Tobin’s boy was sick four days before they arrived.' : ''),
+        t: () => 'It’s possible, and it could play some part. But what the sick share is the water: 26 of 31 sick households drink Harbor water. And the trouble started before they came.' + (has('wren') || has('log') ? ' The Harbor water went cloudy after the storm, two weeks before they docked.' : '') + (has('firstcase') ? ' Tobin’s boy was sick four days before they arrived.' : ''),
         fx: () => { G.crowd(12); G.trust(1); },
-        why: { tone: 'good', t: 'You granted the possibility without pretending to rule it out, and showed where the evidence points: the sickness follows the water, and it started before the ship.' } },
+        why: { tone: 'good', t: 'You granted the possibility without pretending to rule it out, and showed where the evidence points: the sickness follows the water, and the trouble began before the ship.' } },
       { id: 'grantw', tag: 'Concede', if: () => has('water') && !(has('firstcase') || has('wren') || has('log')), t: 'It’s possible. But the sick sort by water: 26 of 31 sick households drink from the Harbor Pump, and none from Rope Street. That doesn’t rule out spread between people, but it points at the water.', go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4',
         fx: () => { G.crowd(10); G.trust(1); },
         why: { tone: 'good', t: 'You granted the possibility, checked it against the ledger, and claimed only what the pattern shows. It doesn’t settle how the water went bad, but the sickness follows the water.' } },
@@ -546,12 +547,12 @@ const NODES = {
   'hear.5': { key: true, sp: 'narr', crowd: true, t: 'The square goes quiet. Everyone is waiting to hear what you would actually do.',
     ch: [
       /* strong evidence */
-      { id: 'act', tag: 'Propose', if: () => ev() === 'strong', t: 'The evidence points clearly at the Harbor Pump: most of the sick drink from it, people nearby who drink other water stay well, and its cistern sits under a broken drain. Close it tonight, send Harbor households to the Rope Street Well, and fix the drain. Then watch the counts, to see if we’re right.', go: 'hear.6',
+      { id: 'act', tag: 'Propose', if: () => ev() === 'strong', t: 'The evidence points clearly at the Harbor Pump: most of the sick drink from it, people nearby who drink other water stay well, and its cistern sits under a broken drain. Close it tonight, send Harbor households to the Rope Street Well, and keep it closed until its water is checked. Then watch the counts, to see if we’re right.', go: 'hear.6',
         fx: () => { G.crowd(12); G.trust(1); G.set('proposal', 'act'); G.note('proportion', 'With several kinds of evidence agreeing, you proposed closing the Harbor Pump, a cheap and reversible step, and watching the counts to check yourself.'); },
         why: { tone: 'good', t: 'Several independent kinds of evidence agree, the action is cheap and reversible, and you built in a way to find out if you’re wrong.' } },
       { id: 'hedgeS', tag: 'Propose', if: () => ev() === 'strong', t: 'We can’t be certain. Boil drinking water and keep investigating before we close anything.', go: 'hear.6',
         fx: () => { G.crowd(4); G.set('proposal', 'cautious'); G.note('proportion', 'You had strong, agreeing evidence against the Harbor Pump, but proposed only boiling water. Caution has costs too.'); },
-        why: { tone: 'ok', t: 'Honest caution, and boiling helps. But you had strong, agreeing evidence and a cheap, safe step: other wells are a short walk away. Boiling only works if every household does it every time. A rope on the pump doesn\u2019t depend on that.' } },
+        why: { tone: 'ok', t: 'Honest caution, and boiling helps. But you had strong, agreeing evidence and a cheap, safe step: other wells are a short walk away. Boiling protects only the households that do it, every time. Closing the pump asks much less of each of them.' } },
       { id: 'proved', tag: 'Propose', if: () => ev() === 'strong', t: 'I’ve proved the Harbor Pump is the cause. Close it.', go: 'hear.6',
         fx: () => { G.crowd(8); G.trust(-2); G.set('proposal', 'overclaim'); G.note('proportion', 'You had strong evidence and the right action, but claimed proof. Strong evidence isn’t proof.'); },
         why: { tone: 'bad', t: 'The action is right; the claim isn’t. Strong evidence isn’t proof, and if anything complicates the story later, "I proved it" will be quoted back at you.' } },
@@ -561,7 +562,7 @@ const NODES = {
         why: { tone: 'good', t: 'Your confidence matches your evidence, and your action matches the stakes: a cheap, reversible step while you learn more.' } },
       { id: 'hedgeM', tag: 'Propose', if: () => ev() === 'some', t: 'We don’t know the cause yet. Boil drinking water and keep investigating.', go: 'hear.6',
         fx: () => { G.crowd(6); G.set('proposal', 'cautious'); G.note('proportion', 'Your evidence leaned toward the Harbor Pump. You proposed boiling water while investigating, a defensible but slower choice.'); },
-        why: { tone: 'ok', t: 'Defensible: boiling kills germs, the likeliest cause here, wherever they come from. But your evidence did point somewhere, and closing that pump would have cost little.' } },
+        why: { tone: 'ok', t: 'Defensible: boiling kills germs, a common cause of sickness like this, wherever they come from. But your evidence did point somewhere, and closing that pump would have cost little.' } },
       { id: 'definite', tag: 'Propose', if: () => ev() === 'some', t: 'The Harbor Pump is definitely the cause. Close it.', go: 'hear.6',
         fx: () => { G.crowd(6); G.trust(-2); G.set('proposal', 'overclaim'); G.note('proportion', 'Your evidence leaned toward the Harbor Pump, but you called it definite.'); },
         why: { tone: 'bad', t: 'Your evidence leans that way; it doesn’t settle it. Saying "definitely" spends trust you may need later.' } },
@@ -601,40 +602,44 @@ const NODES = {
   'rebuild': { ckpt: true, sp: 'narr', t: () => (G.f('votePassed') ? 'Shamed in public, the council releases a small fund for Lowmarket.' : 'The hearing is over, but Lowmarket still needs help. Sabine has scraped together a little money.') + ' It will cover one of these, not all three.' + (G.f('promisedBoard') ? ' At the hearing you promised the case counts would be posted every day. Whatever you fund, people will hold you to that.' : '') + ' Volunteers ask you where to start.',
     ch: [
       { id: 'repair', tag: 'Rebuild', t: 'Repair the broken drain and clean out the cistern.', go: 'rebuild.r', fx: () => G.set('rebuild', 'repair'),
-        why: { tone: 'trade', t: 'Fixing the drain removes the most likely source of the trouble, and puts out-of-work dockhands to work. It spends the whole fund: no public record of cases, and nothing for the Academy’s old promise.' } },
+        why: { tone: 'trade', t: 'Fixing the drain stops runoff from reaching the cistern that feeds the Harbor Pump, and puts out-of-work dockhands to work. It spends the whole fund: no proper public record of cases, and nothing for the Academy’s old promise.' } },
       { id: 'board', tag: 'Rebuild', t: 'Set up a public Case Board at the fountain, kept by Sabine. Every case posted daily, open to anyone.', go: 'rebuild.b', fx: () => G.set('rebuild', 'board'),
         why: { tone: 'trade', t: 'A public count lets anyone check whether things are improving, and whether you were wrong. It leaves the drain broken for now.' } },
       { id: 'academy', tag: 'Rebuild', t: 'Open the Academy’s lecture room at the foot of the hill, free to anyone in Lowmarket.', go: 'rebuild.a', fx: () => G.set('rebuild', 'academy'),
         why: { tone: 'trade', t: 'It answers Lowmarket’s oldest complaint, that the Academy never came down the hill, and gives people a place to reason things through themselves. It leaves the drain broken, and to some it looks like the council’s old priorities.' } },
     ] },
-  'rebuild.r': { sp: 'narr', t: 'Gorran turns up with a crew of out-of-work dockhands before you’ve finished asking. By midweek they’re up on the waterworks roof.', next: 'epi' },
-  'rebuild.b': { sp: 'narr', t: 'A slate board goes up beside the fountain. Sabine chalks the first columns herself: street, pump, new cases.', next: 'epi' },
+  'rebuild.r': { sp: 'narr', t: 'Gorran turns up with a crew of out-of-work dockhands before you’ve finished asking. By the next morning they’re up on the waterworks roof.', next: 'epi' },
+  'rebuild.b': { sp: 'narr', t: 'A slate board goes up beside the fountain. Sabine chalks the first columns herself: street, pump, new cases. Then she copies in every day from her ledger, back to Tobin\u2019s boy.', next: 'epi' },
   'rebuild.a': { sp: 'narr', t: 'The lecture room at the foot of the hill is swept out and its door propped open. A hand-lettered sign: FREE. ALL WELCOME. QUESTIONS ESPECIALLY.', next: 'epi' },
 
   /* ===== Epilogue ===== */
   'epi': { ckpt: true, sp: 'narr', t: 'One week later.', next: 'epi.rb' },
   'epi.rb': { sp: 'narr', t: () => G.rebuildOutcome(), next: () => G.epilogueNode() },
 
-  'epi.closed': { sp: 'hale', t: 'Cases were already falling before your rope went up on that pump. Your pump story was wrong all along!', next: 'epi.closedB' },
-  'epi.closedB': { sp: () => f('rebuild') === 'academy' ? 'fenn' : 'sabine',
-    t: () => ({
-      board: 'He’s right about the first part. The board shows it: fewer new cases on the first two mornings, before the rope went up. The Harbor streets have dropped most since then. But it’s one week of chalk.',
-      repair: 'He’s right about the first part. My ledger shows cases falling before the rope went up. There have been fewer still since the drain was fixed, but I can’t tell you how much of that is the drain.',
-      academy: 'We did this one at question night. Cases falling first tells you they were falling. It doesn’t tell you why.',
+  'epi.closed': { sp: 'hale', t: () => (f('proposal') === 'overclaim' ? 'You told this square you were sure. ' : '') + 'Cases were already falling before your rope went up on that pump. Your pump story was wrong all along!', next: 'epi.closedB' },
+  'epi.closedB': { sp: () => f('rebuild') === 'academy' && f('fennCorrected') ? 'fenn' : 'sabine',
+    t: () => resolveV({
+      board: 'He’s right about the first part. I copied my ledger onto the board, so anyone can check: new cases were already dropping in the days before the rope went up. They’ve dropped most on the Harbor streets since. But it’s one week of chalk.',
+      repair: 'He’s right about the first part. My ledger shows cases falling before the rope went up, and fewer still since. Nobody’s been drinking from that pump, so the new drain can’t take the credit. How much the rope can, one week won’t tell us.',
+      academy: () => (f('fennCorrected') ? 'We did this one at question night. ' : 'He’s right about the first part. ') + 'Sabine’s ledger shows cases falling before the rope went up. But falling first tells you they were falling. It doesn’t tell you why.',
     }[f('rebuild')] || 'He’s right that the counts were falling before the closing. My ledger shows it.'), next: 'epi.closedC' },
   'epi.closedC': { sp: 'narr', key: true, t: 'Half the square turns to look at you.',
     ch: [
-      { id: 'limit', tag: 'Concede', t: () => 'He’s right that the decline started first, so I can’t claim the closing ended it. But the case against the Harbor Pump never rested on the decline. It rested on ' + listJoin(caseBasis()) + '. ' +
+      { id: 'limit', tag: 'Concede', t: () => 'He’s right that the decline started first, so I can’t claim the closing ended it. ' +
+          (ev() === 'thin'
+            ? 'And honestly, I closed that pump on a guess. A falling count can’t make that guess right, or wrong. Sabine’s ledger might, if we ask who’s sick and which water they drink. '
+            : 'But the case against the Harbor Pump never rested on the decline. It rested on ' + listJoin(caseBasis()) + '. ' +
+              (f('proposal') === 'overclaim' ? 'I was wrong to call it certain, though. The evidence pointed there; it never proved it. ' : '')) +
           ({ board: 'The board will tell us more each week. If it starts pointing somewhere else, I’ll say so.',
-             repair: 'That evidence is why we fixed the drain. If cases come back with the drain fixed, we’ll know we missed something.',
-             academy: 'Anyone at question night can check that reasoning for themselves, and I hope they do.' }[f('rebuild')] || ''), go: 'epi.oren',
-        fx: () => { G.set('epiHonest'); G.note('concede', 'A week later, Hale pointed out that cases were falling before the pump closed. You granted it, and showed that your case had never rested on that decline.'); },
-        why: { tone: 'good', t: 'You granted what’s true, refused to claim more than you could, and showed that your case never depended on the decline. You also said what would change your mind.' } },
+             repair: 'The pump stays closed until its water is checked. If cases come back anyway, we’ll know we missed something.',
+             academy: 'Anyone at question night can check that reasoning, and if the counts start pointing somewhere else, I want to hear it.' }[f('rebuild')] || ''), go: 'epi.oren',
+        fx: () => { G.set('epiHonest'); G.note('concede', ev() === 'thin' ? 'A week later, Hale pointed out that cases were falling before the pump closed. You granted it, and admitted you had closed the pump on a guess.' : 'A week later, Hale pointed out that cases were falling before the pump closed. You granted it, and showed that your case had never rested on that decline.'); },
+        why: { tone: 'good', t: 'You granted what’s true and claimed no more than you could. The decline’s timing can’t settle the cause in either direction, so you pointed back to what can, and said what would change your mind.' } },
       { id: 'ended', t: 'No, closing the pump is what ended it.', go: 'epi.oren',
         fx: () => G.note('posthoc', 'A week later, you claimed that closing the pump ended the sickness because cases fell afterward, even though they had started falling before. That’s the same mistake as Hale’s, pointed the other way.'),
         why: { tone: 'bad', t: 'That’s Hale’s mistake pointed the other way: after the rope, therefore because of the rope. Outbreaks often fade on their own.' } },
       { id: 'cave', t: 'Then maybe it wasn’t the pump after all.', go: 'epi.oren',
-        why: { tone: 'bad', t: 'Over-correcting. The timing of the decline doesn’t erase the evidence that pointed at the pump in the first place.' } },
+        why: { tone: 'bad', t: 'Over-correcting. A decline that started early can’t clear the pump, any more than a decline afterward could convict it. That question goes back to who got sick and what they drank.' } },
     ] },
   'epi.cautious': { sp: 'sabine', t: () => 'Cases are slowing in the houses that boil their water. But the Harbor households are still the worst, by far.' +
       ({ board: ' The board shows it to anyone who looks.', repair: ' The drain’s been fixed since midweek, and Harbor streets are a little better. Too early to say why.', academy: ' People at the lecture room spotted it in my ledger before I did.' }[f('rebuild')] || ''),
@@ -644,7 +649,7 @@ const NODES = {
       { id: 'still', t: 'We still can’t be sure of anything.', go: 'epi.oren',
         why: { tone: 'ok', t: 'True, but not useful. You don’t need certainty to follow the strongest lead you have.' } },
     ] },
-  'epi.wait': { sp: 'sabine', t: () => (f('rebuild') === 'repair' ? 'The Harbor Pump stayed open, though the drain was fixed by midweek. Eleven new households this week, nearly all on Harbor water, most of them sick before the fix.' : 'Nothing changed at the pump, so nothing improved. Eleven new households this week, nearly all on Harbor water.') +
+  'epi.wait': { sp: 'sabine', t: () => (f('rebuild') === 'repair' ? 'The Harbor Pump stayed open, though the drain was fixed by midweek. Eleven new households this week, fewer than the week before, but nearly all on Harbor water, most of them sick before the fix.' : 'Nothing changed at the pump. Eleven new households this week, fewer than the week before, but nearly all on Harbor water.') +
       ({ board: ' The board shows it, street by street.', academy: ' Wren’s mother has stopped letting anyone in her house drink it.' }[f('rebuild')] || ''),
     ch: [
       { id: 'own', tag: 'Revise', t: 'I was wrong to wait. Close the Harbor Pump until its water tests clean, and boil everything else.', go: 'epi.oren', fx: () => { G.set('epiHonest'); G.set('pumpWeek', 'harborClosed'); },
@@ -659,11 +664,11 @@ const NODES = {
       { id: 'harder', t: 'Then guard every pump.', go: 'epi.oren', fx: () => G.set('pumpWeek', 'allGuarded'),
         why: { tone: 'bad', t: 'Doubling down on a response the evidence never supported. The new numbers point at one pump, not all of them.' } },
     ] },
-  'epi.failed': { sp: 'sabine', t: () => 'The Vessari ship sailed a week ago. The sickness didn’t sail with it. Eleven new households this week, nearly all on Harbor water.' + (f('rebuild') === 'repair' ? ' Most fell sick before Gorran’s crew fixed the drain.' : ''), next: 'epi.failed2' },
+  'epi.failed': { sp: 'sabine', t: () => 'The Vessari ship sailed a week ago. The sickness didn’t sail with it. Eleven new households this week, fewer than the week before, but nearly all on Harbor water.' + ({ repair: ' Most fell sick before Gorran’s crew fixed the drain.', board: ' The board shows it, street by street.', academy: ' People at the lecture room worked that out from my ledger.' }[f('rebuild')] || ''), next: 'epi.failed2' },
   'epi.failed2': { sp: 'oren', t: 'Expelling them didn’t stop it. And we couldn’t make anyone see that coming.',
     ch: [
-      { id: 'own', tag: 'Revise', t: 'Expelling them didn’t stop the sickness. We still need to follow the evidence, and I didn’t make that case well enough. Next time we bring it sooner, and we treat people’s grievances as real.', go: 'epi.oren', fx: () => G.set('epiHonest'),
-        why: { tone: 'good', t: 'You said exactly what the week showed: Hale’s promise failed. That doesn’t settle every question, so you went back to the evidence, and took the lesson without pretending you’d won.' } },
+      { id: 'own', tag: 'Revise', t: 'Expelling them didn’t stop the sickness, and Sabine’s new count points toward the Harbor water. Let’s take that back to the square: boil the water, and ask again to close the Harbor Pump. I didn’t make the case well enough the first time.', go: 'epi.oren', fx: () => G.set('epiHonest'),
+        why: { tone: 'good', t: 'You said exactly what the week showed: Hale’s promise failed. That doesn’t prove what did cause it, so you went back to the evidence and the next step, and owned your part without pretending you’d won.' } },
       { id: 'blame', t: 'They wouldn’t listen to reason.', go: 'epi.oren',
         why: { tone: 'bad', t: 'Some of them wouldn’t. But the hearing was also lost on choices you made. Blaming the audience teaches you nothing for the next one.' } },
     ] },

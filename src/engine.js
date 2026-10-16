@@ -29,13 +29,22 @@ function newState(name) {
   return { v: 1, name: name || 'Ari', map: 'district', x: 20 * T + 16, y: 7 * T + 26, dir: 'd',
     flags: {}, clues: {}, clueOrder: [], notes: {}, noteOrder: [], picked: {},
     trust: 3, crowd: 35, hcrowd: 30, bond: 0, scene: null, hearing: false, done: false,
-    stats: { good: 0, ok: 0, bad: 0 }, started: Date.now() };
+    stats: { good: 0, ok: 0, bad: 0 }, started: Date.now(), tm: newTm() };
+}
+function newTm() { return { walk: 0, talk: 0, menu: 0, idle: 0, since: 0, gap: 0, toHearing: 0, hints: 0, tabs: {}, resumes: 0 }; }
+function tmProgress() { if (!S) return; const t = S.tm || (S.tm = newTm()); if (t.since > t.gap) t.gap = t.since; t.since = 0; }
+function tmTick(dt) {
+  if (!S || S.done || screen !== 'world') return;
+  const t = S.tm || (S.tm = newTm());
+  const k = D ? 'talk' : modalOpen() ? 'menu' : moving ? 'walk' : 'idle';
+  t[k] += dt; t.since += dt;
+  if (!S.hearing) t.toHearing += dt;
 }
 let saveTimer = 0;
 function save() {
   if (!S) return;
   let out = S;
-  if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; }
+  if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; if (S.tm) out.tm = S.tm; }
   const prev = lsGet(GKEY);
   if (prev) lsSet(BKEY, prev);
   lsSet(GKEY, out);
@@ -50,7 +59,7 @@ function loadSave() {
 
 /* ---------------- audio ---------------- */
 let AC = null;
-function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } } if (AC && AC.state !== 'running' && AC.state !== 'closed') { try { AC.resume(); } catch (e) { /* ignore */ } } return AC; }
 function tone(freq, dur, type = 'sine', vol = 0.2, when = 0) {
   if (!SET.sound) return; const a = ac(); if (!a) return;
   const t0 = a.currentTime + when; const o = a.createOscillator(); const g = a.createGain();
@@ -236,16 +245,16 @@ function has(id) { return !!(S && S.clues[id]); }
 const G = window.G = {
   get name() { return S.name; },
   f, has,
-  set(k, v = true) { S.flags[k] = v; occDirty = true; saveSoon(); },
+  set(k, v = true) { if (S.flags[k] !== v) tmProgress(); S.flags[k] = v; occDirty = true; saveSoon(); },
   clue(id) {
     if (S.clues[id] || !CLUES[id]) return;
-    S.clues[id] = true; S.clueOrder.push(id); SFX.clue();
+    S.clues[id] = true; S.clueOrder.push(id); SFX.clue(); tmProgress();
     toast('Evidence: ' + CLUES[id].name, 'clue'); saveSoon();
   },
   note(id, ex) {
     if (!NOTES[id]) return;
     const fresh = !S.notes[id];
-    if (fresh) { S.notes[id] = []; S.noteOrder.push(id); }
+    if (fresh) { S.notes[id] = []; S.noteOrder.push(id); tmProgress(); }
     if (ex && !S.notes[id].includes(ex)) S.notes[id].push(ex);
     if (fresh) { SFX.note(); toast('New field note: ' + NOTES[id].title, 'note'); }
     saveSoon();
@@ -299,7 +308,7 @@ const G = window.G = {
     const p = f('proposal');
     if (!f('votePassed')) return 'In the shouting afterward, nobody acts on anything you proposed. The Harbor Pump stays open.';
     if (p === 'act' || p === 'precaution') return 'By nightfall a rope is tied across the Harbor Pump, and Harbor households carry their buckets to Rope Street.';
-    if (p === 'overclaim') return 'By nightfall a rope is tied across the Harbor Pump. Clerk Amberly writes one word in her book and underlines it: "proved."';
+    if (p === 'overclaim') return 'By nightfall a rope is tied across the Harbor Pump. Clerk Amberly writes down exactly what you claimed, and underlines it.';
     if (p === 'cautious') return 'Sabine’s helpers go door to door: boil the water, and care for the sick.';
     if (p === 'overreach') return 'Every pump in Lowmarket is roped off. By morning the line at the Rope Street Well, the only water left open, stretches around the block.';
     return 'Nothing changes at the Harbor Pump. People go home and drink what they always drink.';
@@ -308,10 +317,10 @@ const G = window.G = {
   rebuildOutcome() {
     const r = f('rebuild'), closed = G.pumpClosed();
     const promised = !!f('promisedBoard');
-    if (r === 'repair') return 'The drain is patched and the cistern scrubbed out. ' + (closed ? 'The Harbor Pump stays roped off until its water can be properly checked. Clear-looking water can still make people sick.' : 'Sabine has asked Harbor households to keep boiling their water until it can be properly checked.') + ' The fund is spent. There was nothing left for anything else.' +
+    if (r === 'repair') return 'The drain is patched and the cistern scrubbed out. ' + (closed ? 'The Harbor Pump stays roped off until its water can be properly checked. Clear-looking water can still make people sick.' : 'The Harbor Pump was never roped off, so Sabine is going door to door: the water may look clearer now, but clear-looking water can still make people sick. Boil it until it\u2019s been properly checked.') + ' The fund is spent. There was nothing left for anything else.' +
       (promised ? ' True to your promise, Sabine chalks each day\u2019s count on the fountain\u2019s stone rim. It\u2019s one rough column that the rain keeps washing away.' : '');
-    if (r === 'board') return 'The Case Board is the busiest spot in the square. People read it, argue over it, and correct each other.' + (promised ? ' It\u2019s the promise you made at the hearing, kept.' : '') + ' The drain above the cistern is still broken, though.' + (closed ? ' And a few Harbor households, tired of the walk, have been slipping back to the roped pump at night.' : '');
-    return 'The lecture room is full most evenings. Sabine shows people how to read her ledger, Wren comes every night, and Fenn runs a question night where rumors get traced back to whoever started them.' + (promised ? ' The daily counts you promised are read aloud there each evening, for whoever comes. Plenty of people never hear them.' : '') + ' The drain is still broken, and someone has chalked MARBLE AGAIN on the door. Some of the dockhands won\u2019t come near it.';
+    if (r === 'board') return 'The Case Board is the busiest spot in the square. People read it, argue over it, and correct each other.' + (promised ? ' It\u2019s the promise you made at the hearing, kept.' : '') + ' The drain above the cistern is still broken, though.' + (closed && f('proposal') !== 'overreach' ? ' And a few Harbor households, tired of the walk, have been slipping back to the roped pump at night.' : '');
+    return 'The lecture room is full most evenings. Sabine shows people how to read her ledger, Wren comes every night, and ' + (f('fennCorrected') ? 'Fenn runs a question night where rumors get traced back to whoever started them.' : 'there\u2019s a question night where rumors get traced back to whoever started them. Fenn sits at the back, listening.') + (promised ? ' The daily counts you promised are read aloud there each evening, for whoever comes. Plenty of people never hear them.' : '') + ' The drain is still broken, and someone has chalked MARBLE AGAIN on the door. Some of the dockhands won\u2019t come near it.';
   },
   epilogueNode() {
     if (!f('votePassed')) return 'epi.failed';
@@ -330,11 +339,11 @@ const G = window.G = {
   },
   orenClosing() {
     const e = G.ending();
-    let s = { clear: 'Lowmarket’s off the Harbor water, for now.', careful: 'Lowmarket’s careful now. That’s a start.', long: 'We lost a week. Let’s not lose another.', divided: 'We’ll do better in the next district. We have to.' }[e];
-    if (S.bond >= 2) s += ' And {name}? Thanks for not making me feel stupid about the air.';
+    let s = { clear: 'Most of Lowmarket’s off the Harbor water, for now.', careful: 'Lowmarket’s careful now. That’s a start.', long: 'We lost a week. Let’s not lose another.', divided: 'We’ll do better in the next district. We have to.' }[e];
+    if (S.bond >= 1) s += ' And {name}? Thanks for not making me feel stupid about the air.';
     if (f('page') || f('invoice')) {
-      s += ' ...Eudora’s page asked who brought the lamp oil.';
-      if (f('invoice')) s += ' And that invoice says someone ordered twelve jars of it, the day before the fire.';
+      if (f('page')) s += ' ...Eudora’s page asked who brought the lamp oil.';
+      if (f('invoice')) s += f('page') ? ' And that invoice says someone ordered twelve jars of it, the day before the fire.' : ' ...That invoice under Eudora’s bench says someone ordered twelve jars of lamp oil, the day before the fire.';
       s += ' Whoever it was, the answer’s up in the Archive Quarter.';
       if (f('rebuild') === 'academy') s += ' At least this time the Academy came down the hill.';
     } else s += ' And somewhere up the hill, someone knows what really happened to the Academy.';
@@ -345,11 +354,11 @@ const G = window.G = {
     const L = []; const p = f('proposal'), r = f('rebuild');
     L.push(f('votePassed') ? 'The Vessari stayed. The Morning Gull is still at the quay.' : 'The Vessari were expelled. The Morning Gull sailed at dawn, and the sickness stayed.');
     if (!f('votePassed')) L.push('The Harbor Pump stayed open after the vote.');
-    else L.push({ act: 'After the vote, the Harbor Pump was closed and the case counts were watched.', precaution: 'After the vote, the Harbor Pump was closed as a precaution while the search went on.', overclaim: 'After the vote, the Harbor Pump was closed. Clerk Amberly wrote down that you called it \u201cproved.\u201d', cautious: 'After the vote, Lowmarket boiled its water. The Harbor Pump stayed open.', overreach: 'After the vote, every pump was closed, and people crowded the one well left open.', wait: 'After the vote, nothing changed at the Harbor Pump.' }[p]);
+    else L.push({ act: 'After the vote, the Harbor Pump was closed and the case counts were watched.', precaution: 'After the vote, the Harbor Pump was closed as a precaution while the search went on.', overclaim: 'After the vote, the Harbor Pump was closed. Clerk Amberly wrote down that you called it certain.', cautious: 'After the vote, Sabine\u2019s helpers asked every household to boil its water. The Harbor Pump stayed open.', overreach: 'After the vote, every pump was closed, and people crowded the one well left open.', wait: 'After the vote, nothing changed at the Harbor Pump.' }[p]);
     const wk = f('pumpWeek');
     if (wk === 'harborClosed') L.push(p === 'overreach' && f('votePassed') ? 'A week later, the other pumps reopened, and only the Harbor Pump stayed closed, with someone posted beside it.' : 'A week later, the Harbor Pump was roped off until its water tests clean.');
     if (wk === 'allGuarded') L.push('A week later, every pump in Lowmarket was put under guard.');
-    L.push({ repair: 'Gorran\u2019s crew fixed the drain and cleaned the cistern. The Harbor water still has to be checked before anyone drinks it.', board: 'Sabine\u2019s Case Board stands by the fountain, open to anyone' + (f('promisedBoard') ? ', as you promised at the hearing.' : '.'), academy: 'The Academy\u2019s lecture room at the foot of the hill is open to anyone.' }[r]);
+    L.push({ repair: 'Gorran\u2019s crew fixed the drain and cleaned the cistern. Nobody has checked the Harbor water yet' + (G.pumpClosed() || f('pumpWeek') === 'harborClosed' ? ', so the pump stays roped off.' : ', and people are still drinking it.'), board: 'Sabine\u2019s Case Board stands by the fountain, open to anyone' + (f('promisedBoard') ? ', as you promised at the hearing.' : '.'), academy: 'The Academy\u2019s lecture room at the foot of the hill is open to anyone.' }[r]);
     if (f('promisedBoard') && r !== 'board') L.push(r === 'repair' ? 'You\u2019d promised daily case counts. Sabine chalks them on the fountain\u2019s rim, as best she can.' : 'You\u2019d promised daily case counts. They\u2019re read aloud at the lecture room instead, which fewer people hear.');
     L.push(f('fennCorrected') ? 'Fenn stopped telling the poison story, and told others what Tobin actually saw.' : f('traced') ? 'You found out what Tobin really saw, but Fenn never heard it from you.' : 'The poison story is still going around.');
     L.push(f('eudoraCorrected') ? 'Eudora\u2019s line about bad air now has your correction under it.' : 'Eudora\u2019s line about bad air is still uncorrected.');
@@ -408,6 +417,7 @@ function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.r
 function fillName(t) { return String(t).replace(/\{name\}/g, S.name); }
 function startDialog(id, onEnd) {
   if (!NODES[id]) { console.warn('missing node', id); return; }
+  if (id === 'oren.hint' && S && S.tm) S.tm.hints++;
   stopMove();
   D = { onEnd: onEnd || null };
   document.body.classList.add('talking');
@@ -530,6 +540,10 @@ function toggleDialogLantern() {
   if (D.lantern) { nb.hidden = false; nb.innerHTML = '<b>Lantern:</b> ' + esc(D.node.lantern.note); } else { nb.hidden = true; }
   if (D.node.ch) renderChoices();
 }
+function dropDialog() {
+  clearInterval(typeTimer); D = null; pendingAfter = null;
+  $('#dlg').classList.remove('open'); document.body.classList.remove('talking'); updateMeter(false);
+}
 function endDialog() {
   clearInterval(typeTimer);
   const cb = D && D.onEnd; D = null;
@@ -541,10 +555,10 @@ function endDialog() {
   checkTriggers();
 }
 function checkTriggers() {
-  if (D || modalOpen()) return;
+  if (D || modalOpen() || screen !== 'world' || !S) return;
   const b = f('belief');
   if (['accepted', 'tentative', 'dismissed'].includes(b) && !f('revDone') && has('water') && (has('fishmarket') || has('brewery'))) {
-    setTimeout(() => { if (!D && !modalOpen()) startDialog('oren.rev.' + b); }, 250);
+    setTimeout(() => { if (!D && !modalOpen() && screen === 'world') startDialog('oren.rev.' + b); }, 250);
   }
 }
 
@@ -563,6 +577,7 @@ let modalOnClose = null;
 let jTab = 'evidence';
 function openJournal(tab) {
   if (tab) jTab = tab;
+  if (S && S.tm) S.tm.tabs[jTab] = (S.tm.tabs[jTab] || 0) + 1;
   const tabs = [['evidence', 'Evidence'], ['notes', 'Field notes'], ['back', 'Looking back'], ['eudora', 'Eudora’s pages'], ['tasks', 'Tasks']];
   if (jTab === 'back') { S.reflNew = false; updateHud(); }
   let h = '<h2>Journal</h2><div class="tabs">' + tabs.map(([k, l]) => '<button class="tab' + (k === jTab ? ' on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div><div class="tabbody">';
@@ -639,7 +654,7 @@ function openSettings() {
   $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
-  const tt = $('#toTitle'); if (tt) tt.onclick = () => { save(); closeModal(); showTitle(); };
+  const tt = $('#toTitle'); if (tt) tt.onclick = () => { save(); dropDialog(); modalOnClose = null; closeModal(); showTitle(); };
 }
 
 /* valve puzzle */
@@ -1130,7 +1145,7 @@ function showIntro() { $('#introText').textContent = fillName(INTRO[introI]); $(
 function introNext() { introI++; if (introI >= INTRO.length) return enterWorld(); showIntro(); }
 function enterWorld(resumeAt) {
   setScreen('world'); updateHud(); occDirty = true; trail.length = 0; oren.x = 0; lantern = false; $('#lanternBtn').classList.remove('raised');
-  if (resumeAt && NODES[resumeAt]) setTimeout(() => startDialog(resumeAt), 400);
+  if (resumeAt && NODES[resumeAt]) { if (S.tm) S.tm.resumes++; setTimeout(() => startDialog(resumeAt, resumeAt === 'station.locked' ? openValves : undefined), 400); }
   else if (!f('introDone')) setTimeout(() => startDialog('intro.1'), 400);
   else checkTriggers();
 }
@@ -1138,7 +1153,7 @@ function fade() { if (SET.reduced) return; const el = $('#fade'); el.classList.a
 
 /* ending */
 const ENDINGS = {
-  clear: ['Clear Water', 'The expulsion failed, and the Harbor Pump was closed.'],
+  clear: ['The Rope Goes Up', 'The expulsion failed, and the Harbor Pump was closed.'],
   careful: ['Careful Watch', 'The expulsion failed, and Lowmarket boiled its water while the search went on.'],
   long: ['The Long Wait', 'The expulsion failed, but the response didn’t fit the evidence.'],
   divided: ['Divided Square', 'The expulsion passed. The sickness stayed.'],
@@ -1147,7 +1162,7 @@ function showEnd() {
   setScreen('end'); toastQ = []; $('#toast').classList.remove('show');
   const [title, sub] = ENDINGS[S.ending || G.ending()];
   const secrets = (f('page') ? 1 : 0) + (f('invoice') ? 1 : 0);
-  const prop = { act: 'Close the pump, fix the drain, and watch the counts to check yourself', precaution: 'Close the pump as a precaution, keep investigating', cautious: 'Boil water and keep investigating', overclaim: 'Close the pump (claimed as proved)', overreach: 'Close every pump', wait: 'Change nothing' }[f('proposal')] || '—';
+  const prop = { act: 'Close the pump and watch the counts to check yourself', precaution: 'Close the pump as a precaution, keep investigating', cautious: 'Boil water and keep investigating', overclaim: 'Close the pump (claimed as certain)', overreach: 'Close every pump', wait: 'Change nothing' }[f('proposal')] || '—';
   const pt = lsGet(PKEY) || {};
   $('#endBody').innerHTML =
     '<p class="kicker">Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
@@ -1167,14 +1182,23 @@ function showEnd() {
   $('#ptCopy').onclick = () => {
     const a = collect(); lsSet(PKEY, a);
     const rb = { repair: 'Repair the drain', board: 'Public Case Board', academy: 'Open the lecture room' }[f('rebuild')] || '\u2014';
-    const txt = 'Lantern of Reason, Mission 1 playtest (v0.2.1)\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
+    const txt = 'Lantern of Reason, Mission 1 playtest (v0.2.2)\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
       '\nEvidence gathered: ' + S.clueOrder.map((k) => CLUES[k].name).join('; ') + '\nBad-air idea at the market: ' + (f('belief') || 'never came up') + ' | Fire mystery threads: ' + secrets +
-      '\n\nWhat happened:\n- ' + G.happened().join('\n- ') +
+      '\n\nWhat happened:\n- ' + G.happened().join('\n- ') + '\n\nPacing: ' + paceText() +
       '\n\nWhy Hale’s argument failed (own words): ' + a.explain + '\nFelt like guessing: ' + a.guessing + '\nExploring / more of: ' + a.more + '\nWant the next district: ' + a.next;
     copyText(txt).then((ok) => { $('#ptMsg').textContent = ok ? 'Copied. Paste it anywhere.' : 'Couldn’t copy automatically. Select the text below and copy it.'; if (!ok) { const ta = document.createElement('textarea'); ta.value = txt; ta.rows = 8; ta.className = 'copybox'; $('#ptMsg').after(ta); ta.select(); } });
   };
   $('#endNotes').onclick = () => openJournal('notes');
   $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
+}
+function paceText() {
+  const t = S.tm; if (!t) return 'not recorded';
+  const m = (x) => Math.round(x / 60);
+  const total = t.walk + t.talk + t.menu + t.idle;
+  const TAB = { evidence: 'Evidence', notes: 'Field notes', back: 'Looking back', eudora: 'Eudora\u2019s pages', tasks: 'Tasks' };
+  return 'played ' + m(total) + ' min (walking ' + m(t.walk) + ', in conversation ' + m(t.talk) + ', journal and puzzles ' + m(t.menu) + ', standing still ' + m(t.idle) + '). ' +
+    'Reached the hearing after ' + m(t.toHearing) + ' min. Longest stretch with nothing new: ' + Math.max(1, Math.round(Math.max(t.gap, t.since) / 60)) + ' min. ' +
+    'Hints asked from Oren: ' + t.hints + '. Journal tabs opened: ' + (Object.keys(TAB).map((k) => TAB[k] + ' ' + (t.tabs[k] || 0)).join(', ')) + '. Resumed from a save mid-scene: ' + t.resumes + '.';
 }
 function stat(l, v) { return '<div class="stat"><b>' + esc(String(v)) + '</b><span>' + esc(l) + '</span></div>'; }
 function copyText(t) {
@@ -1206,6 +1230,9 @@ function wire() {
   });
   window.addEventListener('keyup', (e) => { keys[e.key] = false; });
   window.addEventListener('blur', () => stopMove());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } });
+  window.addEventListener('pagehide', () => save());
+  ['touchend', 'click'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound) ac(); }, { passive: true }));
   window.addEventListener('pointerup', () => { padDir = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
   // pad
   document.querySelectorAll('#dpad button').forEach((b) => {
@@ -1256,7 +1283,7 @@ function wire() {
 /* ---------------- loop ---------------- */
 function loop(ts) {
   const t = ts / 1000; const dt = Math.min(0.05, t - (lastT || t)); lastT = t;
-  update(dt); render(t);
+  update(dt); tmTick(dt); render(t);
   requestAnimationFrame(loop);
 }
 
@@ -1268,6 +1295,8 @@ window.__LR = {
   pos() { return [Math.floor(S.x / T), Math.floor((S.y - 4) / T), S.map]; },
   walkTile(x, y) { return walkToTile(x, y, null); }, lantern() { return lantern; },
   evidence() { return G.evidence(); },
+  ents() { return allEnts().filter((e) => e.map === S.map && !e.nointer && entExists(e) && !(e.hidden && revealed(e) < 0.5)).map((e) => e.id); },
+  hiddenEnts() { return allEnts().filter((e) => e.map === S.map && e.hidden && entExists(e)).map((e) => e.id); },
 };
 
 applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);

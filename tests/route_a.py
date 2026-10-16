@@ -1,4 +1,4 @@
-"""Route A: thorough, best-reasoning playthrough. Every clue, both secrets, tentative->help revise, strong evidence, Clear Water."""
+"""Route A: thorough, best-reasoning playthrough. Every clue, both secrets, tentative->help revise, strong evidence, The Rope Goes Up."""
 import sys; sys.path.insert(0, 'tests')
 from harness import *
 
@@ -108,7 +108,7 @@ with sync_playwright() as pw:
     checks = [
         ('evidence level strong before hearing', ev == 'strong'),
         ('all 10 clues found', clues == 10),
-        ('ending Clear Water', S['ending'] == 'clear' and 'Clear Water' in endtxt),
+        ('ending The Rope Goes Up', S['ending'] == 'clear' and 'The Rope Goes Up' in endtxt),
         ('vote passed', S['flags'].get('votePassed') is True),
         ('both fire-mystery clues', S['flags'].get('page') and S['flags'].get('invoice')),
         ('teacher corrected', S['flags'].get('eudoraCorrected') is True),
@@ -117,6 +117,7 @@ with sync_playwright() as pw:
          all(k in S['notes'] for k in ['posthoc', 'fallacyfallacy', 'equivocation', 'onlyif', 'syllogism', 'revise', 'concede', 'proportion'])),
         ('playtest answers saved', saved and saved['next'] == 'Yes' and 'first case' in saved['explain']),
         ('history note shown', 'John Snow' in endtxt),
+        ('pacing log recorded', S.get('tm', {}).get('walk', 0) > 5 and S['tm']['talk'] > 5 and S['tm']['toHearing'] > 5 and S['tm']['tabs'].get('back', 0) >= 1),
         ('non-key choices show no card, logged to journal', nocard),
         ('Looking back tab lists choices', 'tracing the rumor' in backtxt.lower() and 'the hearing' not in backtxt.lower() and not badge_after),
         ('no counts in journal', ' of 10' not in evtxt and 'found' not in evtxt.split('Evidence')[-1][-12:]),
