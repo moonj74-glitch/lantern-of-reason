@@ -1,0 +1,1274 @@
+/* Lantern of Reason — engine: world, lantern, dialogue/debate, puzzles, journal, saves */
+(() => {
+'use strict';
+const T = 32;
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+
+/* ---------------- storage ---------------- */
+const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.save.backup.v1', PKEY = 'lantern.playtest.v1';
+function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+
+let reducedPref = false;
+try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
+const SET = Object.assign({ text: 'm', instant: false, reduced: reducedPref, left: false, sound: 0.5 }, lsGet(SKEY) || {});
+function applySettings() {
+  document.documentElement.dataset.text = SET.text;
+  document.body.classList.toggle('left', !!SET.left);
+  document.body.classList.toggle('reduced', !!SET.reduced);
+  lsSet(SKEY, SET);
+}
+
+/* ---------------- state ---------------- */
+let S = null;
+function newState(name) {
+  return { v: 1, name: name || 'Ari', map: 'district', x: 20 * T + 16, y: 7 * T + 26, dir: 'd',
+    flags: {}, clues: {}, clueOrder: [], notes: {}, noteOrder: [], picked: {},
+    trust: 3, crowd: 35, hcrowd: 30, bond: 0, scene: null, hearing: false, done: false,
+    stats: { good: 0, ok: 0, bad: 0 }, started: Date.now() };
+}
+let saveTimer = 0;
+function save() {
+  if (!S) return;
+  let out = S;
+  if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; }
+  const prev = lsGet(GKEY);
+  if (prev) lsSet(BKEY, prev);
+  lsSet(GKEY, out);
+}
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+function loadSave() {
+  const ok = (s) => s && s.v === 1 && typeof s.x === 'number' && s.flags;
+  const a = lsGet(GKEY); if (ok(a)) return a;
+  const b = lsGet(BKEY); if (ok(b)) return b;
+  return null;
+}
+
+/* ---------------- audio ---------------- */
+let AC = null;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function tone(freq, dur, type = 'sine', vol = 0.2, when = 0) {
+  if (!SET.sound) return; const a = ac(); if (!a) return;
+  const t0 = a.currentTime + when; const o = a.createOscillator(); const g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol * SET.sound, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const SFX = {
+  blip() { tone(660, 0.05, 'triangle', 0.05); },
+  clue() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.12, i * 0.07)); },
+  note() { [392, 523, 659].forEach((f, i) => tone(f, 0.3, 'sine', 0.12, i * 0.09)); },
+  good() { tone(587, 0.18, 'sine', 0.12); tone(880, 0.25, 'sine', 0.1, 0.08); },
+  bad() { tone(220, 0.25, 'triangle', 0.1); tone(196, 0.3, 'triangle', 0.08, 0.1); },
+  lantern() { tone(330, 0.2, 'sine', 0.08); tone(495, 0.3, 'sine', 0.06, 0.05); },
+  door() { tone(110, 0.4, 'sawtooth', 0.05); tone(165, 0.4, 'triangle', 0.06, 0.15); },
+  wrong() { tone(160, 0.25, 'square', 0.04); },
+};
+
+/* ---------------- maps ---------------- */
+// tiles: 0 street, 1 grass, 2 water, 3 dock, 4 stone wall, 5 ash, 6 secret hedge, 7 plaza, 8 hedge, 9 floor, 10 inner wall, 11 cistern
+const SOLID_TILES = new Set([2, 4, 6, 8, 10, 11]);
+function grid(w, h, v) { return Array.from({ length: h }, () => new Array(w).fill(v)); }
+function fill(g, x0, y0, x1, y1, v) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (g[y] && g[y][x] !== undefined) g[y][x] = v; }
+
+const MAPS = {};
+(function buildDistrict() {
+  const W = 40, H = 30, g = grid(W, H, 0);
+  fill(g, 0, 0, 39, 0, 4); fill(g, 0, 0, 0, 24, 4); fill(g, 39, 0, 39, 24, 4);
+  fill(g, 0, 25, 39, 29, 2);
+  fill(g, 5, 25, 6, 28, 3); fill(g, 20, 25, 20, 25, 3); fill(g, 34, 25, 35, 27, 3);
+  fill(g, 12, 6, 27, 7, 1); fill(g, 25, 1, 26, 5, 1); fill(g, 12, 1, 14, 5, 1);
+  fill(g, 1, 1, 10, 6, 1);
+  fill(g, 11, 1, 11, 7, 8); fill(g, 1, 7, 10, 7, 8); g[3][11] = 6;
+  fill(g, 13, 9, 25, 16, 7);
+  const B = [
+    { x: 15, y: 1, w: 10, h: 5, kind: 'ruin' },
+    { x: 2, y: 9, w: 6, h: 4, kind: 'brewery', label: 'COPPER KETTLE' },
+    { x: 2, y: 14, w: 6, h: 2, kind: 'house', c: 1 },
+    { x: 28, y: 9, w: 6, h: 4, kind: 'healer', label: 'HEALER' },
+    { x: 34, y: 9, w: 5, h: 5, kind: 'house', c: 2 },
+    { x: 27, y: 1, w: 5, h: 5, kind: 'house', c: 0 },
+    { x: 33, y: 1, w: 6, h: 5, kind: 'house', c: 3 },
+    { x: 13, y: 18, w: 5, h: 4, kind: 'house', c: 1 },
+    { x: 20, y: 18, w: 6, h: 4, kind: 'crb', label: 'CIVIC RENEWAL' },
+    { x: 30, y: 18, w: 7, h: 5, kind: 'station', label: 'WATERWORKS' },
+  ];
+  MAPS.district = { id: 'district', name: 'Lowmarket', W, H, g, B, dark: false };
+})();
+(function buildStation() {
+  const W = 14, H = 11, g = grid(W, H, 9);
+  fill(g, 0, 0, 13, 1, 10); fill(g, 0, 0, 0, 10, 10); fill(g, 13, 0, 13, 10, 10); fill(g, 0, 10, 13, 10, 10);
+  g[10][7] = 9;
+  fill(g, 3, 4, 8, 6, 11);
+  MAPS.station = { id: 'station', name: 'The old waterworks', W, H, g, B: [], dark: true };
+})();
+
+const LOOKS = {
+  oren: { robe: '#b8742e', trim: '#f0c27a', skin: '#c99a73', hair: '#3b2a1c' },
+  you: { robe: '#2f8f83', trim: '#bfe8de', skin: '#d8b08c', hair: '#4a3324' },
+  fenn: { robe: '#a6597f', trim: '#e6b5cc', skin: '#d6a882', hair: '#8a8a8a', scarf: '#e9d5a0' },
+  ludo: { robe: '#5d6f99', trim: '#aab8d8', skin: '#c08a66', hair: '#2a1d14', apron: '#ddd3bf' },
+  tobin: { robe: '#7d6a4a', trim: '#c7b48e', skin: '#b98262', hair: '#cfcfcf', hat: '#5b4a32' },
+  sabine: { robe: '#4f8a5c', trim: '#cfe8c8', skin: '#8d5b3e', hair: '#1d1410', apron: '#f2efe4' },
+  hollis: { robe: '#a2763a', trim: '#e8c98c', skin: '#e0b090', hair: '#a3542a', apron: '#7a5a3a' },
+  dell: { robe: '#3d7f93', trim: '#9fd3e0', skin: '#a8714f', hair: '#2b1b12', apron: '#dcd5c5' },
+  saya: { robe: '#6b4a8f', trim: '#d0b4ee', skin: '#9c6a4c', hair: '#151018', hat: '#3c2a55' },
+  gorran: { robe: '#8e4136', trim: '#e0a397', skin: '#c48e6b', hair: '#3a2416', rosette: true },
+  dock: { robe: '#6e5a48', trim: '#b9a58e', skin: '#b78763', hair: '#2a1a10', rosette: true },
+  hale: { robe: '#7a2f2a', trim: '#f0c36a', skin: '#d4a07a', hair: '#5c5c5c', rosette: true, cape: '#b9862c' },
+  amberly: { robe: '#5d6670', trim: '#c9d0d8', skin: '#e2bd9c', hair: '#6a4b2e', hat: '#3d444c' },
+  wren: { robe: '#d7a440', trim: '#f6e2a6', skin: '#b5805c', hair: '#3a2416', kid: true },
+};
+
+/* Entities: x,y in tiles. act() returns a node id (or runs something). */
+const ENTS = [
+  // district people
+  { id: 'fenn', map: 'district', x: 16, y: 11, kind: 'npc', name: 'Fenn', look: 'fenn',
+    act: () => { if (f('traced') && !f('fennCorrected')) return 'fenn.back'; if (!f('fennTalked')) { G.set('fennTalked'); return 'fenn.start'; } if (f('trace1') && !f('traced')) return 'fenn.wait'; return 'fenn.idle'; } },
+  { id: 'hale', map: 'district', x: 23, y: 11, kind: 'npc', name: 'Councilor Hale', look: 'hale', act: () => 'hale.start' },
+  { id: 'sabine', map: 'district', x: 30, y: 13, kind: 'npc', name: 'Sabine', look: 'sabine', act: () => f('metSabine') ? 'sabine.ask' : 'sabine.start' },
+  { id: 'hollis', map: 'district', x: 5, y: 13, kind: 'npc', name: 'Hollis', look: 'hollis', act: () => has('brewery') ? 'hollis.idle' : 'hollis.start' },
+  { id: 'dell', map: 'district', x: 3, y: 19, kind: 'npc', name: 'Dell', look: 'dell', act: () => has('fishmarket') ? 'dell.idle' : 'dell.start' },
+  { id: 'ludo', map: 'district', x: 9, y: 19, kind: 'npc', name: 'Ludo', look: 'ludo', act: () => (f('trace1') && !f('trace2')) ? 'ludo.start' : 'ludo.idle' },
+  { id: 'tobin', map: 'district', x: 6, y: 28, kind: 'npc', name: 'Tobin', look: 'tobin', act: () => (f('trace2') && !f('traced')) ? 'tobin.start' : 'tobin.idle' },
+  { id: 'wren', map: 'district', x: 14, y: 24, kind: 'npc', name: 'Wren', look: 'wren', act: () => has('wren') ? 'wren.idle' : 'wren.start' },
+  { id: 'saya', map: 'district', x: 20, y: 25, kind: 'npc', name: 'Captain Saya', look: 'saya', act: () => f('harborDone') ? 'saya.idle' : 'harbor.0' },
+  { id: 'gorran', map: 'district', x: 18, y: 24, kind: 'npc', name: 'Gorran', look: 'gorran', act: () => f('harborDone') ? 'gorran.idle' : 'harbor.0' },
+  { id: 'dock1', map: 'district', x: 17, y: 23, kind: 'npc', name: 'Dockhand', look: 'dock', act: () => f('harborDone') ? 'dock.idle' : 'harbor.0' },
+  { id: 'dock2', map: 'district', x: 22, y: 24, kind: 'npc', name: 'Dockhand', look: 'dock', act: () => f('harborDone') ? 'dock.idle' : 'harbor.0' },
+  { id: 'porter', map: 'district', x: 27, y: 16, kind: 'npc', name: 'Porter', look: 'dock', act: () => 'porter.idle' },
+  { id: 'mother', map: 'district', x: 36, y: 15, kind: 'npc', name: 'Neighbor', look: 'fenn', act: () => 'mother.idle' },
+  { id: 'oldman', map: 'district', x: 9, y: 9, kind: 'npc', name: 'Old Arno', look: 'tobin', act: () => 'arno.idle' },
+  { id: 'planter1', map: 'district', x: 13, y: 16, kind: 'planter', nointer: true },
+  { id: 'planter2', map: 'district', x: 25, y: 16, kind: 'planter', nointer: true },
+  { id: 'benchsq', map: 'district', x: 17, y: 9, kind: 'bench', nointer: true },
+  { id: 'benchsq2', map: 'district', x: 21, y: 9, kind: 'bench', nointer: true },
+  // district objects
+  { id: 'notice', map: 'district', x: 24, y: 9, kind: 'notice', name: 'Notice board', act: () => 'notice.look' },
+  { id: 'poster', map: 'district', x: 14, y: 9, kind: 'poster', name: 'Poster', act: () => 'poster.look' },
+  { id: 'sign', map: 'district', x: 16, y: 6, kind: 'sign', name: 'Academy sign', act: () => 'sign.look' },
+  { id: 'fountain', map: 'district', x: 19, y: 12, kind: 'fountain', name: 'Fountain Pump', act: () => 'fountain.look' },
+  { id: 'ropewell', map: 'district', x: 9, y: 12, kind: 'well', name: 'Rope Street Well', act: () => 'rope.look' },
+  { id: 'harborpump', map: 'district', x: 12, y: 23, kind: 'pump', name: 'Harbor Pump', act: () => 'pump.look' },
+  { id: 'door', map: 'district', x: 19, y: 5, kind: 'archdoor', name: 'Burned door', solid: true, act: () => f('doorOpen') ? 'door.open' : 'door.look' },
+  { id: 'stationdoor', map: 'district', x: 33, y: 22, kind: 'stationdoor', name: 'Waterworks door', act: () => { if (f('stationOpen')) { G.enterStation(); return null; } return 'station.locked'; } },
+  { id: 'graffiti', map: 'district', x: 8, y: 10, kind: 'graffiti', name: 'Old paint', hidden: true, solid: false, act: () => 'graffiti.look' },
+  { id: 'owls', map: 'district', x: 12, y: 3, kind: 'owls', name: 'Chalk marks', hidden: true, solid: false, act: () => 'owls.look' },
+  { id: 'bench', map: 'district', x: 4, y: 3, kind: 'bench', name: 'Reading bench', act: () => 'bench.look' },
+  { id: 'box', map: 'district', x: 6, y: 3, kind: 'box', name: 'Tin box', act: () => f('invoice') ? 'box.empty' : 'box.look' },
+  { id: 'stall1', map: 'district', x: 3, y: 18, kind: 'stall', c: 0, nointer: true },
+  { id: 'stall2', map: 'district', x: 6, y: 18, kind: 'stall', c: 1, nointer: true },
+  { id: 'stall3', map: 'district', x: 9, y: 18, kind: 'stall', c: 2, nointer: true },
+  { id: 'stall4', map: 'district', x: 3, y: 21, kind: 'stall', c: 3, nointer: true },
+  { id: 'stall5', map: 'district', x: 9, y: 21, kind: 'stall', c: 1, nointer: true },
+  { id: 'barrels', map: 'district', x: 26, y: 23, kind: 'crates', nointer: true },
+  { id: 'crates2', map: 'district', x: 10, y: 15, kind: 'crates', nointer: true },
+  { id: 'ship', map: 'district', x: 16, y: 26, w: 9, h: 3, kind: 'ship', nointer: true },
+  // station interior
+  { id: 'desk', map: 'station', x: 11, y: 6, kind: 'desk', name: 'Logbook', act: () => 'log.read' },
+  { id: 'stain', map: 'station', x: 5, y: 1, kind: 'stain', name: 'Wet wall', hidden: true, solid: false, act: () => 'stain.look' },
+  { id: 'pipe', map: 'station', x: 7, y: 1, kind: 'pipe', name: 'Old drain', solid: false, act: () => 'pipe.look' },
+  { id: 'roster', map: 'station', x: 11, y: 1, kind: 'roster', name: 'Crew board', solid: false, act: () => 'roster.look' },
+  { id: 'exit', map: 'station', x: 7, y: 10, kind: 'exit', name: 'Way out', solid: false, act: () => { G.leaveStation(); return null; } },
+];
+const HEARING_CROWD = [];
+(function () {
+  const spots = [[14, 15], [15, 16], [16, 15], [17, 16], [21, 16], [22, 15], [23, 16], [24, 15], [14, 13], [25, 13], [15, 14], [24, 14], [20, 16]];
+  const robes = ['#7e6a52', '#5c7a8e', '#8e5c5c', '#6a8e5c', '#8e7e5c', '#6a5c8e', '#9a7a48', '#4f6f6a'];
+  spots.forEach(([x, y], i) => HEARING_CROWD.push({ id: 'crowd' + i, map: 'district', x, y, kind: 'npc', crowd: true, nointer: true,
+    lookObj: { robe: robes[i % robes.length], trim: '#d9cdb5', skin: ['#d6a882', '#a8714f', '#c08a66', '#8d5b3e'][i % 4], hair: ['#2a1a10', '#5c5c5c', '#8a5a2a'][i % 3], rosette: i % 3 === 0 } }));
+})();
+const AMBERLY = { id: 'amberly', map: 'district', x: 20, y: 11, kind: 'npc', name: 'Clerk Amberly', look: 'amberly', nointer: true, hearingOnly: true };
+
+function entExists(e) {
+  if (e.crowd || e.hearingOnly) return !!(S && S.hearing);
+  if (S && S.hearing && ['wren', 'tobin', 'hollis', 'dell', 'ludo', 'dock1', 'dock2', 'porter', 'mother', 'oldman', 'benchsq', 'benchsq2'].includes(e.id)) return false;
+  return true;
+}
+function allEnts() { return S && S.hearing ? ENTS.concat(HEARING_CROWD, [AMBERLY]) : ENTS; }
+function entSolid(e) { return e.solid !== false && !e.hidden; }
+
+/* hearing positions for named people */
+const HEARING_POS = { fenn: [15, 12], hale: [21, 11], sabine: [17, 14], gorran: [22, 13], saya: [25, 11] };
+function entPos(e) {
+  if (S && S.hearing && HEARING_POS[e.id]) return HEARING_POS[e.id];
+  return [e.x, e.y];
+}
+
+/* ---------------- collision ---------------- */
+let occ = new Set(); let occDirty = true;
+function buildOcc() {
+  occ = new Set();
+  for (const e of allEnts()) {
+    if (e.map !== S.map || !entExists(e) || !entSolid(e)) continue;
+    const [x, y] = entPos(e); const w = e.w || 1, h = e.h || 1;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) occ.add((x + i) + ',' + (y + j));
+  }
+  occDirty = false;
+}
+function tileSolid(m, tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= m.W || ty >= m.H) return true;
+  const t = m.g[ty][tx];
+  if (t === 6) return !f('secretOpen');
+  if (SOLID_TILES.has(t)) return true;
+  for (const b of m.B) if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;
+  return false;
+}
+function solidAt(tx, ty) {
+  if (occDirty) buildOcc();
+  const m = MAPS[S.map];
+  return tileSolid(m, tx, ty) || occ.has(tx + ',' + ty);
+}
+function boxFree(x, y) {
+  const pts = [[x - 8, y - 9], [x + 8, y - 9], [x - 8, y + 3], [x + 8, y + 3]];
+  for (const [px, py] of pts) if (solidAt(Math.floor(px / T), Math.floor(py / T))) return false;
+  return true;
+}
+
+/* ---------------- game API used by content ---------------- */
+function f(k) { return S && S.flags[k]; }
+function has(id) { return !!(S && S.clues[id]); }
+const G = window.G = {
+  get name() { return S.name; },
+  f, has,
+  set(k, v = true) { S.flags[k] = v; occDirty = true; saveSoon(); },
+  clue(id) {
+    if (S.clues[id] || !CLUES[id]) return;
+    S.clues[id] = true; S.clueOrder.push(id); SFX.clue();
+    toast('Evidence: ' + CLUES[id].name, 'clue'); saveSoon();
+  },
+  note(id, ex) {
+    if (!NOTES[id]) return;
+    const fresh = !S.notes[id];
+    if (fresh) { S.notes[id] = []; S.noteOrder.push(id); }
+    if (ex && !S.notes[id].includes(ex)) S.notes[id].push(ex);
+    if (fresh) { SFX.note(); toast('New field note: ' + NOTES[id].title, 'note'); }
+    saveSoon();
+  },
+  trust(d) { S.trust = clamp(S.trust + d, 0, 10); updateHud(); },
+  crowd(d) { if (S.scene === 'harbor') S.hcrowd = clamp(S.hcrowd + d, 0, 100); else S.crowd = clamp(S.crowd + d, 0, 100); updateMeter(true, d); },
+  bond(d) { S.bond = clamp(S.bond + d, -3, 5); },
+  picked(n, c) { return !!S.picked[n + '#' + c]; },
+  evidence() {
+    const water = has('water'), mech = has('seep') || has('log'), spared = has('brewery') || has('fishmarket') || has('crew');
+    if (water && mech && spared) return 'strong';
+    if (water || has('seep') || has('crew') || has('log') || has('wren')) return 'some';
+    return 'thin';
+  },
+  evidenceSummary() {
+    const lv = G.evidence();
+    const d = lv === 'strong' ? 'several kinds of evidence, and they agree.' : lv === 'some' ? 'some evidence, pointing one way, with gaps.' : 'very little so far.';
+    return 'On what’s making people sick, you have ' + d + ' You’ve found ' + S.clueOrder.length + ' of ' + CLUE_ORDER.length + ' pieces of evidence.';
+  },
+  hint() {
+    if (!f('fennTalked')) return 'Fenn is by the fountain, just south of the ruins. Everyone’s hearing her poison story.';
+    if (!f('metSabine')) return 'Sabine’s house is east of the fountain, the one with the green roof.';
+    if (f('trace1') && !f('trace2')) return 'Ludo has the eel stall at the fish market, down the west lane.';
+    if (f('trace2') && !f('traced')) return 'Tobin mends nets on the west pier, past the Harbor Pump.';
+    if (f('traced') && !f('fennCorrected')) return 'We should tell Fenn what Tobin actually saw.';
+    if (!has('water') || !has('firstcase') || !f('askedNotSick')) return 'Sabine’s ledger could tell us a lot, if we ask the right questions.';
+    if (!f('harborDone')) return 'There’s trouble at the harbor, by the Vessari ship. Gorran’s been shouting all morning.';
+    if (!has('brewery')) return 'Sabine said nobody at Hollis’s brewery is sick. The Copper Kettle is on Rope Street, west of the square.';
+    if (!has('fishmarket')) return 'Sabine said the fish-stall keepers are fine. Dell runs the stalls in the market.';
+    if (!f('stationOpen')) return 'The Harbor Pump draws from the old waterworks on the east quay. That door has some kind of puzzle lock.';
+    if (!has('log') || !has('seep')) return 'There’s more to see inside the waterworks. Keep the lantern up in there.';
+    let s = 'I think we’re ready for the hearing whenever you are. Talk to Hale at the fountain.';
+    if (!f('doorOpen')) s += ' Though that burned door at the ruins keeps nagging at me.';
+    else if (!f('invoice')) s += ' Eudora used to hide things around the old grounds, you know. With her owl mark.';
+    return s;
+  },
+  harborStart() { S.scene = 'harbor'; },
+  harborEnd() { S.scene = null; G.set('harborDone'); updateMeter(false); },
+  startHearing() {
+    S.hearing = true; S.scene = 'hearing';
+    S.crowd = clamp(35 + (f('fennCorrected') ? 5 : 0) + (f('harborDone') && S.hcrowd >= 50 ? 5 : 0) + (S.trust >= 6 ? 3 : 0), 0, 100);
+    S.map = 'district'; S.x = 19 * T + 16; S.y = 15 * T + 26; S.dir = 'u'; path = null;
+    occDirty = true; trail.length = 0; save();
+  },
+  voteText() {
+    const pass = S.crowd >= 50; G.set('votePassed', pass);
+    return pass ? 'Hale calls the vote. Hands rise against expulsion, slowly at first, then all at once. The Morning Gull stays.'
+      : 'Hale calls the vote. The hands for expulsion win, barely. The Morning Gull will sail at dawn.';
+  },
+  afterVoteText() {
+    const p = f('proposal');
+    if (!f('votePassed')) return 'In the shouting afterward, nobody acts on anything you proposed. The Harbor Pump stays open.';
+    if (p === 'act' || p === 'precaution') return 'By nightfall a rope is tied across the Harbor Pump, and Harbor households carry their buckets to Rope Street.';
+    if (p === 'overclaim') return 'By nightfall a rope is tied across the Harbor Pump. Clerk Amberly writes one word in her book and underlines it: "proved."';
+    if (p === 'cautious') return 'Sabine’s helpers go door to door: boil the water, and care for the sick.';
+    if (p === 'overreach') return 'Every pump in Lowmarket is roped off. By morning the line at the Rope Street Well, the only water left open, stretches around the block.';
+    return 'Nothing changes at the Harbor Pump. People go home and drink what they always drink.';
+  },
+  pumpClosed() { return !!f('votePassed') && ['act', 'precaution', 'overclaim', 'overreach'].includes(f('proposal')); },
+  rebuildOutcome() {
+    const r = f('rebuild'), closed = G.pumpClosed();
+    const promised = !!f('promisedBoard');
+    if (r === 'repair') return 'The drain is patched and the cistern scrubbed out. ' + (closed ? 'The Harbor Pump stays roped off until its water can be properly checked. Clear-looking water can still make people sick.' : 'Sabine has asked Harbor households to keep boiling their water until it can be properly checked.') + ' The fund is spent. There was nothing left for anything else.' +
+      (promised ? ' True to your promise, Sabine chalks each day\u2019s count on the fountain\u2019s stone rim. It\u2019s one rough column that the rain keeps washing away.' : '');
+    if (r === 'board') return 'The Case Board is the busiest spot in the square. People read it, argue over it, and correct each other.' + (promised ? ' It\u2019s the promise you made at the hearing, kept.' : '') + ' The drain above the cistern is still broken, though.' + (closed ? ' And a few Harbor households, tired of the walk, have been slipping back to the roped pump at night.' : '');
+    return 'The lecture room is full most evenings. Sabine shows people how to read her ledger, Wren comes every night, and Fenn runs a question night where rumors get traced back to whoever started them.' + (promised ? ' The daily counts you promised are read aloud there each evening, for whoever comes. Plenty of people never hear them.' : '') + ' The drain is still broken, and someone has chalked MARBLE AGAIN on the door. Some of the dockhands won\u2019t come near it.';
+  },
+  epilogueNode() {
+    if (!f('votePassed')) return 'epi.failed';
+    const p = f('proposal');
+    if (p === 'act' || p === 'precaution' || p === 'overclaim') return 'epi.closed';
+    if (p === 'cautious') return 'epi.cautious';
+    if (p === 'overreach') return 'epi.overreach';
+    return 'epi.wait';
+  },
+  ending() {
+    if (!f('votePassed')) return 'divided';
+    const p = f('proposal');
+    if (p === 'act' || p === 'precaution' || p === 'overclaim') return 'clear';
+    if (p === 'cautious') return 'careful';
+    return 'long';
+  },
+  orenClosing() {
+    const e = G.ending();
+    let s = { clear: 'Lowmarket’s off the Harbor water, for now.', careful: 'Lowmarket’s careful now. That’s a start.', long: 'We lost a week. Let’s not lose another.', divided: 'We’ll do better in the next district. We have to.' }[e];
+    if (S.bond >= 2) s += ' And {name}? Thanks for not making me feel stupid about the air.';
+    if (f('page') || f('invoice')) {
+      s += ' ...Eudora’s page asked who brought the lamp oil.';
+      if (f('invoice')) s += ' And that invoice says someone ordered twelve jars of it, the day before the fire.';
+      s += ' Whoever it was, the answer’s up in the Archive Quarter.';
+      if (f('rebuild') === 'academy') s += ' At least this time the Academy came down the hill.';
+    } else s += ' And somewhere up the hill, someone knows what really happened to the Academy.';
+    return s;
+  },
+  teaser() { return 'End of Mission 1: The Wells. Next district: the Archive Quarter.'; },
+  happened() {
+    const L = []; const p = f('proposal'), r = f('rebuild');
+    L.push(f('votePassed') ? 'The Vessari stayed. The Morning Gull is still at the quay.' : 'The Vessari were expelled. The Morning Gull sailed at dawn, and the sickness stayed.');
+    if (!f('votePassed')) L.push('The Harbor Pump stayed open after the vote.');
+    else L.push({ act: 'After the vote, the Harbor Pump was closed and the case counts were watched.', precaution: 'After the vote, the Harbor Pump was closed as a precaution while the search went on.', overclaim: 'After the vote, the Harbor Pump was closed. Clerk Amberly wrote down that you called it \u201cproved.\u201d', cautious: 'After the vote, Lowmarket boiled its water. The Harbor Pump stayed open.', overreach: 'After the vote, every pump was closed, and people crowded the one well left open.', wait: 'After the vote, nothing changed at the Harbor Pump.' }[p]);
+    const wk = f('pumpWeek');
+    if (wk === 'harborClosed') L.push(p === 'overreach' && f('votePassed') ? 'A week later, the other pumps reopened, and only the Harbor Pump stayed closed, with someone posted beside it.' : 'A week later, the Harbor Pump was roped off until its water tests clean.');
+    if (wk === 'allGuarded') L.push('A week later, every pump in Lowmarket was put under guard.');
+    L.push({ repair: 'Gorran\u2019s crew fixed the drain and cleaned the cistern. The Harbor water still has to be checked before anyone drinks it.', board: 'Sabine\u2019s Case Board stands by the fountain, open to anyone' + (f('promisedBoard') ? ', as you promised at the hearing.' : '.'), academy: 'The Academy\u2019s lecture room at the foot of the hill is open to anyone.' }[r]);
+    if (f('promisedBoard') && r !== 'board') L.push(r === 'repair' ? 'You\u2019d promised daily case counts. Sabine chalks them on the fountain\u2019s rim, as best she can.' : 'You\u2019d promised daily case counts. They\u2019re read aloud at the lecture room instead, which fewer people hear.');
+    L.push(f('fennCorrected') ? 'Fenn stopped telling the poison story, and told others what Tobin actually saw.' : f('traced') ? 'You found out what Tobin really saw, but Fenn never heard it from you.' : 'The poison story is still going around.');
+    L.push(f('eudoraCorrected') ? 'Eudora\u2019s line about bad air now has your correction under it.' : 'Eudora\u2019s line about bad air is still uncorrected.');
+    L.push(S.trust >= 7 ? 'People in Lowmarket stop you in the street to ask what you think.' : S.trust >= 4 ? 'Lowmarket is still making up its mind about you.' : 'Lowmarket doesn\u2019t trust you yet.');
+    L.push(f('page') && f('invoice') ? 'Eudora\u2019s page asks who brought the lamp oil, and an invoice says someone ordered twelve jars the day before the fire.' : f('page') || f('invoice') ? 'You found one thread of the Academy fire. There\u2019s another somewhere near the ruins.' : 'The Academy fire is still a mystery. Something near the ruins is waiting to be found.');
+    return L;
+  },
+  finish() { if (D) D.ck = null; S.done = true; S.ending = G.ending(); save(); },
+  openSyllogism() { pendingAfter = openSyllogism; },
+  enterStation() {
+    S.map = 'station'; S.x = 7 * T + 16; S.y = 8 * T + 26; S.dir = 'u'; path = null; occDirty = true; trail.length = 0;
+    fade(); SFX.door(); save();
+    if (!f('enteredStation')) { G.set('enteredStation'); setTimeout(() => startDialog('station.enter'), 350); }
+  },
+  leaveStation() {
+    S.map = 'district'; S.x = 33 * T + 16; S.y = 23 * T + 26; S.dir = 'd'; path = null; occDirty = true; trail.length = 0; fade(); save();
+  },
+};
+const ev = () => G.evidence();
+
+NODES['dock.idle'] = { sp: 'narr', t: 'The dockhand shrugs. "Gorran does the talking."', end: true };
+
+/* ---------------- toast & hud ---------------- */
+let toastQ = [], toastBusy = false;
+function toast(msg, kind) { toastQ.push([msg, kind]); if (!toastBusy) nextToast(); }
+function nextToast() {
+  const el = $('#toast'); const it = toastQ.shift();
+  if (!it) { toastBusy = false; el.classList.remove('show'); return; }
+  toastBusy = true; el.textContent = it[0]; el.className = 'show ' + (it[1] || '');
+  setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 200); }, toastQ.length ? 1300 : 2100);
+}
+function updateHud() {
+  if (!S) return;
+  const lamps = $('#trustLamps'); let h = '';
+  for (let i = 0; i < 10; i++) h += '<i class="' + (i < S.trust ? 'on' : '') + '"></i>';
+  lamps.innerHTML = h;
+  $('#place').textContent = S.hearing ? 'The hearing' : MAPS[S.map].name;
+  $('#journalBtn').classList.toggle('badge', !!S.reflNew);
+}
+function updateMeter(show, d) {
+  const m = $('#meter');
+  if (!show || !S.scene) { m.classList.remove('show'); return; }
+  const v = S.scene === 'harbor' ? S.hcrowd : S.crowd;
+  m.classList.add('show');
+  $('#meterLabel').textContent = S.scene === 'harbor' ? 'Dockhands with you' : 'The square with you';
+  $('#meterFill').style.width = v + '%';
+  $('#meterVal').textContent = Math.round(v);
+  if (d) { const dd = $('#meterDelta'); dd.textContent = (d > 0 ? '+' : '') + d; dd.className = d > 0 ? 'up' : 'down'; void dd.offsetWidth; dd.classList.add('pop'); }
+}
+
+/* ---------------- dialogue ---------------- */
+let D = null; // { id, node, typing, full, lantern, onEnd }
+let pendingAfter = null;
+let typeTimer = 0;
+function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', S.name); }
+function fillName(t) { return String(t).replace(/\{name\}/g, S.name); }
+function startDialog(id, onEnd) {
+  if (!NODES[id]) { console.warn('missing node', id); return; }
+  stopMove();
+  D = { onEnd: onEnd || null };
+  document.body.classList.add('talking');
+  $('#dlg').classList.add('open');
+  showNode(id);
+}
+function resolve(v) { return typeof v === 'function' ? v() : v; }
+function showNode(id) {
+  if (id == null) return endDialog();
+  const n = NODES[id];
+  if (!n) { console.warn('missing node', id); return endDialog(); }
+  if (!D.ck || n.ckpt) { const live = Object.assign({}, S); delete live.resume; D.ck = { node: id, json: JSON.stringify(live) }; }
+  D.id = id; D.node = n; D.lantern = false; (window.__LR_log = window.__LR_log || []).push(id);
+  const text = fillName(resolve(n.t));
+  if (n.fx) n.fx();
+  D.full = text;
+  const sp = resolve(n.sp) || 'narr';
+  const nameEl = $('#dlgName');
+  nameEl.textContent = speakerName(sp); nameEl.style.color = (SPEAKERS[sp] || SPEAKERS.narr).c;
+  nameEl.style.display = sp === 'narr' ? 'none' : '';
+  $('#dlgText').className = 'dlg-text ' + (sp === 'narr' ? 'narr' : sp === 'note' ? 'note' : '');
+  $('#dlgChoices').innerHTML = ''; $('#dlgNote').innerHTML = ''; $('#dlgNote').hidden = true;
+  $('#lanternBtnD').hidden = !n.lantern; $('#lanternBtnD').classList.remove('raised');
+  $('#lanternBtnD').classList.toggle('glow', !!n.lantern);
+  $('#dlgNext').hidden = true;
+  updateMeter(!!n.crowd);
+  typeText(text);
+}
+function typeText(text) {
+  clearInterval(typeTimer);
+  const el = $('#dlgText');
+  if (SET.instant) { D.typing = false; el.innerHTML = renderText(text); afterTyped(); return; }
+  D.typing = true; let i = 0; el.textContent = '';
+  const step = () => {
+    i = Math.min(text.length, i + 2); el.textContent = text.slice(0, i);
+    if (i % 8 === 0) SFX.blip();
+    if (i >= text.length) { clearInterval(typeTimer); D.typing = false; el.innerHTML = renderText(text); afterTyped(); }
+  };
+  typeTimer = setInterval(step, 22);
+}
+function finishTyping() { if (D && D.typing) { clearInterval(typeTimer); D.typing = false; $('#dlgText').innerHTML = renderText(D.full); afterTyped(); } }
+function renderText(text) {
+  let h = esc(text);
+  if (D && D.lantern && D.node.lantern) {
+    for (const w of D.node.lantern.words) {
+      const re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      h = h.replace(re, '<mark class="lw">$1</mark>');
+    }
+  }
+  return h;
+}
+function afterTyped() {
+  const n = D.node;
+  if (n.ch) renderChoices();
+  else { $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true }); }
+}
+function choiceList() {
+  const n = D.node;
+  return n.ch.filter((c) => (!c.if || c.if()) && (!c.lan || D.lantern));
+}
+function renderChoices() {
+  const box = $('#dlgChoices'); box.innerHTML = '';
+  for (const c of choiceList()) {
+    const b = document.createElement('button');
+    b.className = 'choice'; b.dataset.cid = c.id;
+    const missing = c.need && !has(c.need);
+    b.innerHTML = (c.tag ? '<span class="tag">' + esc(c.tag) + '</span>' : '') + '<span class="ct">' + esc(fillName(resolve(c.t))) + '</span>' +
+      (missing ? '<span class="need">Needs evidence you haven’t found. ' + esc(c.needHint || '') + '</span>' : '');
+    if (missing) { b.disabled = true; b.classList.add('locked'); }
+    if (c.lan) b.classList.add('lan');
+    b.onclick = () => pick(c);
+    box.appendChild(b);
+  }
+  const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
+}
+function pick(c) {
+  const id = D.id;
+  S.picked[id + '#' + c.id] = true;
+  if (c.fx) c.fx();
+  const go = () => showNode(resolve(c.go));
+  if (c.why) {
+    S.stats[c.why.tone] = (S.stats[c.why.tone] || 0) + 1;
+    logReflection(id, c);
+    if (D.node.key) { if (c.why.tone === 'good') SFX.good(); else if (c.why.tone === 'bad') SFX.bad(); showWhy(c, go); }
+    else go();
+  } else go();
+  saveSoon();
+}
+const PLACES = [['intro', 'Setting out'], ['fenn', 'Tracing the rumor'], ['ludo', 'Tracing the rumor'], ['tobin', 'Tracing the rumor'], ['sabine', 'Sabine\u2019s ledger'],
+  ['oren.miasma', 'The bad-air idea'], ['oren.rev', 'The bad-air idea'], ['hollis', 'Who isn\u2019t sick'], ['dell', 'Who isn\u2019t sick'], ['wren', 'Wren'],
+  ['harbor', 'At the harbor'], ['hear', 'The hearing'], ['rebuild', 'Rebuilding'], ['epi', 'One week later']];
+function placeOf(id) { for (const [k, v] of PLACES) if (id.startsWith(k)) return v; return 'Lowmarket'; }
+function logReflection(id, c) {
+  S.refl = S.refl || [];
+  S.refl.push({ p: placeOf(id), c: fillName(resolve(c.t)), tone: c.why.tone, t: c.why.t });
+  S.reflNew = true; updateHud();
+}
+const TONE_HEAD = { good: 'Held up', ok: 'Worth a second look', bad: 'Fell short', trade: 'The trade-off' };
+function showWhy(c, go) {
+  const box = $('#dlgChoices');
+  const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short' }[c.why.tone];
+  box.innerHTML = '<div class="why ' + c.why.tone + '"><div class="whyh">' + head + '</div><div class="whyt">' + esc(fillName(c.why.t)) + '</div></div>';
+  const b = document.createElement('button'); b.className = 'choice cont'; b.dataset.cid = '_cont'; b.textContent = 'Continue';
+  b.onclick = go; box.appendChild(b); if (!isTouch) b.focus({ preventScroll: true });
+}
+function advance() {
+  if (!D) return;
+  if (D.typing) return finishTyping();
+  const n = D.node;
+  if (n.ch) return;
+  if (n.end || !n.next) return endDialog();
+  showNode(resolve(n.next));
+}
+function toggleDialogLantern() {
+  if (!D || !D.node.lantern || D.typing) return;
+  D.lantern = !D.lantern; SFX.lantern();
+  $('#lanternBtnD').classList.toggle('raised', D.lantern);
+  $('#dlgText').innerHTML = renderText(D.full);
+  const nb = $('#dlgNote');
+  if (D.lantern) { nb.hidden = false; nb.innerHTML = '<b>Lantern:</b> ' + esc(D.node.lantern.note); } else { nb.hidden = true; }
+  if (D.node.ch) renderChoices();
+}
+function endDialog() {
+  clearInterval(typeTimer);
+  const cb = D && D.onEnd; D = null;
+  $('#dlg').classList.remove('open'); document.body.classList.remove('talking');
+  updateMeter(false); updateHud(); save();
+  if (S.done) { setTimeout(showEnd, 300); return; }
+  if (cb) cb();
+  if (pendingAfter) { const p = pendingAfter; pendingAfter = null; p(); return; }
+  checkTriggers();
+}
+function checkTriggers() {
+  if (D || modalOpen()) return;
+  const b = f('belief');
+  if (['accepted', 'tentative', 'dismissed'].includes(b) && !f('revDone') && has('water') && (has('fishmarket') || has('brewery'))) {
+    setTimeout(() => { if (!D && !modalOpen()) startDialog('oren.rev.' + b); }, 250);
+  }
+}
+
+/* ---------------- modals ---------------- */
+function modalOpen() { return $('#modal').classList.contains('open'); }
+function openModal(html, cls) {
+  stopMove();
+  const m = $('#modal'); m.className = 'open ' + (cls || '');
+  $('#modalBody').innerHTML = html; m.scrollTop = 0; $('#modalBody').scrollTop = 0;
+  const c = $('#modalClose'); if (!isTouch) c.focus({ preventScroll: true });
+}
+function closeModal() { $('#modal').className = ''; $('#modalBody').innerHTML = ''; if (modalOnClose) { const c = modalOnClose; modalOnClose = null; c(); } checkTriggers(); }
+let modalOnClose = null;
+
+/* journal */
+let jTab = 'evidence';
+function openJournal(tab) {
+  if (tab) jTab = tab;
+  const tabs = [['evidence', 'Evidence'], ['notes', 'Field notes'], ['back', 'Looking back'], ['eudora', 'Eudora’s pages'], ['tasks', 'Tasks']];
+  if (jTab === 'back') { S.reflNew = false; updateHud(); }
+  let h = '<h2>Journal</h2><div class="tabs">' + tabs.map(([k, l]) => '<button class="tab' + (k === jTab ? ' on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div><div class="tabbody">';
+  if (jTab === 'evidence') {
+    h += '<p class="sub">What each piece bears on. What it adds up to is your call.</p>';
+    if (!S.clueOrder.length) h += '<p class="empty">No evidence yet. Talk to people; look closely.</p>';
+    for (const id of CLUE_ORDER) {
+      if (!S.clues[id]) continue; const c = CLUES[id];
+      h += '<div class="card"><h3>' + esc(c.name) + '</h3><p>' + esc(c.text) + '</p><ul class="bears">' + c.bears.map(([a, b]) => '<li><b>' + esc(a) + ':</b> ' + esc(b) + '</li>').join('') + '</ul></div>';
+    }
+  } else if (jTab === 'notes') {
+    h += '<p class="sub">You learn a move by doing it. Its name comes after.</p>';
+    if (!S.noteOrder.length) h += '<p class="empty">Nothing yet.</p>';
+    for (const id of NOTE_ORDER) {
+      if (!S.notes[id]) continue; const nt = NOTES[id];
+      h += '<div class="card"><div class="kind ' + nt.kind.toLowerCase() + '">' + nt.kind + '</div><h3>' + esc(nt.title) + '</h3>' + (nt.latin ? '<p class="latin">' + esc(nt.latin) + '</p>' : '') + '<p>' + esc(nt.body) + '</p>' +
+        (S.notes[id].length ? '<div class="ex"><b>In Lowmarket:</b>' + S.notes[id].map((e) => '<p>' + esc(fillName(e)) + '</p>').join('') + '</div>' : '') + '</div>';
+    }
+  } else if (jTab === 'back') {
+    h += '<p class="sub">Your choices, and what to notice about them. Nothing here is a score.</p>';
+    const R = S.refl || [];
+    if (!R.length) h += '<p class="empty">Nothing yet.</p>';
+    let last = null;
+    for (let i = R.length - 1; i >= 0; i--) {
+      const r = R[i];
+      if (r.p !== last) { h += '<h3 class="rplace">' + esc(r.p) + '</h3>'; last = r.p; }
+      h += '<div class="card refl ' + r.tone + '"><p class="said">\u201c' + esc(r.c) + '\u201d</p><p class="rh">' + TONE_HEAD[r.tone] + '</p><p>' + esc(fillName(r.t)) + '</p></div>';
+    }
+  } else if (jTab === 'eudora') {
+    h += '<p class="sub">Your teacher’s unfinished notebook.</p>';
+    for (const p of EUDORA) {
+      h += '<div class="page"><p class="' + (p.crossed ? 'crossed' : '') + '">' + esc(p.t) + '</p>' + (p.under ? '<p class="under">' + esc(p.under) + '</p>' : '');
+      if (p.id === 'smell' && f('eudoraCorrected')) h += '<p class="yours">Your note: Foul air can come from the same filth that spreads disease. But here, most of the sick drank Harbor water, and the people breathing the stink stayed well.</p>';
+      h += '</div>';
+    }
+    if (f('page')) h += '<div class="page found"><p class="lbl">Found in the burned archive alcove</p><p>They say Ione the archivist set the fire because she was in the Archive that night. Being there shows she had the chance, not that she did it. Others were there too, some of them masters. Before anyone is condemned: who brought the lamp oil?</p></div>';
+    if (f('invoice')) h += '<div class="page found"><p class="lbl">Found under Eudora’s reading bench</p><p>A scorched invoice: "Twelve jars of lamp oil, delivered to the Archive, by order of—" The name is burned away. Dated the day before the fire.</p></div>';
+  } else {
+    h += '<ul class="tasks">' + tasks().map(([d, t]) => '<li class="' + (d ? 'done' : '') + '">' + esc(t) + '</li>').join('') + '</ul>';
+  }
+  h += '</div>';
+  openModal(h, 'journal');
+  document.querySelectorAll('#modalBody .tab').forEach((b) => b.onclick = () => openJournal(b.dataset.tab));
+}
+function tasks() {
+  const L = [];
+  L.push([f('fennTalked'), 'Hear what people are saying at the fountain.']);
+  L.push([f('metSabine'), 'Talk to Sabine the healer.']);
+  if (f('trace1')) L.push([f('traced'), 'Trace Fenn’s poison story to whoever actually saw something.']);
+  if (f('traced')) L.push([f('fennCorrected'), 'Tell Fenn what you found.']);
+  if (f('metSabine')) L.push([has('water') && has('firstcase') && f('askedNotSick'), 'Ask Sabine’s ledger the right questions.']);
+  if (f('askedNotSick')) L.push([has('brewery') && has('fishmarket'), 'Find out why some people near the harbor aren’t sick.']);
+  L.push([f('harborDone'), 'See what’s happening at the Vessari ship.']);
+  if (f('knowsStation') || f('stationOpen')) L.push([has('log') && has('seep'), 'Look inside the old waterworks.']);
+  L.push([S.done, 'The hearing at the fountain (talk to Hale when you’re ready).']);
+  if (f('doorOpen') || f('secretOpen')) L.push([f('page') && f('invoice'), 'Optional: the mystery of the Academy fire.']);
+  return L;
+}
+
+/* settings */
+function openSettings() {
+  const sel = (v) => (SET.text === v ? ' on' : '');
+  const h = '<h2>Settings</h2>' +
+    '<div class="row"><span>Text size</span><span class="seg"><button data-t="s" class="' + sel('s') + '">S</button><button data-t="m" class="' + sel('m') + '">M</button><button data-t="l" class="' + sel('l') + '">L</button></span></div>' +
+    '<label class="row"><span>Instant text</span><input type="checkbox" id="setInstant"' + (SET.instant ? ' checked' : '') + '></label>' +
+    '<label class="row"><span>Reduced motion</span><input type="checkbox" id="setReduced"' + (SET.reduced ? ' checked' : '') + '></label>' +
+    '<label class="row"><span>Left-handed controls</span><input type="checkbox" id="setLeft"' + (SET.left ? ' checked' : '') + '></label>' +
+    '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
+    (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button></div>' : '') +
+    '<p class="sub small">Progress saves automatically on this device.</p>';
+  openModal(h, 'settings');
+  document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
+  $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; applySettings(); };
+  $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
+  $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
+  $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
+  const tt = $('#toTitle'); if (tt) tt.onclick = () => { save(); closeModal(); showTitle(); };
+}
+
+/* valve puzzle */
+function openValves() {
+  const st = { N: false, E: false, W: false, fails: 0 };
+  const render = (msg, cls) => {
+    const h = '<h2>The waterworks lock</h2><p class="sub">Set the valves so every rule on the brass plate is true, then pull the lever.</p>' +
+      '<ol class="rules">' + VALVE_PUZZLE.rules.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ol>' +
+      '<div class="valves">' + ['N', 'W', 'E'].map((k) => '<button class="valve' + (st[k] ? ' open' : '') + '" data-v="' + k + '"><span class="wheel"></span><b>' + { N: 'North', E: 'East', W: 'West' }[k] + '</b><i>' + (st[k] ? 'Open' : 'Shut') + '</i></button>').join('') + '</div>' +
+      '<button class="btn primary" id="lever">Pull the lever</button>' +
+      (msg ? '<p class="pmsg ' + (cls || '') + '">' + esc(msg) + '</p>' : '') +
+      (st.fails >= 2 ? '<p class="hint">' + esc(VALVE_PUZZLE.hint) + '</p>' : '');
+    openModal(h, 'puzzle');
+    document.querySelectorAll('#modalBody .valve').forEach((b) => b.onclick = () => { st[b.dataset.v] = !st[b.dataset.v]; SFX.blip(); render(); });
+    $('#lever').onclick = () => {
+      const r = VALVE_PUZZLE.check(st);
+      if (r) { st.fails++; SFX.wrong(); render(r.t, 'bad'); return; }
+      SFX.door(); G.set('stationOpen');
+      G.note('onlyif', 'The waterworks lock: "West only if North" meant West could never be open without North. North and West open, East shut.');
+      modalOnClose = () => { G.enterStation(); };
+      $('#modalBody').innerHTML = '<h2>The lock turns</h2><p>North and West open, East shut. Every rule holds. Somewhere inside, a bolt slides back.</p><p class="sub">"West only if North" runs one way: West needs North. North doesn’t need West.</p><button class="btn primary" id="goIn">Go inside</button>';
+      $('#goIn').onclick = closeModal;
+    };
+  };
+  render();
+}
+
+/* syllogism door */
+function openSyllogism() {
+  const P = SYLLOGISM_PUZZLE;
+  const render = (msg, cls) => {
+    const h = '<h2>The burned archive door</h2><div class="premises">' + P.premises.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div><p class="sub">' + esc(P.ask) + '</p>' +
+      '<div class="opts">' + P.options.map((o) => '<button class="choice" data-o="' + o.id + '"><span class="ct">' + esc(o.t) + '</span></button>').join('') + '</div>' +
+      (msg ? '<p class="pmsg ' + cls + '">' + esc(msg) + '</p>' : '');
+    openModal(h, 'puzzle');
+    document.querySelectorAll('#modalBody .opts .choice').forEach((b) => b.onclick = () => {
+      const o = P.options.find((x) => x.id === b.dataset.o);
+      if (!o.ok) { SFX.wrong(); render(o.why, 'bad'); return; }
+      SFX.door(); G.set('doorOpen'); G.note('syllogism', 'The burned archive door: some people in the Archive held keys, all keyholders were masters, so some people in the Archive were masters. Nothing more follows.');
+      modalOnClose = () => startDialog('door.solved');
+      $('#modalBody').innerHTML = '<h2>The door gives way</h2><p>' + esc(o.why) + '</p><button class="btn primary" id="goIn">Look inside</button>';
+      $('#goIn').onclick = closeModal;
+    });
+  };
+  render();
+}
+
+/* ---------------- world: input & movement ---------------- */
+const keys = {}; let padDir = null; let path = null; let pathTarget = null; let lantern = false;
+const trail = []; let oren = { x: 0, y: 0, dir: 'd' };
+const isTouch = matchMedia('(pointer: coarse)').matches;
+function stopMove() { for (const k in keys) keys[k] = false; padDir = null; path = null; pathTarget = null; moving = false; }
+let moving = false;
+
+function inputDir() {
+  let dx = 0, dy = 0;
+  if (keys.ArrowLeft || keys.a || keys.A) dx--; if (keys.ArrowRight || keys.d || keys.D) dx++;
+  if (keys.ArrowUp || keys.w || keys.W) dy--; if (keys.ArrowDown || keys.s || keys.S) dy++;
+  if (padDir) { dx += padDir[0]; dy += padDir[1]; }
+  return [clamp(dx, -1, 1), clamp(dy, -1, 1)];
+}
+function busy() { return !S || D || modalOpen() || screen !== 'world'; }
+
+function bfs(sx, sy, goals) {
+  const m = MAPS[S.map]; const W = m.W, H = m.H;
+  const key = (x, y) => y * W + x; const prev = new Map(); const q = [[sx, sy]]; prev.set(key(sx, sy), null);
+  const goalSet = new Set(goals.map(([x, y]) => key(x, y)));
+  while (q.length) {
+    const [x, y] = q.shift();
+    if (goalSet.has(key(x, y))) { const out = []; let k = key(x, y); while (k != null) { out.push([k % W, Math.floor(k / W)]); k = prev.get(k); } return out.reverse(); }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const k = key(nx, ny); if (prev.has(k) || solidAt(nx, ny)) continue; prev.set(k, key(x, y)); q.push([nx, ny]);
+    }
+  }
+  return null;
+}
+function walkToTile(tx, ty, target) {
+  const sx = Math.floor(S.x / T), sy = Math.floor((S.y - 4) / T);
+  let goals;
+  if (target) {
+    const [ex, ey] = entPos(target); const w = target.w || 1, h = target.h || 1; goals = [];
+    for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
+      const gx = ex + i, gy = ey + j;
+      if ((i === -1 || i === w) && (j === -1 || j === h)) continue;
+      if (i >= 0 && i < w && j >= 0 && j < h) { if (!solidAt(gx, gy)) goals.push([gx, gy]); continue; }
+      if (!solidAt(gx, gy)) goals.push([gx, gy]);
+    }
+  } else {
+    if (solidAt(tx, ty)) return false;
+    goals = [[tx, ty]];
+  }
+  const p = bfs(sx, sy, goals); if (!p) return false;
+  path = p.slice(1).map(([x, y]) => [x * T + 16, y * T + 24]); pathTarget = target || null;
+  if (!path.length) { path = null; if (target) arriveAt(target); }
+  return true;
+}
+function arriveAt(e) {
+  const [ex, ey] = entPos(e);
+  const dx = ex * T + 16 - S.x, dy = ey * T + 16 - S.y;
+  S.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u');
+  interact(e);
+}
+
+function update(dt) {
+  if (busy()) { moving = false; return; }
+  let [dx, dy] = inputDir();
+  if (dx || dy) { path = null; pathTarget = null; }
+  else if (path) {
+    const [px, py] = path[0]; const vx = px - S.x, vy = py - S.y; const d = Math.hypot(vx, vy);
+    if (d < 3) { path.shift(); if (!path.length) { path = null; const t = pathTarget; pathTarget = null; if (t) arriveAt(t); return; } }
+    else { dx = vx / d; dy = vy / d; }
+  }
+  moving = !!(dx || dy);
+  if (!moving) return;
+  const len = Math.hypot(dx, dy) || 1; const sp = 125 * dt;
+  const mx = dx / len * sp, my = dy / len * sp;
+  if (Math.abs(dx) > Math.abs(dy)) S.dir = dx > 0 ? 'r' : 'l'; else S.dir = dy > 0 ? 'd' : 'u';
+  const ox = S.x, oy = S.y;
+  if (boxFree(S.x + mx, S.y)) S.x += mx; else if (path) nudge(mx, 0);
+  if (boxFree(S.x, S.y + my)) S.y += my; else if (path) nudge(0, my);
+  if (path && sp > 0.4 && Math.hypot(S.x - ox, S.y - oy) < 0.01) { stuckT += dt; if (stuckT > 0.25) { path = null; pathTarget = null; stuckT = 0; } } else stuckT = 0;
+  if (S.x !== ox || S.y !== oy) { trail.push([S.x, S.y, S.dir]); if (trail.length > 60) trail.shift(); }
+  zoneChecks();
+  posSaveT += dt; if (posSaveT > 4) { posSaveT = 0; saveSoon(); }
+}
+let posSaveT = 0; let stuckT = 0;
+function nudge(mx, my) { /* corner slide for path following */
+  for (const o of [2, -2, 4, -4]) {
+    if (mx && boxFree(S.x + mx, S.y + o)) { S.y += o; S.x += mx; return; }
+    if (my && boxFree(S.x + o, S.y + my)) { S.x += o; S.y += my; return; }
+  }
+}
+function zoneChecks() {
+  if (S.map === 'station') { if (S.y > 10 * T + 4) G.leaveStation(); return; }
+  if (S.hearing || !f('introDone')) return;
+  const tx = Math.floor(S.x / T), ty = Math.floor((S.y - 4) / T);
+  if (!f('belief') && tx >= 1 && tx <= 11 && ty >= 17 && ty <= 22) { startDialog('oren.miasma'); return; }
+  if (!f('harborDone') && tx >= 15 && tx <= 23 && ty >= 22 && ty <= 24) { startDialog('harbor.0'); return; }
+}
+
+/* interaction */
+function lanternRadius() { return MAPS[S.map].dark ? (lantern ? 130 : 46) : (lantern ? 105 : 0); }
+function revealed(e) {
+  if (!e.hidden) return 1;
+  if (!lantern) return 0;
+  const [ex, ey] = entPos(e); const d = Math.hypot(ex * T + 16 - S.x, ey * T + 16 - (S.y - 10));
+  return clamp((lanternRadius() - d) / 40, 0, 1);
+}
+function nearestTarget() {
+  let best = null, bd = 1e9;
+  for (const e of allEnts()) {
+    if (e.map !== S.map || e.nointer || !entExists(e)) continue;
+    if (e.hidden && revealed(e) < 0.5) continue;
+    if (MAPS[S.map].dark && !e.hidden && e.id !== 'exit' && !lantern && e.kind !== 'desk') { /* still allow */ }
+    const [ex, ey] = entPos(e); const w = e.w || 1, h = e.h || 1;
+    const cx = clamp(S.x, ex * T, (ex + w) * T), cy = clamp(S.y - 8, ey * T, (ey + h) * T);
+    const d = Math.hypot(cx - S.x, cy - (S.y - 8));
+    if (d < 34 && d < bd) { bd = d; best = e; }
+  }
+  if (!best && f('introDone') && !S.hearing) {
+    const d = Math.hypot(oren.x - S.x, oren.y - S.y); if (d < 40) best = { id: 'oren', name: 'Oren', oren: true };
+  }
+  return best;
+}
+function interact(e) {
+  if (busy()) return;
+  e = e || nearestTarget(); if (!e) return;
+  if (e.oren) { startDialog('oren.hint'); return; }
+  if (e.hidden && revealed(e) < 0.5) { if (e.id === 'stain') startDialog('stain.dark'); return; }
+  const r = e.act ? e.act() : null;
+  if (!r) return;
+  if (r === 'station.locked') { startDialog(r, openValves); return; }
+  startDialog(r);
+}
+function toggleLantern() {
+  if (D) return toggleDialogLantern();
+  if (busy()) return;
+  lantern = !lantern; SFX.lantern();
+  $('#lanternBtn').classList.toggle('raised', lantern);
+}
+
+/* ---------------- rendering ---------------- */
+const cv = $('#cv'); const ctx = cv.getContext('2d');
+let vw = 0, vh = 0, dpr = 1, zoom = 1;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2); vw = window.innerWidth; vh = window.innerHeight;
+  cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
+  zoom = clamp(Math.min(vw / (15 * T), vh / (11 * T)), 1, 2.2);
+}
+window.addEventListener('resize', resize);
+
+const baseCache = {};
+function base(mapId) {
+  if (baseCache[mapId]) return baseCache[mapId];
+  const m = MAPS[mapId]; const c = document.createElement('canvas'); c.width = m.W * T; c.height = m.H * T; const g = c.getContext('2d');
+  for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) drawTile(g, m, x, y);
+  for (const b of m.B) drawBuilding(g, b);
+  baseCache[mapId] = c; return c;
+}
+function drawTile(g, m, x, y) {
+  const t = m.g[y][x]; const px = x * T, py = y * T; const r = (s) => hash(x, y, s);
+  switch (t) {
+    case 0: { g.fillStyle = '#a89c86'; g.fillRect(px, py, T, T);
+      for (let i = 0; i < 6; i++) { const sx = px + 3 + r(i) * 26, sy = py + 3 + r(i + 9) * 26; g.fillStyle = r(i + 20) > 0.5 ? '#b5aa94' : '#9a8e78'; g.beginPath(); g.ellipse(sx, sy, 4 + r(i + 3) * 3, 3 + r(i + 4) * 2, 0, 0, 7); g.fill(); }
+      break; }
+    case 7: { g.fillStyle = '#cdbf9f'; g.fillRect(px, py, T, T); g.strokeStyle = 'rgba(120,100,70,.35)'; g.lineWidth = 1; g.strokeRect(px + .5, py + .5, T - 1, T - 1); if (r(1) > .6) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px + 4, py + 4, 10, 6); } break; }
+    case 1: { g.fillStyle = '#6e8c4c'; g.fillRect(px, py, T, T); g.strokeStyle = '#5c7a3e'; g.lineWidth = 1.5; for (let i = 0; i < 5; i++) { const sx = px + r(i) * 30, sy = py + 6 + r(i + 7) * 24; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 2, sy - 5); g.moveTo(sx + 3, sy); g.lineTo(sx + 5, sy - 4); g.stroke(); } break; }
+    case 2: { const gr = g.createLinearGradient(0, py, 0, py + T); gr.addColorStop(0, '#2c6582'); gr.addColorStop(1, '#245570'); g.fillStyle = gr; g.fillRect(px, py, T, T);
+      g.strokeStyle = 'rgba(180,220,240,.25)'; g.lineWidth = 1.5; g.beginPath(); const sx = px + r(2) * 20; g.moveTo(sx, py + 12); g.quadraticCurveTo(sx + 5, py + 9, sx + 10, py + 12); g.stroke();
+      if (y > 0 && m.g[y - 1][x] !== 2 && m.g[y - 1][x] !== 3) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(px, py, T, 3); g.fillStyle = '#6d6252'; g.fillRect(px, py - 4, T, 4); }
+      break; }
+    case 3: { g.fillStyle = '#245570'; g.fillRect(px, py, T, T); g.fillStyle = '#8b6a44'; g.fillRect(px + 1, py, T - 2, T); g.strokeStyle = '#6d5133'; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(px + 1, py + i * 8); g.lineTo(px + T - 1, py + i * 8); g.stroke(); } break; }
+    case 4: { g.fillStyle = '#6a6156'; g.fillRect(px, py, T, T); g.strokeStyle = '#4f483f'; g.lineWidth = 1; for (let j = 0; j < 4; j++) { g.beginPath(); g.moveTo(px, py + j * 8 + .5); g.lineTo(px + T, py + j * 8 + .5); g.stroke(); const o = j % 2 ? 8 : 0; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(px + o + i * 16 + .5, py + j * 8); g.lineTo(px + o + i * 16 + .5, py + j * 8 + 8); g.stroke(); } } break; }
+    case 6: case 8: { g.fillStyle = '#6e8c4c'; g.fillRect(px, py, T, T); for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#3d6a37' : '#467a3f'; g.beginPath(); g.arc(px + 6 + r(i) * 20, py + 6 + r(i + 5) * 20, 8 + r(i + 2) * 3, 0, 7); g.fill(); } break; }
+    case 9: { g.fillStyle = '#5a4e43'; g.fillRect(px, py, T, T); g.strokeStyle = '#4a4037'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, py + 16.5); g.lineTo(px + T, py + 16.5); g.stroke(); g.beginPath(); g.moveTo(px + (y % 2 ? 10 : 22) + .5, py); g.lineTo(px + (y % 2 ? 10 : 22) + .5, py + 16); g.stroke(); break; }
+    case 10: { g.fillStyle = '#3a332d'; g.fillRect(px, py, T, T); g.fillStyle = '#463e36'; for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) g.fillRect(px + i * 16 + (j % 2) * 8 + 1, py + j * 8 + 1, 14, 6); break; }
+    case 11: { g.fillStyle = '#1d3a45'; g.fillRect(px, py, T, T); g.fillStyle = 'rgba(120,170,160,.15)'; g.fillRect(px + 4, py + 10, 12, 2); break; }
+    default: g.fillStyle = '#a89c86'; g.fillRect(px, py, T, T);
+  }
+}
+const HOUSE_COLORS = [['#b4553a', '#e9dbbf'], ['#a8673d', '#e2d0ae'], ['#9c4f45', '#ead9c2'], ['#b06c4c', '#d9c7a4']];
+function drawBuilding(g, b) {
+  const px = b.x * T, py = b.y * T, w = b.w * T, h = b.h * T;
+  if (b.kind === 'ruin') {
+    g.fillStyle = '#3b3430'; g.fillRect(px, py, w, h);
+    for (let i = 0; i < 40; i++) { g.fillStyle = hash(i, b.x, 3) > .5 ? '#4b423c' : '#2d2723'; g.beginPath(); g.arc(px + hash(i, 1) * w, py + hash(i, 2) * h, 2 + hash(i, 3) * 5, 0, 7); g.fill(); }
+    g.fillStyle = '#5a4a3e'; g.fillRect(px, py, w, 8); g.fillRect(px, py, 8, h); g.fillRect(px + w - 8, py, 8, h);
+    g.fillRect(px, py + h - 10, w * .38, 10); g.fillRect(px + w * .62, py + h - 10, w * .38, 10);
+    g.fillStyle = '#1e1a17'; for (let i = 0; i < 5; i++) { g.fillRect(px + 18 + i * 62 * (w / 320), py + 18, 4, 30); }
+    for (let i = 0; i < 4; i++) { const cx = px + 40 + i * 76, cy = py + 64; g.fillStyle = '#7a6d60'; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill(); g.fillStyle = '#5c5045'; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px, py + h, w, 4);
+    return;
+  }
+  let roof = '#b4553a', wall = '#e9dbbf', door = '#6b4a2e';
+  if (b.kind === 'house') [roof, wall] = HOUSE_COLORS[b.c || 0];
+  if (b.kind === 'brewery') { roof = '#4f7f6a'; wall = '#dcc79c'; }
+  if (b.kind === 'healer') { roof = '#5f8a52'; wall = '#efe6d2'; door = '#3f7a46'; }
+  if (b.kind === 'station') { roof = '#56606b'; wall = '#a7a093'; door = '#4a4036'; }
+  if (b.kind === 'crb') { roof = '#9e3e33'; wall = '#e8d6b6'; }
+  const roofH = h - T;
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(px + 4, py + h, w, 5);
+  g.fillStyle = wall; g.fillRect(px, py + roofH, w, T);
+  g.fillStyle = roof; g.fillRect(px - 2, py, w + 4, roofH + 3);
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1;
+  for (let yy = py + 6; yy < py + roofH; yy += 6) { g.beginPath(); g.moveTo(px - 2, yy + .5); g.lineTo(px + w + 2, yy + .5); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px - 2, py, w + 4, 4);
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(px - 2, py + roofH, w + 4, 3);
+  if (b.kind !== 'station') { g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(px - 2, py + roofH / 2, w + 4, 2); }
+  // windows
+  const doorX = b.kind === 'station' ? px + 3 * T + 8 : px + Math.floor(b.w / 2) * T - 6;
+  for (let xx = px + 10; xx < px + w - 16; xx += 30) { if (Math.abs(xx - doorX) < 24) continue; g.fillStyle = '#3d5566'; g.fillRect(xx, py + roofH + 8, 12, 12); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(xx + 1, py + roofH + 9, 4, 4); g.fillStyle = '#6b4a2e'; g.fillRect(xx - 1, py + roofH + 20, 14, 2); }
+  g.fillStyle = door; g.fillRect(doorX, py + roofH + 6, 16, T - 6); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(doorX + 2, py + roofH + 8, 2, T - 10);
+  if (b.kind === 'healer') { g.fillStyle = '#3f7a46'; g.fillRect(doorX + 20, py + roofH + 8, 10, 3); g.fillRect(doorX + 23.5, py + roofH + 4.5, 3, 10); }
+  if (b.kind === 'crb') { g.fillStyle = '#c0392b'; g.fillRect(px + 8, py + 6, 10, roofH - 6); g.fillRect(px + w - 18, py + 6, 10, roofH - 6); g.fillStyle = '#f0c36a'; g.fillRect(px + 10, py + 10, 6, 6); g.fillRect(px + w - 16, py + 10, 6, 6); }
+  if (b.label) {
+    g.font = 'bold 9px Georgia, serif'; const tw = g.measureText(b.label).width + 10;
+    const lx = px + w / 2 - tw / 2, ly = py + roofH - 16;
+    g.fillStyle = '#3a2a1c'; g.fillRect(lx, ly, tw, 13); g.fillStyle = '#f2e3c0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.label, px + w / 2, ly + 7);
+  }
+}
+
+function person(g, x, y, lk, dir, t, walking, scale = 1) {
+  const bob = walking && !SET.reduced ? Math.sin(t * 14) * 1.5 : 0;
+  const kid = lk.kid ? 0.8 : 1; const s = scale * kid;
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, 10, 4, 0, 0, 7); g.fill();
+  if (lk.cape) { g.fillStyle = lk.cape; g.beginPath(); g.moveTo(-10, -18 + bob); g.lineTo(10, -18 + bob); g.lineTo(12, -1); g.lineTo(-12, -1); g.fill(); }
+  g.fillStyle = lk.robe; g.beginPath(); g.moveTo(-8, -20 + bob); g.lineTo(8, -20 + bob); g.lineTo(10, -1); g.lineTo(-10, -1); g.closePath(); g.fill();
+  g.fillStyle = lk.trim; g.fillRect(-10, -3, 20, 2);
+  if (lk.apron) { g.fillStyle = lk.apron; g.fillRect(-5, -14 + bob, 10, 12); }
+  if (lk.scarf) { g.fillStyle = lk.scarf; g.fillRect(-7, -21 + bob, 14, 4); }
+  if (lk.rosette) { g.fillStyle = '#c0392b'; g.beginPath(); g.arc(-4, -15 + bob, 2.6, 0, 7); g.fill(); g.fillStyle = '#f0c36a'; g.beginPath(); g.arc(-4, -15 + bob, 1.1, 0, 7); g.fill(); }
+  g.fillStyle = lk.skin; g.beginPath(); g.arc(0, -27 + bob, 7.5, 0, 7); g.fill();
+  g.fillStyle = lk.hair;
+  if (dir === 'u') { g.beginPath(); g.arc(0, -27 + bob, 7.8, 0, 7); g.fill(); }
+  else { g.beginPath(); g.arc(0, -29 + bob, 7.8, Math.PI, 0); g.fill(); }
+  if (lk.hat) { g.fillStyle = lk.hat; g.fillRect(-9, -35 + bob, 18, 3); g.fillRect(-6, -40 + bob, 12, 6); }
+  g.fillStyle = '#2a1d16';
+  if (dir === 'd') { g.fillRect(-3.5, -27 + bob, 2, 2.4); g.fillRect(1.5, -27 + bob, 2, 2.4); }
+  else if (dir === 'l') g.fillRect(-5, -27 + bob, 2, 2.4);
+  else if (dir === 'r') g.fillRect(3, -27 + bob, 2, 2.4);
+  g.restore();
+}
+function drawEnt(g, e, t) {
+  const [ex, ey] = entPos(e); const px = ex * T, py = ey * T;
+  switch (e.kind) {
+    case 'npc': {
+      const lk = e.lookObj || LOOKS[e.look]; let dir = 'd';
+      if (!e.crowd) { const dx = S.x - (px + 16), dy = S.y - (py + 26); if (Math.hypot(dx, dy) < 90) dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'); }
+      else dir = 'u';
+      if (S.hearing && (e.crowd || HEARING_POS[e.id])) dir = e.crowd ? (py > 13 * T ? 'u' : (px < 19 * T ? 'r' : 'l')) : 'd';
+      person(g, px + 16, py + 28, lk, dir, t + ex, false);
+      if (e.crowd && S.hearing && hash(ex, ey) > 0.5) { g.fillStyle = 'rgba(255,200,110,.9)'; g.beginPath(); g.arc(px + 26, py + 10, 3, 0, 7); g.fill(); }
+      break; }
+    case 'fountain': {
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(px + 16, py + 28, 16, 6, 0, 0, 7); g.fill();
+      g.fillStyle = '#9b927f'; g.beginPath(); g.ellipse(px + 16, py + 22, 16, 9, 0, 0, 7); g.fill();
+      g.fillStyle = '#4f86a0'; g.beginPath(); g.ellipse(px + 16, py + 21, 12, 6, 0, 0, 7); g.fill();
+      g.fillStyle = '#7d7464'; g.fillRect(px + 13, py - 2, 6, 22); g.fillRect(px + 8, py + 2, 10, 3);
+      if (!SET.reduced) { g.fillStyle = 'rgba(200,235,250,.7)'; g.fillRect(px + 9, py + 5 + (t * 20 % 12), 2, 3); }
+      break; }
+    case 'well': {
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(px + 16, py + 28, 14, 5, 0, 0, 7); g.fill();
+      g.fillStyle = '#8f8676'; g.beginPath(); g.ellipse(px + 16, py + 20, 13, 9, 0, 0, 7); g.fill();
+      g.fillStyle = '#25414d'; g.beginPath(); g.ellipse(px + 16, py + 18, 8, 5, 0, 0, 7); g.fill();
+      g.strokeStyle = '#5b4632'; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 4, py + 18); g.lineTo(px + 4, py - 2); g.lineTo(px + 28, py - 2); g.lineTo(px + 28, py + 18); g.stroke();
+      g.strokeStyle = '#a58a5c'; g.lineWidth = 1; g.beginPath(); g.moveTo(px + 16, py - 2); g.lineTo(px + 16, py + 12); g.stroke();
+      break; }
+    case 'pump': {
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(px + 16, py + 28, 12, 5, 0, 0, 7); g.fill();
+      g.fillStyle = '#7e8a8f'; g.fillRect(px + 6, py + 16, 20, 10);
+      g.fillStyle = '#88957c'; g.beginPath(); g.ellipse(px + 16, py + 18, 8, 3, 0, 0, 7); g.fill();
+      g.fillStyle = '#4c5458'; g.fillRect(px + 13, py - 4, 7, 22); g.fillRect(px + 7, py + 2, 8, 3);
+      g.strokeStyle = '#4c5458'; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 19, py); g.lineTo(px + 28, py - 6); g.stroke();
+      if (S.flags.votePassed && ['act', 'precaution', 'overclaim', 'overreach'].includes(S.flags.proposal)) { g.strokeStyle = '#d9b25f'; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 2, py + 8); g.lineTo(px + 30, py + 14); g.stroke(); }
+      break; }
+    case 'notice': case 'poster': case 'sign': {
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(px + 16, py + 29, 12, 4, 0, 0, 7); g.fill();
+      g.fillStyle = '#5b4632'; g.fillRect(px + 6, py + 6, 3, 23); g.fillRect(px + 23, py + 6, 3, 23);
+      if (e.kind === 'sign') { g.fillStyle = '#2c241e'; g.fillRect(px + 1, py + 2, 30, 14); g.fillStyle = '#c9b48a'; g.font = 'bold 6px Georgia'; g.textAlign = 'center'; g.fillText('ACADEMY', px + 16, py + 11); }
+      else { g.fillStyle = '#7a5d3e'; g.fillRect(px + 2, py, 28, 20); g.fillStyle = e.kind === 'poster' ? '#c0392b' : '#efe5cc'; g.fillRect(px + 5, py + 3, e.kind === 'poster' ? 22 : 10, 14); if (e.kind === 'notice') { g.fillStyle = '#e4d8b8'; g.fillRect(px + 17, py + 4, 10, 12); } else { g.fillStyle = '#f0c36a'; g.beginPath(); g.arc(px + 16, py + 10, 3, 0, 7); g.fill(); } }
+      break; }
+    case 'archdoor': {
+      if (f('doorOpen')) { g.fillStyle = '#120e0c'; g.fillRect(px + 4, py + 4, 24, 28); g.fillStyle = '#5a3f28'; g.save(); g.translate(px + 4, py + 4); g.rotate(-0.5); g.fillRect(0, 0, 6, 28); g.restore(); }
+      else { g.fillStyle = '#4a3220'; g.fillRect(px + 3, py + 2, 26, 30); g.fillStyle = '#21160f'; g.fillRect(px + 3, py + 2, 10, 14); g.fillStyle = '#b08d57'; g.fillRect(px + 7, py + 18, 18, 2); g.fillRect(px + 7, py + 23, 14, 2); g.fillStyle = '#8a7a52'; g.beginPath(); g.arc(px + 24, py + 16, 2, 0, 7); g.fill(); }
+      break; }
+    case 'stationdoor': {
+      g.fillStyle = f('stationOpen') ? '#16120f' : '#4a4036'; g.fillRect(px + 6, py + 6, 20, 26);
+      g.fillStyle = '#b08d57'; if (!f('stationOpen')) { for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(px + 10 + i * 6, py + 16, 2.5, 0, 7); g.fill(); } g.fillRect(px + 22, py + 12, 2, 10); }
+      break; }
+    case 'graffiti': {
+      const a = revealed(e); if (a <= 0) break;
+      g.globalAlpha = a; g.fillStyle = 'rgba(240,220,170,.85)'; g.font = 'bold 7px Georgia'; g.textAlign = 'left';
+      g.save(); g.translate(px - 6, py + 4); g.rotate(-0.05); g.fillText('THE ACADEMY', 0, 0); g.fillText('NEVER CAME', 0, 9); g.fillText('DOWN THE HILL', 0, 18); g.restore(); g.globalAlpha = 1;
+      break; }
+    case 'owls': {
+      const a = revealed(e); if (a <= 0) break; g.globalAlpha = a; g.strokeStyle = '#f4f0e6'; g.lineWidth = 1.4;
+      for (let i = 0; i < 3; i++) { const ox = px + 4 + i * 9, oy = py + 12 + (i % 2) * 6; g.beginPath(); g.arc(ox, oy, 3.4, 0, 7); g.moveTo(ox - 3, oy - 3); g.lineTo(ox - 2, oy - 6); g.moveTo(ox + 3, oy - 3); g.lineTo(ox + 2, oy - 6); g.moveTo(ox - 4, oy); g.lineTo(ox - 9, oy + 1); g.stroke(); }
+      g.globalAlpha = 1; break; }
+    case 'planter': { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(px + 16, py + 28, 13, 4, 0, 0, 7); g.fill(); g.fillStyle = '#9b6a45'; g.fillRect(px + 5, py + 14, 22, 14); g.fillStyle = '#4f7f42'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(px + 8 + i * 5, py + 12 - (i % 2) * 3, 6, 0, 7); g.fill(); } g.fillStyle = '#e7c35a'; g.beginPath(); g.arc(px + 12, py + 8, 2, 0, 7); g.arc(px + 21, py + 10, 2, 0, 7); g.fill(); break; }
+    case 'bench': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 2, py + 24, 30, 5); g.fillStyle = '#7a5b3a'; g.fillRect(px, py + 10, 32, 6); g.fillRect(px + 2, py + 16, 4, 10); g.fillRect(px + 26, py + 16, 4, 10); g.fillStyle = '#8f6c46'; g.fillRect(px, py + 2, 32, 4); break; }
+    case 'box': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 8, py + 24, 18, 4); g.fillStyle = f('invoice') ? '#6f7477' : '#9aa0a3'; g.fillRect(px + 8, py + 14, 16, 11); g.fillStyle = '#5f6467'; g.fillRect(px + 8, py + 14, 16, 3); break; }
+    case 'stall': {
+      const cols = [['#c0392b', '#f2e3c0'], ['#2f7f9b', '#f2e3c0'], ['#d4a017', '#f6efd8'], ['#5f8a52', '#f2e3c0']][e.c || 0];
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px - 2, py + 26, 36, 5);
+      g.fillStyle = '#7a5b3a'; g.fillRect(px, py + 14, 32, 12); g.fillStyle = '#b8c4c8'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(px + 7 + i * 9, py + 18, 4, 2, 0.3, 0, 7); g.fill(); }
+      for (let i = 0; i < 4; i++) { g.fillStyle = cols[i % 2]; g.fillRect(px - 2 + i * 9, py - 2, 9, 12); }
+      break; }
+    case 'crates': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 2, py + 26, 30, 5); g.fillStyle = '#8a6a44'; g.fillRect(px + 2, py + 10, 14, 16); g.fillRect(px + 16, py + 14, 14, 12); g.strokeStyle = '#5e4630'; g.strokeRect(px + 2.5, py + 10.5, 13, 15); g.strokeRect(px + 16.5, py + 14.5, 13, 11); break; }
+    case 'ship': {
+      const w = 9 * T, sx = px, sy = py; const rock = SET.reduced ? 0 : Math.sin(t * 1.3) * 1.5;
+      g.save(); g.translate(0, rock);
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(sx + w / 2, sy + 82, w / 2, 14, 0, 0, 7); g.fill();
+      g.fillStyle = '#5a3c26'; g.beginPath(); g.moveTo(sx + 10, sy + 20); g.lineTo(sx + w - 30, sy + 20); g.quadraticCurveTo(sx + w + 4, sy + 46, sx + w - 30, sy + 74); g.lineTo(sx + 10, sy + 74); g.quadraticCurveTo(sx - 4, sy + 47, sx + 10, sy + 20); g.fill();
+      g.fillStyle = '#9b7a52'; g.beginPath(); g.moveTo(sx + 18, sy + 28); g.lineTo(sx + w - 36, sy + 28); g.quadraticCurveTo(sx + w - 8, sy + 47, sx + w - 36, sy + 66); g.lineTo(sx + 18, sy + 66); g.quadraticCurveTo(sx + 8, sy + 47, sx + 18, sy + 28); g.fill();
+      g.strokeStyle = '#7a5d3e'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(sx + 20, sy + 32 + i * 6); g.lineTo(sx + w - 40, sy + 32 + i * 6); g.stroke(); }
+      g.fillStyle = '#e8dcc0'; g.fillRect(sx + 80, sy + 40, 110, 6); g.fillStyle = '#4a3020'; g.beginPath(); g.arc(sx + 135, sy + 43, 6, 0, 7); g.fill();
+      g.strokeStyle = '#4a3020'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx + 135, sy + 43); g.lineTo(sx + 135, sy - 6); g.stroke();
+      g.fillStyle = '#6b4a8f'; g.beginPath(); g.moveTo(sx + 135, sy - 6); g.lineTo(sx + 156, sy - 1); g.lineTo(sx + 135, sy + 4); g.fill();
+      g.fillStyle = '#6d5a43'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(sx + 45 + i * 16, sy + 58, 6, 5, 0, 0, 7); g.fill(); }
+      g.restore();
+      g.font = 'italic 8px Georgia'; g.fillStyle = 'rgba(240,230,210,.7)'; g.textAlign = 'center'; g.fillText('Morning Gull', sx + w / 2 - 20, sy + 82);
+      break; }
+    case 'desk': { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px - 2, py + 26, 36, 5); g.fillStyle = '#6b4f34'; g.fillRect(px - 2, py + 10, 36, 16); g.fillStyle = '#e6dcc2'; g.fillRect(px + 6, py + 12, 18, 10); g.strokeStyle = '#8a7a5a'; g.beginPath(); g.moveTo(px + 15, py + 12); g.lineTo(px + 15, py + 22); g.stroke(); break; }
+    case 'roster': { g.fillStyle = '#6b4f34'; g.fillRect(px + 2, py + 6, 28, 22); g.fillStyle = '#d8ccb0'; g.fillRect(px + 5, py + 9, 22, 16); g.strokeStyle = '#8a2a20'; g.lineWidth = 1; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(px + 7, py + 12 + i * 4); g.lineTo(px + 25, py + 12 + i * 4); g.stroke(); } break; }
+    case 'pipe': { g.fillStyle = '#5f5a52'; g.fillRect(px - 64, py + 10, 96, 8); g.fillStyle = '#3e3a34'; g.fillRect(px - 36, py + 10, 10, 8); g.fillStyle = '#2a2622'; g.fillRect(px - 40, py + 17, 14, 6); break; }
+    case 'stain': { const a = revealed(e); if (a <= 0) break; g.globalAlpha = a; const gr = g.createLinearGradient(0, py, 0, py + 64); gr.addColorStop(0, 'rgba(40,52,30,.9)'); gr.addColorStop(1, 'rgba(40,52,30,0)'); g.fillStyle = gr; g.fillRect(px + 4, py + 14, 24, 56); g.fillStyle = 'rgba(120,150,90,.8)'; if (!SET.reduced) g.fillRect(px + 14, py + 18 + (t * 30 % 40), 2, 4); g.globalAlpha = 1; break; }
+    case 'exit': { g.fillStyle = 'rgba(255,220,150,.18)'; g.fillRect(px, py, T, T); break; }
+  }
+}
+
+let lastT = 0; let flick = 0;
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!S || screen !== 'world') return;
+  const m = MAPS[S.map]; const b = base(S.map);
+  const viewW = vw / zoom, viewH = vh / zoom;
+  let camX = S.x - viewW / 2, camY = S.y - 20 - viewH / 2;
+  camX = m.W * T <= viewW ? (m.W * T - viewW) / 2 : clamp(camX, 0, m.W * T - viewW);
+  camY = m.H * T <= viewH ? (m.H * T - viewH) / 2 : clamp(camY, 0, m.H * T - viewH);
+  ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(b, 0, 0);
+  // secret gap
+  if (S.map === 'district' && f('secretOpen')) { ctx.fillStyle = '#7a9a58'; ctx.fillRect(11 * T + 6, 3 * T, 20, T); ctx.fillStyle = '#467a3f'; ctx.beginPath(); ctx.arc(11 * T + 4, 3 * T + 16, 6, 0, 7); ctx.arc(11 * T + 28, 3 * T + 16, 6, 0, 7); ctx.fill(); }
+  // water shimmer
+  if (S.map === 'district' && !SET.reduced) {
+    ctx.strokeStyle = 'rgba(210,235,250,.22)'; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 22; i++) { const wx = (hash(i, 7) * 40 * T + t * 12 * (0.5 + hash(i, 8))) % (40 * T); const wy = 25 * T + 8 + hash(i, 9) * 4.5 * T; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 5, wy - 3, wx + 10, wy); ctx.stroke(); }
+  }
+  // entities sorted by y
+  const list = [];
+  for (const e of allEnts()) { if (e.map !== S.map || !entExists(e)) continue; const [, ey] = entPos(e); list.push([ (ey + (e.h || 1)) * T - (e.kind === 'pipe' || e.kind === 'stain' || e.kind === 'roster' ? 64 : 0), 'e', e]); }
+  const showOren = f('introDone') && (!S.hearing);
+  if (S.hearing) { oren.x = 18 * T + 16; oren.y = 15 * T + 26; oren.dir = 'u'; list.push([oren.y, 'o']); }
+  else if (showOren) { const k = trail.length - 16; if (k >= 0) { oren.x = trail[k][0]; oren.y = trail[k][1]; oren.dir = trail[k][2]; } else if (!oren.x || oren.map !== S.map) { oren.x = S.x + 22; oren.y = S.y; oren.dir = S.dir; } oren.map = S.map; list.push([oren.y, 'o']); }
+  else if (!f('introDone')) { oren.x = 21 * T + 16; oren.y = 8 * T + 26; oren.dir = 'l'; list.push([oren.y, 'o']); }
+  list.push([S.y, 'p']);
+  list.sort((a, b2) => a[0] - b2[0]);
+  for (const [, k, e] of list) {
+    if (k === 'e') drawEnt(ctx, e, t);
+    else if (k === 'o') person(ctx, oren.x, oren.y, LOOKS.oren, oren.dir, t, moving && !S.hearing);
+    else drawPlayer(t);
+  }
+  // lantern / darkness
+  if (m.dark) {
+    const dk = darkCanvas(); const dg = dk.getContext('2d');
+    dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.fillStyle = 'rgba(6,5,4,.95)'; dg.fillRect(0, 0, dk.width, dk.height);
+    dg.globalCompositeOperation = 'destination-out';
+    const sx = (S.x - camX) * zoom * dpr, sy = (S.y - 14 - camY) * zoom * dpr; const R = (lanternRadius() + (SET.reduced ? 0 : Math.sin(t * 9) * 3)) * zoom * dpr;
+    const gr = dg.createRadialGradient(sx, sy, R * 0.25, sx, sy, R); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    dg.fillStyle = gr; dg.beginPath(); dg.arc(sx, sy, R, 0, 7); dg.fill();
+    const ex = (7 * T + 16 - camX) * zoom * dpr, ey = (10 * T + 10 - camY) * zoom * dpr; const g2 = dg.createRadialGradient(ex, ey, 2, ex, ey, 40 * zoom * dpr); g2.addColorStop(0, 'rgba(0,0,0,.8)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = g2; dg.beginPath(); dg.arc(ex, ey, 40 * zoom * dpr, 0, 7); dg.fill();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(dk, 0, 0);
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
+  }
+  if (lantern) {
+    const R = lanternRadius(); const gr = ctx.createRadialGradient(S.x, S.y - 30, 4, S.x, S.y - 30, R);
+    gr.addColorStop(0, 'rgba(255,214,140,.32)'); gr.addColorStop(1, 'rgba(255,214,140,0)');
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(S.x, S.y - 30, R, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
+  }
+  if (S.hearing) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(70,35,90,.38)'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [lx, ly] of [[13, 9], [25, 9], [13, 16], [25, 16], [19, 9]]) { const g3 = ctx.createRadialGradient(lx * T + 16, ly * T + 16, 2, lx * T + 16, ly * T + 16, 70); g3.addColorStop(0, 'rgba(255,190,100,.35)'); g3.addColorStop(1, 'rgba(255,190,100,0)'); ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(lx * T + 16, ly * T + 16, 70, 0, 7); ctx.fill(); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // prompt
+  const pr = $('#prompt');
+  const tg = (!D && !modalOpen() && !moving) ? nearestTarget() : null;
+  if (tg) {
+    let tx2, ty2; if (tg.oren) { tx2 = oren.x; ty2 = oren.y - 46; } else { const [ex, ey] = entPos(tg); tx2 = (ex + (tg.w || 1) / 2) * T; ty2 = ey * T - (tg.kind === 'npc' ? 18 : 2); }
+    pr.style.transform = 'translate(' + Math.round((tx2 - camX) * zoom) + 'px,' + Math.round((ty2 - camY) * zoom) + 'px) translate(-50%,-100%)';
+    pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : 'Look: ') + tg.name; pr.classList.add('show');
+    $('#talkBtn').classList.add('ready');
+  } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); }
+  // lantern hint pulse
+  let hint = false;
+  if (!lantern) for (const e of allEnts()) { if (e.map !== S.map || !e.hidden) continue; if (e.id === 'owls' && f('secretOpen')) continue; if (e.id === 'graffiti' && f('sawGraffiti')) continue; if (e.id === 'stain' && has('seep')) continue; const [ex, ey] = entPos(e); if (Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y) < 4 * T) hint = true; }
+  if (m.dark && !lantern) hint = true;
+  $('#lanternBtn').classList.toggle('pulse', hint && !SET.reduced);
+}
+let darkC = null;
+function darkCanvas() { if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) { darkC = document.createElement('canvas'); darkC.width = cv.width; darkC.height = cv.height; } return darkC; }
+function drawPlayer(t) {
+  const lk = Object.assign({}, LOOKS.you);
+  person(ctx, S.x, S.y, lk, S.dir, t, moving);
+  // lantern
+  const raised = lantern; const lx = S.x + (S.dir === 'l' ? -11 : 11), ly = S.y - (raised ? 44 : 14);
+  ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lx, ly - 5); ctx.lineTo(lx, ly - 8); ctx.stroke();
+  ctx.fillStyle = '#3a2a1c'; ctx.fillRect(lx - 4, ly - 5, 8, 10);
+  const fl = SET.reduced ? 1 : 0.85 + Math.sin(t * 11) * 0.15;
+  ctx.fillStyle = raised ? 'rgba(255,214,120,' + fl + ')' : 'rgba(255,200,110,.75)'; ctx.fillRect(lx - 2.5, ly - 3, 5, 6);
+}
+
+/* ---------------- screens ---------------- */
+let screen = 'title';
+function setScreen(s) {
+  screen = s;
+  ['title', 'intro', 'end'].forEach((k) => $('#' + k).classList.toggle('open', k === s));
+  document.body.classList.toggle('inworld', s === 'world');
+}
+function showTitle() {
+  setScreen('title');
+  const sv = loadSave();
+  $('#continueBtn').hidden = !sv;
+  $('#continueBtn').textContent = sv ? (sv.done ? 'See your ending' : 'Continue as ' + sv.name) : 'Continue';
+}
+function newGame() {
+  const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Begin</button></div>' +
+    (loadSave() ? '<p class="sub small">This replaces your saved game.</p>' : '');
+  openModal(h, 'name');
+  const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  const go = () => { const nm = (inp.value || '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 16) || 'Ari'; modalOnClose = null; closeModal(); S = newState(nm); save(); startIntro(); };
+  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+const INTRO = [
+  'The city of Aster sits on a bright island in a dark sea. For two hundred years its Academy taught people to reason together.',
+  'Last winter, the Academy burned. Master Eudora, your teacher, vanished the same night.',
+  'You are {name}, her last student. In the ashes you found her lantern and her unfinished notebook.',
+  'Now Lowmarket, the harbor district below the hill, is sick. Tonight at dusk, Councilor Hale of the Civic Renewal will ask the people to expel the Vessari merchants.',
+];
+let introI = 0;
+function startIntro() { introI = 0; setScreen('intro'); showIntro(); }
+function showIntro() { $('#introText').textContent = fillName(INTRO[introI]); $('#introNext').textContent = introI < INTRO.length - 1 ? 'Next' : 'Go down the hill'; $('#introDots').innerHTML = INTRO.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
+function introNext() { introI++; if (introI >= INTRO.length) return enterWorld(); showIntro(); }
+function enterWorld(resumeAt) {
+  setScreen('world'); updateHud(); occDirty = true; trail.length = 0; oren.x = 0; lantern = false; $('#lanternBtn').classList.remove('raised');
+  if (resumeAt && NODES[resumeAt]) setTimeout(() => startDialog(resumeAt), 400);
+  else if (!f('introDone')) setTimeout(() => startDialog('intro.1'), 400);
+  else checkTriggers();
+}
+function fade() { if (SET.reduced) return; const el = $('#fade'); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 250); }
+
+/* ending */
+const ENDINGS = {
+  clear: ['Clear Water', 'The expulsion failed, and the Harbor Pump was closed.'],
+  careful: ['Careful Watch', 'The expulsion failed, and Lowmarket boiled its water while the search went on.'],
+  long: ['The Long Wait', 'The expulsion failed, but the response didn’t fit the evidence.'],
+  divided: ['Divided Square', 'The expulsion passed. The sickness stayed.'],
+};
+function showEnd() {
+  setScreen('end'); toastQ = []; $('#toast').classList.remove('show');
+  const [title, sub] = ENDINGS[S.ending || G.ending()];
+  const secrets = (f('page') ? 1 : 0) + (f('invoice') ? 1 : 0);
+  const prop = { act: 'Close the pump, fix the drain, and watch the counts to check yourself', precaution: 'Close the pump as a precaution, keep investigating', cautious: 'Boil water and keep investigating', overclaim: 'Close the pump (claimed as proved)', overreach: 'Close every pump', wait: 'Change nothing' }[f('proposal')] || '—';
+  const pt = lsGet(PKEY) || {};
+  $('#endBody').innerHTML =
+    '<p class="kicker">Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
+    '<div class="happened"><h3>What happened in Lowmarket</h3><ul>' + G.happened().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
+    '<div class="history"><h3>The real history</h3><p>' + esc(HISTORY_NOTE) + '</p></div>' +
+    '<div class="playtest"><h3>Playtest questions</h3>' +
+    '<label>In your own words: why didn’t Councilor Hale’s argument hold up?<textarea id="pt1" rows="3">' + esc(pt.explain || '') + '</textarea></label>' +
+    '<label>Did any choice feel like guessing what the writer wanted? Which?<textarea id="pt2" rows="2">' + esc(pt.guessing || '') + '</textarea></label>' +
+    '<label>Was exploring fun? What do you want more of?<textarea id="pt3" rows="2">' + esc(pt.more || '') + '</textarea></label>' +
+    '<div class="q">Do you want to find out what happens in the next district?<div class="seg" id="ptNext">' + ['Yes', 'Maybe', 'No'].map((v) => '<button data-v="' + v + '" class="' + (pt.next === v ? 'on' : '') + '">' + v + '</button>').join('') + '</div></div>' +
+    '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
+    '<div class="row btns"><button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again</button></div>';
+  let nextV = pt.next || '';
+  document.querySelectorAll('#ptNext button').forEach((b) => b.onclick = () => { nextV = b.dataset.v; document.querySelectorAll('#ptNext button').forEach((x) => x.classList.toggle('on', x === b)); });
+  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString() });
+  $('#ptSave').onclick = () => { lsSet(PKEY, collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
+  $('#ptCopy').onclick = () => {
+    const a = collect(); lsSet(PKEY, a);
+    const rb = { repair: 'Repair the drain', board: 'Public Case Board', academy: 'Open the lecture room' }[f('rebuild')] || '\u2014';
+    const txt = 'Lantern of Reason, Mission 1 playtest (v0.2.1)\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
+      '\nEvidence gathered: ' + S.clueOrder.map((k) => CLUES[k].name).join('; ') + '\nBad-air idea at the market: ' + (f('belief') || 'never came up') + ' | Fire mystery threads: ' + secrets +
+      '\n\nWhat happened:\n- ' + G.happened().join('\n- ') +
+      '\n\nWhy Hale’s argument failed (own words): ' + a.explain + '\nFelt like guessing: ' + a.guessing + '\nExploring / more of: ' + a.more + '\nWant the next district: ' + a.next;
+    copyText(txt).then((ok) => { $('#ptMsg').textContent = ok ? 'Copied. Paste it anywhere.' : 'Couldn’t copy automatically. Select the text below and copy it.'; if (!ok) { const ta = document.createElement('textarea'); ta.value = txt; ta.rows = 8; ta.className = 'copybox'; $('#ptMsg').after(ta); ta.select(); } });
+  };
+  $('#endNotes').onclick = () => openJournal('notes');
+  $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
+}
+function stat(l, v) { return '<div class="stat"><b>' + esc(String(v)) + '</b><span>' + esc(l) + '</span></div>'; }
+function copyText(t) {
+  return new Promise((res) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => res(true), () => res(fallback()));
+    else res(fallback());
+    function fallback() { try { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; } }
+  });
+}
+
+/* ---------------- wiring ---------------- */
+function wire() {
+  window.addEventListener('keydown', (e) => {
+    ac();
+    if (e.key === 'Escape') { if (modalOpen()) { closeModal(); e.preventDefault(); } return; }
+    if (screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); introNext(); return; }
+    if (modalOpen()) return;
+    if (screen !== 'world') return;
+    if (D) {
+      if (e.key === ' ' || e.key === 'Enter') { const tag = document.activeElement && document.activeElement.tagName; if (tag === 'BUTTON' && !D.typing) return; e.preventDefault(); advance(); }
+      if (e.key === 'l' || e.key === 'L') toggleDialogLantern();
+      return;
+    }
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') { e.preventDefault(); interact(); return; }
+    if (e.key === 'l' || e.key === 'L') { toggleLantern(); return; }
+    if (e.key === 'j' || e.key === 'J') { openJournal(); return; }
+    if (e.key.startsWith('Arrow')) e.preventDefault();
+    keys[e.key] = true;
+  });
+  window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+  window.addEventListener('blur', () => stopMove());
+  window.addEventListener('pointerup', () => { padDir = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
+  // pad
+  document.querySelectorAll('#dpad button').forEach((b) => {
+    const d = b.dataset.d.split(',').map(Number);
+    const on = (e) => { e.preventDefault(); ac(); try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } padDir = d; path = null; b.classList.add('held'); };
+    const off = (e) => { if (padDir === d) padDir = null; b.classList.remove('held'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  });
+  $('#talkBtn').onclick = () => { ac(); interact(); };
+  $('#lanternBtn').onclick = () => { ac(); toggleLantern(); };
+  $('#journalBtn').onclick = () => openJournal();
+  $('#menuBtn').onclick = () => openSettings();
+  $('#modalClose').onclick = closeModal;
+  $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+  $('#dlgNext').onclick = advance;
+  $('#dlgText').onclick = () => { if (D && D.typing) finishTyping(); else if (D && !D.node.ch) advance(); };
+  $('#lanternBtnD').onclick = toggleDialogLantern;
+  // tap to move
+  cv.addEventListener('pointerdown', (e) => {
+    ac(); if (busy()) return;
+    const viewW = vw / zoom, viewH = vh / zoom; const m = MAPS[S.map];
+    let camX = S.x - viewW / 2, camY = S.y - 20 - viewH / 2;
+    camX = m.W * T <= viewW ? (m.W * T - viewW) / 2 : clamp(camX, 0, m.W * T - viewW);
+    camY = m.H * T <= viewH ? (m.H * T - viewH) / 2 : clamp(camY, 0, m.H * T - viewH);
+    const wx = e.clientX / zoom + camX, wy = e.clientY / zoom + camY;
+    const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+    // tapped an entity (or near the top half of an npc)?
+    let hit = null;
+    for (const en of allEnts()) {
+      if (en.map !== S.map || en.nointer || !entExists(en)) continue; if (en.hidden && revealed(en) < 0.5) continue;
+      const [ex, ey] = entPos(en); const w = en.w || 1, h = en.h || 1;
+      if (tx >= ex && tx < ex + w && ((ty >= ey && ty < ey + h) || (en.kind === 'npc' && ty === ey - 1 + 0))) { hit = en; break; }
+    }
+    if (!hit && f('introDone') && !S.hearing && Math.hypot(wx - oren.x, wy - (oren.y - 16)) < 18) { interact({ id: 'oren', oren: true }); return; }
+    if (hit) { const tgt = nearestTarget(); if (tgt && tgt.id === hit.id) { interact(hit); return; } walkToTile(0, 0, hit); return; }
+    walkToTile(tx, ty, null);
+  });
+  // title
+  $('#newBtn').onclick = () => { ac(); newGame(); };
+  $('#continueBtn').onclick = () => { ac(); const sv = loadSave(); if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; } const r = S.resume; delete S.resume; if (S.hearing) S.scene = 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r); };
+  $('#settingsBtn').onclick = () => openSettings();
+  $('#aboutBtn').onclick = () => openModal('<h2>About</h2><p>Lantern of Reason is a prototype: one district, one companion, one mission. It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p>', 'about');
+  $('#introNext').onclick = introNext;
+  $('#introSkip').onclick = enterWorld;
+}
+
+/* ---------------- loop ---------------- */
+function loop(ts) {
+  const t = ts / 1000; const dt = Math.min(0.05, t - (lastT || t)); lastT = t;
+  update(dt); render(t);
+  requestAnimationFrame(loop);
+}
+
+/* ---------------- test hooks ---------------- */
+window.__LR = {
+  get S() { return S; }, get D() { return D ? { id: D.id, typing: D.typing } : null; }, get screen() { return screen; },
+  walkTo(id) { const e = allEnts().find((x) => x.id === id); if (!e) return false; return walkToTile(0, 0, e); },
+  walking() { return !!path; }, near() { const t = nearestTarget(); return t ? t.id : null; },
+  pos() { return [Math.floor(S.x / T), Math.floor((S.y - 4) / T), S.map]; },
+  walkTile(x, y) { return walkToTile(x, y, null); }, lantern() { return lantern; },
+  evidence() { return G.evidence(); },
+};
+
+applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);
+})();

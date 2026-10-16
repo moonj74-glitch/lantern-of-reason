@@ -1,0 +1,10 @@
+import pathlib, re
+src = pathlib.Path('src')
+html = (src/'index.html').read_text()
+css = (src/'style.css').read_text()
+js = (src/'content.js').read_text() + '\n' + (src/'engine.js').read_text()
+assert '</script' not in js.lower()
+html = html.replace('/*CSS*/', css, 1).replace('/*JS*/', js, 1)
+out = pathlib.Path('dist/lantern-of-reason'); out.mkdir(parents=True, exist_ok=True)
+(out/'index.html').write_text(html)
+print('built', len(html)//1024, 'KB')
