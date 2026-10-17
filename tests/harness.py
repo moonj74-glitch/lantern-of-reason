@@ -105,7 +105,7 @@ class Run:
                 raise AssertionError(f'{self.name}: evidence {clue} not offered at {nid}')
             self.click(csel); self.page.wait_for_timeout(60)
 
-    LEDGER_OK = {'street': 'several', 'water': 'harbor', 'day': 'before'}
+    LEDGER_OK = {'street': 'several', 'water': 'rates', 'day': 'before'}
 
     def ledger(self, sorts, wrong=None):
         """In the open ledger: sort each way and pick the sound reading (optionally a wrong one first). Then close."""

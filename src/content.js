@@ -36,9 +36,9 @@ const CLUES = {
     bears: [['Fits several explanations', 'the harbor air, the ship, the Harbor Pump']],
   },
   water: {
-    short: 'Most sick households draw from the Harbor Pump. None from Rope Street.',
+    short: 'About one Harbor Pump household in five is sick; one in thirty on the Fountain; none on Rope Street.',
     name: "Sabine's ledger: which water",
-    text: '26 of the 31 sick households draw from the Harbor Pump. 3 use the Fountain Pump, but in 2 of those someone works the docks and drinks at the Harbor Pump by day. 2 she couldn’t ask. None use the Rope Street Well.',
+    text: 'Sabine went to all 284 households in the harbor streets. 26 of the 118 that draw from the Harbor Pump have the sickness: about one in five. 3 of the 96 on the Fountain Pump do (about one in thirty), and in 2 of those someone works the docks and drinks at the Harbor Pump by day. None of the 66 on the Rope Street Well. 2 sick households she couldn’t ask. These are the cases she knows of; a few mild ones may be missing.',
     bears: [['Harbor Pump', 'points toward']],
   },
   firstcase: {
@@ -403,7 +403,7 @@ const NODES = {
       { id: 'ridic', t: 'Oh, come on. Now you’re just making things up.', go: 'harbor.4', fx: () => { G.crowd(-6); G.trust(-1); },
         why: { tone: 'bad', t: 'He isn’t making it up. Healthy carriers are real. Dismissing a possibility isn’t the same as ruling it out.' } },
     ] },
-  'harbor.3p': { sp: 'you', crowd: true, t: 'That’s possible: some people do carry sickness without showing it. But look at who’s sick. Nearly all the known cases drink Harbor water, and none drink from the Rope Street Well. Spread between people could still play a part, but that pattern points at the water.', next: 'harbor.4' },
+  'harbor.3p': { sp: 'you', crowd: true, t: () => 'That’s possible: some people do carry sickness without showing it. But look at who’s sick. Sabine went to every door: ' + RATES + '. Spread between people could still play a part, but that pattern points at the water.', next: 'harbor.4' },
   'harbor.3f': { sp: 'you', crowd: true, t: 'Carriers would still have to get here first. Tobin’s boy fell sick four days before your ship docked. Whatever started this, it looks like it was here before you were.', next: 'harbor.4' },
   'harbor.3j': { sp: 'you', crowd: true, t: 'Maybe. But the only sailor who’s sick is Jory, and he’s the one who drank from our pump. One man doesn’t settle anything. Still, it points at the water more than at your crew.', next: 'harbor.4' },
   'harbor.4': { key: true, sp: 'oren', crowd: true, t: 'Ha! His whole argument was a fallacy, so the Vessari are innocent!',
@@ -518,7 +518,7 @@ const NODES = {
   'hear.2s': { sp: 'sabine', crowd: true, t: 'It’s true. Tobin’s boy. I wrote it down the day I saw him.', next: 'hear.2n' },
   'hear.2c': { sp: 'saya', crowd: true, t: 'It’s true. Come aboard and count us.', next: 'hear.2n' },
   'hear.2a': { sp: 'sabine', crowd: true, t: 'Yes. Tobin’s boy, four days before that ship came in.', next: 'hear.2n' },
-  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (has('firstcase') ? 'One sick boy before the ship, and dozens after it.' : f('timingBy') === 'crew' ? 'One sailor and his bad luck, and dozens of our people sick since they came.' : f('timingBy') === 'log' ? 'A drain? Drains have leaked down here for years, and nobody got sick like this until they came.' : 'Cloudy water? The word of a child, against dozens of our people sick since they came.') + ' The sickness spread once they came. You can\u2019t wave that away.',
+  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (has('firstcase') ? 'One sick boy before the ship, and dozens after it.' : f('timingBy') === 'crew' ? 'One sailor and his bad luck, and dozens of our people sick since they came.' : f('timingBy') === 'log' ? 'A drain? Drains have leaked down here for years, and nobody got sick like this until they came.' : f('timingBy') === 'wren' ? 'Cloudy water? The word of a child, against dozens of our people sick since they came.' : 'That tells us where the sickness is now, not who brought it.') + ' The sickness spread once they came. You can\u2019t wave that away.',
     ch: [
       { id: 'posthoc', tag: 'Name it', t: () => 'That’s still "after this, therefore because of this." Post hoc. More cases after the ship doesn’t show the ship caused them. A sickness spreads after it starts, whatever started it.' + (has('firstcase') ? ' And the first case came before the ship.' : f('timingBy') === 'crew' ? ' And the one Vessari who fell ill drank from our pump.' : f('timingBy') === 'log' ? ' And the drain over that cistern collapsed before they ever came.' : ' And the water went cloudy before they ever came.'), go: 'hear.3', fx: () => G.crowd(4),
         why: { tone: 'good', t: 'The name landed because you’d already shown the gap. A label after the evidence helps people remember; a label instead of evidence just sounds clever.' } },
@@ -541,7 +541,7 @@ const NODES = {
         why: { tone: 'bad', t: 'Sometimes it does work like that: healthy carriers are real. Overstating your case hands your opponent an easy win.' } },
     ] },
   'hear.3w': { sp: 'you', crowd: true,
-    t: () => 'It’s possible, and it could play some part. But what the sick share is the water: 26 of 31 sick households drink from the Harbor Pump, and none from the Rope Street Well.' + (has('wren') || has('log') ? ' And the Harbor water went cloudy after the storm, two weeks before they docked.' : '') + (has('firstcase') ? ' Tobin’s boy was sick four days before they arrived.' : '') + ' That doesn’t rule out spread between people, but it points at the water.',
+    t: () => 'It’s possible, and it could play some part. But what the sick share is the water: ' + RATES + '.' + (has('wren') || has('log') ? ' And the Harbor water went cloudy after the storm, two weeks before they docked.' : '') + (has('firstcase') ? ' Tobin’s boy was sick four days before they arrived.' : '') + ' That doesn’t rule out spread between people, but it points at the water.',
     next: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4' },
   'hear.3f': { sp: 'you', crowd: true, t: 'Carriers would have to get here first. Tobin’s boy fell sick four days before the ship docked. Whatever started this, it seems it was already here.', next: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4' },
   'hear.3j': { sp: 'you', crowd: true, t: 'It’s possible. But the only Vessari who fell sick is the one who drank from the Harbor Pump. One man doesn’t settle it, but it points at the water more than at the crew.', next: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4' },
@@ -755,105 +755,230 @@ const SYLLOGISM_PUZZLE = {
   ],
 };
 
-const HISTORY_NOTE = 'This mission is inspired by a real investigation. In 1854, during a cholera outbreak in Soho, London, the physician John Snow went house to house, recording where the dead had lived and which water they drank, and found the deaths clustered around a water pump on Broad Street. His famous map came later, to make the case. Workers at a nearby brewery, who were given beer to drink and had the brewery’s own deep well, never used the pump, and were largely spared. The pump’s handle was removed on September 8, 1854. Snow himself noted that the outbreak was already declining by then, so the removal alone couldn’t prove his case. His evidence came from who got sick and who didn’t. Most physicians of the time believed diseases like cholera spread through foul air, a theory called miasma.';
+const HISTORY_NOTE = 'Lowmarket, its people and Sabine’s ledger are invented. The numbers in this mission are not John Snow’s data; they echo the shape of his reasoning. In 1854, during a cholera outbreak around Broad Street in Soho, London, the physician John Snow took the official list of deaths, went to the addresses, and asked which water each household drank. Most of the deaths he could trace were of people who lived near the Broad Street pump or had drunk its water. More than seventy men worked at a brewery on Broad Street. They were given malt liquor, the brewery had its own well, and the owner was certain they never drew water from the street pump; none had cholera in a severe form. On the evening of 7 September Snow put his evidence to the parish Board of Guardians, and the pump’s handle was removed the next day. Snow himself wrote that attacks had already fallen so far by then that the removal alone couldn’t settle the question; his case rested on who fell sick and who didn’t. In south London he compared deaths per 10,000 houses supplied by two water companies: rates, not raw totals, so a bigger company couldn’t look worse just by being bigger. Later the Reverend Henry Whitehead, who had doubted Snow, traced a probable first case: a baby at 40 Broad Street, whose soiled cloths had been rinsed into a leaking cesspool a few feet from the well. Most physicians of the time believed cholera spread through foul air, a theory called miasma.';
+
+/* Sources: shown in the optional Sources and notes panel (About, end screen). Status says how each was checked for this build. */
+const SOURCES = [
+  { t: 'John Snow, On the Mode of Communication of Cholera, 2nd edition (London: John Churchill, 1855).', use: 'The brewery account, the handle’s removal, the decline before removal, the water-company comparison by houses.', status: 'Wording checked through transcriptions quoted from the UCLA and Michigan State Snow archives; the archive pages themselves were not reachable from the build environment.' },
+  { t: 'UCLA Fielding School of Public Health, John Snow site: “Investigation of Broad Street Pump Outbreak.” epi-snow.ph.ucla.edu/Stream2_BSPoutbreak_d.html', use: 'Dates, the brewery, the Board of Guardians meeting.', status: 'Checked through search transcriptions only.' },
+  { t: 'Cholera Inquiry Committee, Report on the Cholera Outbreak in the Parish of St. James, Westminster, during the Autumn of 1854 (London, 1855).', use: 'Henry Whitehead’s probable first case at 40 Broad Street and the leaking cesspool.', status: 'Checked through secondary summaries only; whether the baby had cholera can’t be confirmed.' },
+  { t: 'OpenStax, Introduction to Philosophy (Rice University, 2022), section 5.5, “Informal Fallacies.” CC BY 4.0.', use: 'False dichotomy, strawman, red herring, ad hominem, hasty generalization, biased sample, false cause.', status: 'Read directly. The game departs from it on purpose in one place: it treats appeals to emotion as relevant when the question is what matters or how urgent something is, not what caused it.' },
+  { t: 'Douglas Walton, Appeal to Expert Opinion: Arguments from Authority (Penn State Press, 1997).', use: 'When an appeal to an expert is reasonable: real expertise, in the right field, what exactly they said, whether they are reliable, whether other experts agree, and what their view rests on.', status: 'Framework confirmed through secondary summaries; the questions are paraphrased.' },
+];
 
 /* ---------- Show your evidence: which clues answer which claim ----------
    ok: clues that answer it (go, fx, why). near: why a tempting clue misses. Anything else gets the generic miss. */
 const sinceShip = () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4';
-const CREW_CARRIER = { tone: 'ok', t: 'Fair, and you didn’t overclaim. A mostly healthy crew is what carriers would look like too, so the weight rests on Jory alone: one man is a thin pattern. Sabine’s ledger, sorted by water, makes the same point with thirty-one households.' };
-const EARLY_WHY = { tone: 'good', t: 'Something else changed before the ship came. That doesn’t prove the drain did it, but it shows "it came first" can’t single out the ship.' };
-const CLOUD_WHY = { tone: 'ok', t: 'The right kind of answer: something changed before the ship. But it rests on one child’s memory, so it carries less weight than a written record or a date in a ledger.' };
+const RATES = 'about one Harbor Pump household in five is sick, against one in thirty on the Fountain Pump, and none of the households on Rope Street';
+/* Show your evidence. Every clue is classed at every moment it can be shown:
+   strong  = answers the specific claim (go: a scripted node), big gain.
+   partial = relevant but insufficient: accepted, your line (say) then the other side's pushback (reply), modest gain, why tone 'ok'.
+   miss    = doesn't bear on this claim: in-world retort, logged reason. Crowd effect is set per case: applause is not a truth signal.
+   The crowd reacts to what persuades, not to what is true; several entries make that visible on purpose. */
 const PRESENT = {
   'harbor.1': {
     claim: 'Gorran: the ship docked, then people fell sick, so the ship brought it.',
     retort: { sp: 'gorran', t: 'And what’s that got to do with my daughter?' },
+    then: 'harbor.2',
     ok: {
-      log: { go: 'harbor.1l', fx: () => { G.crowd(6); G.trust(1); G.note('posthoc', 'Gorran’s reasoning: the ship docked, then people got sick, so the ship caused it. But the drain over the Harbor Pump’s cistern collapsed before the ship came, too.'); }, why: EARLY_WHY },
-      wren: { go: 'harbor.1w', fx: () => { G.crowd(3); }, why: CLOUD_WHY },
-      firstcase: { go: 'harbor.1p',
+      firstcase: { tier: 'strong', go: 'harbor.1p',
         fx: () => { G.crowd(10); G.trust(1); G.set('usedTiming'); G.note('test', 'Gorran said the sickness came after the ship. Sabine’s ledger showed it came before.');
           G.note('posthoc', 'Gorran’s reasoning: the ship docked, then people got sick, so the ship caused it. The first case came four days before the ship.'); },
         why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can’t be where it began.' } },
+      log: { tier: 'partial', go: 'harbor.1l',
+        fx: () => { G.crowd(9); G.note('posthoc', 'Gorran’s reasoning: the ship docked, then people got sick, so the ship caused it. But the drain over the Harbor Pump’s cistern collapsed before the ship came, too.'); },
+        why: { tone: 'ok', t: 'Something else changed before the ship: that undercuts "it came after, so it caused it." It doesn’t show the sickness began before the ship. And notice the cheer: dockhands love hearing the council blamed. Applause measures what people like to hear, not how much your evidence proves.' } },
+      wren: { tier: 'partial', go: 'harbor.1w', fx: () => G.crowd(3),
+        why: { tone: 'ok', t: 'The right kind of answer: something changed before the ship. But it rests on one child’s memory, so it carries less weight than a written record or a date in a ledger.' } },
+      water: { tier: 'partial', fx: () => G.crowd(4),
+        say: () => 'Nearly all the sick households draw from the Harbor Pump. Sabine went to every door: ' + RATES + '.',
+        reply: { sp: 'gorran', t: 'So it’s the pump. And whose sailor was drinking at our pump? Theirs.' },
+        why: { tone: 'ok', t: 'Strong evidence that the water matters, but it doesn’t clear the ship: a pump can be fouled by anyone. And Gorran’s claim was about timing, which this doesn’t touch.' } },
+      seep: { tier: 'partial', fx: () => G.crowd(4),
+        say: 'I’ve been inside the old waterworks. The drain over the Harbor Pump’s cistern is broken, and the water under it smells like a gutter.',
+        reply: { sp: 'gorran', t: 'Then fix your drain. Doesn’t mean their ship didn’t bring the sickness.' },
+        why: { tone: 'ok', t: 'It shows how the water could go bad with no ship involved. But it has no date on it, so it can’t answer his timing.' } },
+      brewery: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'Hollis’s brewery workers live right by the market and drink their own well water. Not one of them is sick.',
+        reply: { sp: 'gorran', t: 'Good for Hollis. My girl’s still sick.' },
+        why: { tone: 'ok', t: 'Healthy people near the harbor who drink other water point at the water. But that says little about the ship, and nothing about his timing.' } },
+      fishmarket: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'The fish-stall keepers stand in that stink from dawn to dusk and drink Rope Street water. None of them is sick.',
+        reply: { sp: 'gorran', t: 'So the stink’s not it. Fine. That doesn’t clear the ship.' },
+        why: { tone: 'ok', t: 'A good test of the bad-air idea, but Gorran is blaming the ship, and his argument is about timing. This doesn’t reach it.' } },
     },
-    near: {
-      water: 'The water pattern matters, but Gorran’s claim is about timing: the ship came, then the sickness. What answers timing is when it started.',
-      rumor: 'The traced rumor shows nobody saw any poisoning. But Gorran didn’t say poison. He said the sickness came after the ship.',
-      cluster: 'Where the sick live fits his story as well as any other. It can’t answer him.',
+    miss: {
+      rumor: { t: 'The traced rumor shows nobody saw any poisoning. But Gorran didn’t say poison here. He said the sickness came after the ship. Answering a claim he didn’t make won’t move him.' },
+      cluster: { t: 'Where the sick live fits his story as well as any other. It can’t answer him.' },
     },
+    unreachable: ['crew'],
   },
   'harbor.3': {
     claim: 'Gorran: maybe the Vessari carry the sickness without getting sick themselves.',
     retort: { sp: 'gorran', t: 'That doesn’t prove a thing about carriers.' },
+    then: 'harbor.4',
     ok: {
-      water: { go: 'harbor.3p',
+      water: { tier: 'strong', go: 'harbor.3p',
         fx: () => { G.crowd(8); G.trust(1); G.set('grantedCarrier'); G.note('test', 'Gorran suggested healthy carriers. You checked Sabine’s ledger: the sick sorted by which water they drank. That didn’t rule his idea out, but it pointed the search at the pump.'); },
         why: { tone: 'good', t: 'You took his possibility seriously and checked it against the ledger. The pattern doesn’t rule his idea out, but it points the investigation at the pump.' } },
-      crew: { go: 'harbor.3j', fx: () => { G.crowd(4); G.trust(1); G.set('grantedCarrier'); }, why: CREW_CARRIER },
-      firstcase: { go: 'harbor.3f',
+      firstcase: { tier: 'strong', go: 'harbor.3f',
         fx: () => { G.crowd(6); G.trust(1); G.note('test', 'Gorran suggested the Vessari carry the sickness. You pointed out that the first case came before their ship docked.'); },
         why: { tone: 'good', t: 'Timing answers where it began: the first case came before anyone from the ship set foot here. It doesn’t rule out carriers spreading it later, and you didn’t claim it did.' } },
+      crew: { tier: 'partial', go: 'harbor.3j', fx: () => { G.crowd(4); G.set('grantedCarrier'); },
+        why: { tone: 'ok', t: 'Fair, and you didn’t overclaim. A mostly healthy crew is what carriers would look like too, so the weight rests on Jory alone: one man is a thin pattern. Sabine’s ledger, sorted by water, makes the same point with thirty-one households.' } },
+      log: { tier: 'partial', fx: () => G.crowd(3),
+        say: 'The drain over the Harbor Pump’s cistern collapsed five weeks ago. The water is going bad from a broken drain. Nobody had to carry anything.',
+        reply: { sp: 'gorran', t: 'Could be both. A bad drain and their sailors.' },
+        why: { tone: 'ok', t: 'A way for the water to go bad makes carriers less needed as an explanation, but it doesn’t rule them out, and Gorran is right that both could be true.' } },
+      seep: { tier: 'partial', fx: () => G.crowd(3),
+        say: 'I’ve seen the cistern that feeds the Harbor Pump. Drain water runs straight into it. Nobody had to carry anything.',
+        reply: { sp: 'gorran', t: 'Could be both. A bad drain and their sailors.' },
+        why: { tone: 'ok', t: 'A way for the water to go bad makes carriers less needed as an explanation, but it doesn’t rule them out, and Gorran is right that both could be true.' } },
+      wren: { tier: 'partial', fx: () => G.crowd(1),
+        say: 'The Harbor water went cloudy after the storm, two weeks before your ship came.',
+        reply: { sp: 'gorran', t: 'Cloudy isn’t sick.' },
+        why: { tone: 'ok', t: 'He has a point: cloudy water isn’t the same as sickening water. It’s a hint about when the water changed, not an answer to carriers.' } },
+      fishmarket: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'If carriers were spreading it around the harbor, the stall-keepers who work the market all day would be catching it. They drink Rope Street water, and they’re well.',
+        reply: { sp: 'gorran', t: 'Maybe they never went near a sailor.' },
+        why: { tone: 'ok', t: 'A fair test of person-to-person spread, but a weak one: nobody knows who met a sailor. The ledger’s water pattern is stronger.' } },
+      brewery: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'If carriers were spreading it around the harbor, Hollis’s workers who live by the market would be catching it. They drink their own well water, and they’re well.',
+        reply: { sp: 'gorran', t: 'Maybe they never went near a sailor.' },
+        why: { tone: 'ok', t: 'A fair test of person-to-person spread, but a weak one: nobody knows who met a sailor. The ledger’s water pattern is stronger.' } },
     },
-    near: { rumor: 'The traced rumor answered "poisoned." Gorran has moved on to carriers.', cluster: 'Where the sick live fits carriers from the harbor too. It can’t tell his idea from yours.' },
+    miss: {
+      rumor: { t: 'The traced rumor answered "poisoned." Gorran has moved on to carriers.' },
+      cluster: { t: 'Where the sick live fits carriers from the harbor too. It can’t tell his idea from yours.' },
+    },
   },
   'hear.2': {
     claim: 'Hale: the ship came, then the sickness came, so the ship brought it.',
     retort: { sp: 'hale', t: 'Is that meant to answer me? The ship came. The sickness came.' },
+    then: 'hear.2n',
     ok: {
-      firstcase: { go: 'hear.2d',
+      firstcase: { tier: 'strong', go: 'hear.2d',
         fx: () => { G.crowd(12); G.trust(1); G.set('timingAnswered'); G.note('test', 'Hale said the sickness came after the ship. Sabine’s ledger showed it came before.');
           G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
         why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can’t be where it began.' } },
-      log: { go: 'hear.2l', fx: () => { G.set('timingBy', 'log'); G.crowd(8); G.trust(1); G.set('timingAnswered'); G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. But the drain over the Harbor Pump’s cistern collapsed before the ship came, too.'); }, why: EARLY_WHY },
-      wren: { go: 'hear.2w', fx: () => { G.set('timingBy', 'wren'); G.crowd(4); G.set('timingAnswered'); }, why: CLOUD_WHY },
-      crew: { go: 'hear.2v',
-        fx: () => { G.set('timingBy', 'crew'); G.crowd(10); G.trust(1); G.set('timingAnswered'); G.note('test', 'If the ship were the source, you’d expect sickness aboard. There wasn’t any, except the one man who drank from the Harbor Pump on his first day ashore.');
+      crew: { tier: 'strong', go: 'hear.2v',
+        fx: () => { G.set('timingBy', 'crew'); G.crowd(10); G.trust(1); G.set('timingAnswered'); G.note('test', 'If the ship were the source, you might expect sickness aboard. There wasn’t any, except the one man who drank from the Harbor Pump on his first day ashore.');
           G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. But the crew was healthy, except the one man who drank at the Harbor Pump.'); },
         why: { tone: 'good', t: 'If the ship had brought the sickness, you might expect some of its crew to have it. They don’t, and the one who does fell ill after drinking from our pump on his first day ashore.' } },
+      log: { tier: 'partial', go: 'hear.2l',
+        fx: () => { G.set('timingBy', 'log'); G.crowd(9); G.set('timingAnswered'); G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. But the drain over the Harbor Pump’s cistern collapsed before the ship came, too.'); },
+        why: { tone: 'ok', t: 'Something else changed before the ship came, so "it came first" can’t single out the ship. It doesn’t prove the drain did it, or show the sickness began before the ship. The square cheered partly because it blames the council: applause isn’t proof.' } },
+      wren: { tier: 'partial', go: 'hear.2w', fx: () => { G.set('timingBy', 'wren'); G.crowd(4); G.set('timingAnswered'); },
+        why: { tone: 'ok', t: 'The right kind of answer: something changed before the ship. But it rests on one child’s memory, so it carries less weight than a written record or a date in a ledger.' } },
+      water: { tier: 'partial', fx: () => { G.set('timingBy', 'other'); G.crowd(5); },
+        say: () => 'Look at who’s sick. Sabine went to every door: ' + RATES + '.',
+        why: { tone: 'ok', t: 'Strong evidence that the water matters, but Hale’s argument is about timing, and this leaves it standing. A ship that docked by the Harbor Pump could still be blamed for fouling it.' } },
+      seep: { tier: 'partial', fx: () => { G.set('timingBy', 'other'); G.crowd(4); },
+        say: 'I’ve been inside the waterworks. The cistern that feeds the Harbor Pump sits under a broken drain, and it smells like a gutter.',
+        why: { tone: 'ok', t: 'It offers another explanation, which matters. But it has no date on it, so it leaves his timing argument standing.' } },
+      brewery: { tier: 'partial', fx: () => { G.set('timingBy', 'other'); G.crowd(2); },
+        say: 'Hollis’s brewery workers live in the middle of this, drink their own well water, and not one is sick.',
+        why: { tone: 'ok', t: 'It points at the water, but it doesn’t touch his timing.' } },
+      fishmarket: { tier: 'partial', fx: () => { G.set('timingBy', 'other'); G.crowd(2); },
+        say: 'The fish-stall keepers breathe the harbor stink all day and drink Rope Street water. Not one is sick.',
+        why: { tone: 'ok', t: 'It points at the water, but it doesn’t touch his timing.' } },
     },
-    near: {
-      water: 'The ledger shows the sick share a pump, and that matters. But it leaves his timing argument standing. What answers "after" is "before," or a ship with no sickness aboard.',
-      seep: 'That’s strong evidence about the water now, but it has no date on it, so it leaves his timing argument standing. Answer "after" with something that came before the ship, or a ship with no sickness aboard.',
-      rumor: 'The traced rumor answers "poisoned." Hale’s point now is timing.',
+    miss: {
+      rumor: { crowd: 3, t: 'The square enjoyed hearing the poison story fall apart, but Hale didn’t say poison. His argument is about timing, and it still stands. Applause isn’t an answer.' },
+      cluster: { t: 'Where the sick live fits his story as well as any other. It can’t answer him.' },
     },
   },
   'hear.3': {
     claim: 'Gorran: maybe the Vessari carry it without getting sick themselves.',
     retort: { sp: 'gorran', t: 'That doesn’t answer carriers.' },
+    then: sinceShip,
     ok: {
-      water: { go: 'hear.3w',
+      water: { tier: 'strong', go: 'hear.3w',
         fx: () => { G.crowd(has('firstcase') || has('wren') || has('log') ? 12 : 10); G.trust(1); },
         why: { tone: 'good', t: 'You granted the possibility without pretending to rule it out, and showed where the evidence points: the sickness follows the water.' } },
-      crew: { go: 'hear.3j', fx: () => { G.crowd(5); G.trust(1); }, why: CREW_CARRIER },
-      firstcase: { go: 'hear.3f',
-        fx: () => { G.crowd(8); G.trust(1); },
+      firstcase: { tier: 'strong', go: 'hear.3f', fx: () => { G.crowd(8); G.trust(1); },
         why: { tone: 'good', t: 'Timing answers where it began: the first case came before anyone from the ship set foot here. It doesn’t rule out carriers spreading it later, and you didn’t claim it did.' } },
+      crew: { tier: 'partial', go: 'hear.3j', fx: () => G.crowd(5),
+        why: { tone: 'ok', t: 'Fair, and you didn’t overclaim. A mostly healthy crew is what carriers would look like too, so the weight rests on Jory alone: one man is a thin pattern. Sabine’s ledger, sorted by water, makes the same point with thirty-one households.' } },
+      log: { tier: 'partial', fx: () => G.crowd(4),
+        say: 'The drain over the Harbor Pump’s cistern collapsed five weeks ago. The water is going bad from a broken drain. Nobody had to carry anything.',
+        reply: { sp: 'gorran', t: 'Could be both. A bad drain and their sailors.' },
+        why: { tone: 'ok', t: 'A way for the water to go bad makes carriers less needed as an explanation, but it doesn’t rule them out, and Gorran is right that both could be true.' } },
+      seep: { tier: 'partial', fx: () => G.crowd(4),
+        say: 'I’ve seen the cistern that feeds the Harbor Pump. Drain water runs straight into it. Nobody had to carry anything.',
+        reply: { sp: 'gorran', t: 'Could be both. A bad drain and their sailors.' },
+        why: { tone: 'ok', t: 'A way for the water to go bad makes carriers less needed as an explanation, but it doesn’t rule them out, and Gorran is right that both could be true.' } },
+      wren: { tier: 'partial', fx: () => G.crowd(1),
+        say: 'The Harbor water went cloudy after the storm, two weeks before the ship came.',
+        reply: { sp: 'gorran', t: 'Cloudy isn’t sick.' },
+        why: { tone: 'ok', t: 'He has a point: cloudy water isn’t the same as sickening water. It’s a hint about when the water changed, not an answer to carriers.' } },
+      fishmarket: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'If carriers were spreading it around the harbor, the stall-keepers who work the market all day would be catching it. They drink Rope Street water, and they’re well.',
+        reply: { sp: 'gorran', t: 'Maybe they never went near a sailor.' },
+        why: { tone: 'ok', t: 'A fair test of person-to-person spread, but a weak one: nobody knows who met a sailor. The ledger’s water pattern is stronger.' } },
+      brewery: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'If carriers were spreading it around the harbor, Hollis’s workers who live by the market would be catching it. They drink their own well water, and they’re well.',
+        reply: { sp: 'gorran', t: 'Maybe they never went near a sailor.' },
+        why: { tone: 'ok', t: 'A fair test of person-to-person spread, but a weak one: nobody knows who met a sailor. The ledger’s water pattern is stronger.' } },
     },
-    near: { rumor: 'The traced rumor answered "poisoned." Gorran is talking about carriers.', cluster: 'Where the sick live fits carriers from the harbor too. It can’t tell his idea from yours.' },
+    miss: {
+      rumor: { t: 'The traced rumor answered "poisoned." Gorran is talking about carriers.' },
+      cluster: { t: 'Where the sick live fits carriers from the harbor too. It can’t tell his idea from yours.' },
+    },
   },
   'hear.4c': {
     claim: 'Clerk Amberly: the pump was inspected, so it is safe. The inspection covered the handle and housing.',
     retort: { sp: 'amberly', t: 'I fail to see what that has to do with the inspection.' },
+    then: 'hear.4r',
     ok: {
-      log: { go: 'hear.4l', fx: () => { G.crowd(6); G.trust(1); },
+      log: { tier: 'strong', go: 'hear.4l', fx: () => { G.crowd(6); G.trust(1); },
         why: { tone: 'good', t: 'The log shows exactly what was inspected, and what happened to the drain above the cistern since. Her "safe" rested on the handle; your evidence is about the water.' } },
-      seep: { go: 'hear.4s', fx: () => { G.crowd(6); G.trust(1); },
+      seep: { tier: 'strong', go: 'hear.4s', fx: () => { G.crowd(6); G.trust(1); },
         why: { tone: 'good', t: 'You answered "safe" with what you saw in the cistern itself. The inspection looked at the handle; you looked at the water.' } },
-      wren: { go: 'hear.4k', fx: () => { G.crowd(2); },
-        why: { tone: 'ok', t: 'Right target: you answered "safe" with something about the water itself. But it’s one child’s memory, and easy to wave away. The log or the cistern would carry more weight.' } },
-      water: { go: 'hear.4w', fx: () => { G.crowd(5); G.trust(1); },
+      water: { tier: 'strong', go: 'hear.4w', fx: () => { G.crowd(5); G.trust(1); },
         why: { tone: 'good', t: 'Her "safe" was about the handle. You answered with who actually gets sick, which is about the water.' } },
+      wren: { tier: 'partial', go: 'hear.4k', fx: () => G.crowd(2),
+        why: { tone: 'ok', t: 'Right target: you answered "safe" with something about the water itself. But it’s one child’s memory, and easy to wave away. The log or the cistern would carry more weight.' } },
+      crew: { tier: 'partial', fx: () => G.crowd(3),
+        say: 'One Vessari sailor drank from that pump on his first day ashore. He said it tasted like a drain, and he has been sick ever since.',
+        why: { tone: 'ok', t: 'Evidence about the water itself, which is the right target. But it’s one man, and one man can fall sick for many reasons.' } },
+      brewery: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'The people near the harbor who drink other water, Hollis’s brewery crew and the stall-keepers, are well. The ones on Harbor water are not.',
+        why: { tone: 'ok', t: 'It suggests the water matters, which bears on "safe." Sabine’s full count, sorted by water, would say it far more strongly.' } },
+      fishmarket: { tier: 'partial', fx: () => G.crowd(2),
+        say: 'The people near the harbor who drink other water, the stall-keepers and Hollis’s brewery crew, are well. The ones on Harbor water are not.',
+        why: { tone: 'ok', t: 'It suggests the water matters, which bears on "safe." Sabine’s full count, sorted by water, would say it far more strongly.' } },
     },
-    near: {},
+    miss: {
+      firstcase: { t: 'When the sickness began says nothing about whether that water is safe to drink now.' },
+      rumor: { t: 'Nobody here is claiming poison. The question is whether the inspection showed the water is safe.' },
+      cluster: { t: 'Where the sick live doesn’t say which water is unsafe. Amberly’s point was about the inspection.' },
+    },
   },
 };
+/* partial answers with a spoken line become two small scripted nodes: your line, then the pushback */
+for (const [nid, P] of Object.entries(PRESENT)) {
+  for (const [cl, o] of Object.entries(P.ok)) {
+    if (o.go || !o.say) continue;
+    const base = 'p.' + nid + '.' + cl;
+    const after = o.then || P.then;
+    NODES[base] = { sp: 'you', crowd: true, t: o.say, next: o.reply ? base + '.r' : after };
+    if (o.reply) NODES[base + '.r'] = { sp: o.reply.sp, crowd: true, t: o.reply.t, next: after };
+    o.go = base;
+  }
+}
 NODES['hear.4k'] = { sp: 'you', crowd: true, t: 'A child on Harbor Street told me that water has been cloudy since the storm. The child’s mother won’t drink it.', next: 'hear.4r' };
-NODES['hear.4w'] = { sp: 'you', crowd: true, t: 'Safe? Twenty-six of the thirty-one sick households draw from that pump, and not one from the Rope Street Well. Whatever the inspection found, the sickness follows that water.', next: 'hear.4r' };
+NODES['hear.4w'] = { sp: 'you', crowd: true, t: () => 'Safe? Twenty-six of the thirty-one sick households draw from that pump. Sabine went to every door: ' + RATES + '. Whatever the inspection found, the sickness follows that water.', next: 'hear.4r' };
 
 /* ---------- Sabine's ledger: 31 sick households (street, water, days ago, Sabine's note) ---------- */
 const LEDGER = {
   streets: ['Quay Row', 'Net Lane', 'Harbor Street', 'Tar Steps', 'Fountain Square', 'Hill Road', 'Rope Street'],
   harborStreets: ['Quay Row', 'Net Lane', 'Harbor Street', 'Tar Steps'],
   waters: { harbor: 'Harbor Pump', fountain: 'Fountain Pump', rope: 'Rope Street Well', unknown: 'Couldn’t ask' },
+  /* Sabine's door count: every household she visited, sick or well, by the water it draws. The denominators for comparing rates. */
+  doors: { harbor: 118, fountain: 96, rope: 66, unknown: 4 },
+  doorsTotal: 284,
+  limits: 'Sabine’s note: "284 households, every door in the harbor streets. These 31 are the sick ones I know of. Folk with a mild dose who never sent for me aren’t here, so there may be a few more."',
   shipDay: 21,
   rows: [
     ['Quay Row', 'harbor', 25, 'Tobin the net-mender’s son. The first one I saw.'],
@@ -878,14 +1003,16 @@ const LEDGER = {
         { id: 'several', ok: true, t: 'Not much yet. Living near the harbor fits several explanations.',
           why: 'Right. The ship, the harbor stink and the Harbor Pump are all down there. To choose between them you need a pattern that fits some and not others.' },
       ] },
-    water: { ask: 'Sorted by which water they draw. What do the sick households share?',
+    water: { ask: 'Sorted by which water they draw, with Sabine’s door count beside each. What does it show?',
       opts: [
-        { id: 'none', t: 'Nothing clear. Five of them don’t use the Harbor Pump.',
-          why: 'Look closer. Two of the Fountain households work the docks and drink at the Harbor Pump by day, and Sabine couldn’t ask two. A pattern with a few gaps is still a pattern, and not one household draws from Rope Street.' },
-        { id: 'harbor', ok: true, t: 'Most draw from the Harbor Pump, and none from the Rope Street Well.',
-          why: 'A pattern that fits some explanations and not others. The ship, the stink and the pump are all near the harbor, but only the pump sorts people by what they drink.' },
+        { id: 'most', t: 'Most of the sick draw from the Harbor Pump. That proves the pump is to blame.',
+          why: 'Two problems. A count alone can mislead: if most of Lowmarket drew from the Harbor Pump, most of the sick would too. Compare each group’s share that fell sick. And even a strong pattern points toward a cause; it doesn’t prove one.' },
+        { id: 'rates', ok: true, t: 'Harbor Pump households fall sick far more often: about one in five, against one in thirty on the Fountain, and none of the 66 on Rope Street.',
+          why: 'That’s the comparison that counts: the share of each group that fell sick, not just how many. Only 118 of 284 households draw from the Harbor Pump, yet 26 of the 31 sick do. A few mild cases may be missing from the ledger, but it would take a great many missing Rope Street cases to close a gap that wide. The pattern points at the water; it doesn’t yet say what’s wrong with it.' },
+        { id: 'none', t: 'Nothing clear. Five of the sick don’t use the Harbor Pump.',
+          why: 'Look closer. Two of the Fountain households work the docks and drink at the Harbor Pump by day, and Sabine couldn’t ask two. A pattern with a few exceptions is still a pattern, and not one Rope Street household is sick.' },
         { id: 'poison', t: 'The Harbor Pump has been poisoned.',
-          why: 'The ledger shows the sick share that pump. It doesn’t show what’s wrong with the water, or that anyone did anything to it. Claim what the pattern shows, no more.' },
+          why: 'The ledger shows who fell sick, by water. It doesn’t show what’s wrong with the water, or that anyone did anything to it. Claim what the pattern shows, no more.' },
       ] },
     day: { ask: 'Sorted by when they fell sick. How does it line up with the Vessari ship?',
       opts: [

@@ -568,6 +568,7 @@ function openPresent() {
   const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
 }
 function presentClue(id) {
+  if (D.locked) return;
   const nodeId = D.id; const P = PRESENT[nodeId]; const ok = P.ok[id]; const name = CLUES[id].name;
   S.picked[nodeId + '#show'] = true;
   if (ok) {
@@ -575,15 +576,16 @@ function presentClue(id) {
     if (ok.fx) ok.fx();
     const why = resolve(ok.why);
     if (why) { S.stats[why.tone] = (S.stats[why.tone] || 0) + 1; logReflection(nodeId, 'You showed: ' + name, why); }
-    $('#dlgChoices').innerHTML = ''; slam(name); SFX.present(); saveSoon();
-    setTimeout(() => { if (D && D.id === nodeId) showNode(resolve(ok.go)); }, SET.reduced || SET.instant ? 120 : 700);
+    $('#dlgChoices').innerHTML = ''; if (ok.tier === 'strong') { slam(name); SFX.present(); } else SFX.blip(); saveSoon();
+    setTimeout(() => { if (D && D.id === nodeId) showNode(resolve(ok.go)); }, ok.tier !== 'strong' || SET.reduced || SET.instant ? 120 : 700);
     return;
   }
   if (S.tm) S.tm.missed = (S.tm.missed || 0) + 1;
   S.tried = S.tried || {}; (S.tried[nodeId] = S.tried[nodeId] || []).push(id);
-  const t = (P.near && P.near[id]) || 'That\u2019s real evidence, but it doesn\u2019t answer the claim in front of you. ' + P.claim;
+  const m = (P.miss && P.miss[id]) || {};
+  const t = m.t || 'That\u2019s real evidence, but it doesn\u2019t answer the claim in front of you. ' + P.claim;
   S.stats.bad = (S.stats.bad || 0) + 1; logReflection(nodeId, 'You showed: ' + name, { tone: 'bad', t });
-  G.crowd(-4); SFX.bad();
+  G.crowd(m.crowd != null ? m.crowd : -4); SFX.bad();
   const r = P.retort; const sp = r.sp;
   const nameEl = $('#dlgName'); nameEl.textContent = speakerName(sp); nameEl.style.color = (SPEAKERS[sp] || SPEAKERS.narr).c; nameEl.style.display = '';
   $('#dlgText').className = 'dlg-text'; $('#dlgChoices').innerHTML = '';
@@ -781,7 +783,7 @@ function ledgerSolved(k) { return !!(S.ledger && S.ledger[k]) || (k === 'water' 
 function ledgerGroups(k) {
   const L = LEDGER; const R = L.rows.map((r, i) => ({ i, street: r[0], water: r[1], day: r[2], note: r[3] }));
   if (k === 'street') return L.streets.map((st) => ({ label: st, sub: L.harborStreets.includes(st) ? 'by the harbor' : '', items: R.filter((r) => r.street === st), cls: () => (L.harborStreets.includes(st) ? 'near' : 'far') }));
-  if (k === 'water') return ['harbor', 'fountain', 'rope', 'unknown'].map((w) => ({ label: L.waters[w], items: R.filter((r) => r.water === w), cls: () => 'w-' + w }));
+  if (k === 'water') return ['harbor', 'fountain', 'rope', 'unknown'].map((w) => { const n = R.filter((r) => r.water === w).length; return { label: L.waters[w], sub: n + ' sick of ' + L.doors[w] + ' households', items: R.filter((r) => r.water === w), cls: () => 'w-' + w }; });
   if (k === 'day') {
     const days = [...new Set(R.map((r) => r.day))].sort((a, b) => b - a); const out = [];
     for (const d of days) {
@@ -793,11 +795,12 @@ function ledgerGroups(k) {
   const order = R.slice().sort((a, b) => strHash('L' + a.i) - strHash('L' + b.i));
   return [{ label: 'Not sorted yet', items: order, cls: () => 'plain' }];
 }
+function ledgerLine(i) { const r = LEDGER.rows[i]; return r[0] + '. ' + LEDGER.waters[r[1]] + '. Fell sick ' + r[2] + ' days ago.' + (r[3] ? ' ' + r[3] : ''); }
 function ledgerChart() {
   return ledgerGroups(ledgerSort).map((g) => g.ship
     ? '<div class="lrow lship"><div class="llab">' + esc(g.label) + '<small>' + esc(g.sub) + '</small></div><div class="ltoks"></div></div>'
     : '<div class="lrow"><div class="llab">' + esc(g.label) + (g.sub ? '<small>' + esc(g.sub) + '</small>' : '') + '</div><div class="ltoks">' +
-      (g.items.length ? g.items.map((r) => '<button class="tok ' + g.cls() + (r.note ? ' named' : '') + '" data-i="' + r.i + '" aria-label="' + esc(r.street) + ' household"></button>').join('') : '<span class="lnone">none</span>') + '</div></div>').join('');
+      (g.items.length ? g.items.map((r) => '<button class="tok ' + g.cls() + (r.note ? ' named' : '') + '" data-i="' + r.i + '" aria-label="' + esc(ledgerLine(r.i)) + '"></button>').join('') : '<span class="lnone">none sick</span>') + '</div></div>').join('');
 }
 function ledgerQuestion() {
   if (!ledgerSort) return '<p class="sub">Choose how to sort the ledger.</p>';
@@ -833,7 +836,7 @@ function ledgerDraw(animate) {
   });
   chart.querySelectorAll('.tok').forEach((t) => t.onclick = () => {
     const r = LEDGER.rows[+t.dataset.i]; chart.querySelectorAll('.tok.sel').forEach((x) => x.classList.remove('sel')); t.classList.add('sel');
-    $('#lentry').textContent = r[0] + '. ' + LEDGER.waters[r[1]] + '. Fell sick ' + r[2] + ' days ago.' + (r[3] ? ' ' + r[3] : '');
+    $('#lentry').textContent = ledgerLine(+t.dataset.i);
   });
   document.querySelectorAll('#modalBody .lsort button').forEach((b) => b.classList.toggle('on', b.dataset.sort === ledgerSort));
   $('#lq').innerHTML = ledgerQuestion();
@@ -841,7 +844,7 @@ function ledgerDraw(animate) {
 }
 function openLedger() {
   ledgerMsg = null; ledgerTried = {};
-  const h = '<h2>Sabine\u2019s ledger</h2><p class="sub">Thirty-one households with the gripe. Sort them and look for what they share. Tap a house to read Sabine\u2019s line.</p>' +
+  const h = '<h2>Sabine\u2019s ledger</h2><p class="sub">Thirty-one households with the gripe. Sort them and look for what they share. Tap a house to read Sabine\u2019s line.</p><p class="llimits">' + esc(LEDGER.limits) + '</p>' +
     '<div class="seg lsort">' + [['street', 'Where they live'], ['water', 'Which water'], ['day', 'When they fell sick']].map(([k, l]) => '<button data-sort="' + k + '">' + l + '</button>').join('') + '</div>' +
     '<div class="lchart" id="lchart"></div><p class="lentry" id="lentry">\u00a0</p><div id="lq"></div>';
   openModal(h, 'ledger');
@@ -1350,7 +1353,7 @@ function showEnd() {
     '<p class="kicker">Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
     '<div class="happened"><h3>What happened in Lowmarket</h3><ul>' + G.happened().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
     (nextTime().length ? '<div class="happened again"><h3>If you play again</h3><ul>' + nextTime().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
-    '<div class="history"><h3>The real history</h3><p>' + esc(HISTORY_NOTE) + '</p></div>' +
+    '<div class="history"><h3>The real history</h3><p>' + esc(HISTORY_NOTE) + '</p><button class="btn ghost small" id="endSources">Sources and notes</button></div>' +
     '<div class="playtest"><h3>Playtest questions</h3>' +
     '<label>In your own words: why didn’t Councilor Hale’s argument hold up?<textarea id="pt1" rows="3">' + esc(pt.explain || '') + '</textarea></label>' +
     '<label>Did any choice feel like guessing what the writer wanted? Which?<textarea id="pt2" rows="2">' + esc(pt.guessing || '') + '</textarea></label>' +
@@ -1372,7 +1375,12 @@ function showEnd() {
     copyText(txt).then((ok) => { $('#ptMsg').textContent = ok ? 'Copied. Paste it anywhere.' : 'Couldn’t copy automatically. Select the text below and copy it.'; if (!ok) { const ta = document.createElement('textarea'); ta.value = txt; ta.rows = 8; ta.className = 'copybox'; $('#ptMsg').after(ta); ta.select(); } });
   };
   $('#endNotes').onclick = () => openJournal('notes');
+  $('#endSources').onclick = () => openSources();
   $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
+}
+function openSources() {
+  openModal('<h2>Sources and notes</h2><p class="sub">The game’s places, people and numbers are invented. Where it leans on history or on how reasoning works, these are the sources, and how each was checked.</p>' +
+    SOURCES.map((x) => '<div class="card"><p><b>' + esc(x.t) + '</b></p><p class="sub">Used for: ' + esc(x.use) + '</p><p class="sub small">' + esc(x.status) + '</p></div>').join(''), 'about');
 }
 function nextTime() {
   const L = [];
@@ -1468,7 +1476,7 @@ function wire() {
   $('#newBtn').onclick = () => { ac(); newGame(); };
   $('#continueBtn').onclick = () => { ac(); const sv = loadSave(); if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; } const r = S.resume; delete S.resume; if (S.hearing) S.scene = 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r); };
   $('#settingsBtn').onclick = () => openSettings();
-  $('#aboutBtn').onclick = () => openModal('<h2>About</h2><p>Lantern of Reason is a prototype: one district, one companion, one mission. It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Pick the piece that actually answers what was just said.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p>', 'about');
+  $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype: one district, one companion, one mission. It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
   $('#introNext').onclick = introNext;
   $('#introSkip').onclick = enterWorld;
 }

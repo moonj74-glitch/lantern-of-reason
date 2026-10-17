@@ -249,11 +249,12 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .lchart { background: #e9dcbc; border-radius: 8px; padding: 8px 10px; box-shadow: inset 0 0 20px rgba(120,90,40,.25); }
 .lrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed rgba(90,70,40,.25); min-height: 26px; }
 .lrow:last-child { border-bottom: 0; }
-.llab { flex: none; width: 96px; font-family: var(--serif); font-size: 13px; color: #2a2018; line-height: 1.15; }
-.llab small { display: block; font-family: var(--sans); font-size: 10px; color: #7a6650; }
+.llab { flex: none; width: 104px; font-family: var(--serif); font-size: calc(var(--fs) * .78); color: #2a2018; line-height: 1.15; }
+.llab small { display: block; font-family: var(--sans); font-size: calc(var(--fs) * .64); color: #5f4c38; }
+.llimits { font-family: var(--serif); font-style: italic; font-size: calc(var(--fs) * .8) !important; color: var(--ink2); margin: 0 0 6px; }
 .ltoks { display: flex; flex-wrap: wrap; gap: 3px; flex: 1; }
-.tok { width: 15px; height: 15px; padding: 0; border-radius: 3px; border: 1px solid rgba(40,30,20,.35); background: #8d7d63; position: relative; will-change: transform; }
-.tok.named::after { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: #fff3c4; }
+.tok { width: 22px; height: 22px; padding: 0; border-radius: 4px; border: 1px solid rgba(40,30,20,.35); background: #8d7d63; position: relative; will-change: transform; }
+.tok.named::after { content: ''; position: absolute; left: 7px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff3c4; }
 .tok.sel { outline: 2px solid #b4262a; outline-offset: 1px; }
 .tok.near, .tok.w-harbor, .tok.after { background: #4f6f86; }
 .tok.far, .tok.w-fountain { background: #b08a3a; }
@@ -262,10 +263,11 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .lnone { font-size: 12px; font-style: italic; color: #7a6650; }
 .lship .llab { color: #8a1f1f; font-weight: 700; }
 .lship { border-bottom: 2px solid rgba(138,31,31,.55); }
-.lentry { min-height: 2.6em; font-family: var(--serif); font-size: 14px !important; color: var(--ink2); margin: 8px 0 4px; }
+.lentry { min-height: 2.6em; font-family: var(--serif); font-size: calc(var(--fs) * .82) !important; color: var(--ink2); margin: 8px 0 4px; }
 .lask { font-family: var(--serif); color: var(--ink); margin: 6px 0 8px; }
 .lsolved { background: rgba(127,207,143,.08); border: 1px solid rgba(127,207,143,.5); border-radius: 10px; padding: 8px 10px; font-size: 15px; }
 .lsolved p { margin: 6px 0 0 !important; color: var(--ink2); font-size: 14px !important; }
 .lmargin { font-family: var(--serif); font-style: italic; color: #f3dfa8; font-size: 14px !important; }
 .happened.again li { color: var(--ink2); }
-@media (max-width: 380px) { .llab { width: 80px; font-size: 12px; } .tok { width: 13px; height: 13px; } }
+.tok:focus-visible { outline: 2px solid #b4262a; outline-offset: 1px; }
+@media (max-width: 380px) { .llab { width: 84px; } .tok { width: 20px; height: 20px; } .tok.named::after { left: 6px; top: 6px; } }
