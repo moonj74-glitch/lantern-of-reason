@@ -50,6 +50,17 @@ def step(r, s, steps):
         r.page.wait_for_timeout(rng.choice([50, 400])); r.page.reload(); r.page.wait_for_timeout(400); V['reloads'] += 1; return
     if s['modal']:
         m = s['mcls']
+        if 'ledger' in m:
+            x = rng.random()
+            if x < 0.3: r.click(f'.lsort button[data-sort="{rng.choice(["street", "water", "day"])}"]')
+            elif x < 0.65 and r.page.locator('#lq .lopt:not([disabled])').count():
+                o = r.page.locator('#lq .lopt:not([disabled])'); o.nth(rng.randrange(o.count())).click(timeout=1500)
+            elif x < 0.8 and r.page.locator('.tok').count():
+                t = r.page.locator('.tok'); t.nth(rng.randrange(t.count())).click(timeout=1500)
+            else: r.click('#modalClose')
+            r.page.wait_for_timeout(60); return
+        if 'journal' in m and r.page.locator('#openLedgerBtn').count() and rng.random() < 0.1:
+            r.click('#openLedgerBtn'); r.page.wait_for_timeout(60); return
         if 'puzzle' in m:
             if r.page.locator('#goIn').count(): r.click('#goIn')
             elif r.page.locator('.valve').count():

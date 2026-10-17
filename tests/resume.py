@@ -16,7 +16,7 @@ def until(r, target, timeout=60):
         if '_cont' in cids: r.click('#dlgChoices button[data-cid="_cont"]'); continue
         if st['ch']:
             v = r.plan[st['id']]; c = v.pop(0) if isinstance(v, list) else v
-            r.click(f'#dlgChoices button[data-cid="{c}"]'); continue
+            r.choose(c, st['id'], cids); continue
         if st['next']: r.click('#dlgNext'); continue
         r.page.wait_for_timeout(50)
     raise AssertionError(f'never reached {target}; at {r.dstate()}')
@@ -54,12 +54,13 @@ with sync_playwright() as pw:
     checks.append(('Fenn trace completes after resume', r.S('S.flags.trace1') is True and r.S('S.refl.length') == refl_before))
 
     # Sabine
-    r.plan = {'sabine.ask': ['water', 'date', 'notsick', 'leave']}
+    r.plan = {'sabine.ask': ['ledger', 'notsick', 'leave']}
+    r.visit('sabine', 'sabine.ledger'); r.ledger(['water', 'day'])
     r.visit('sabine', 'sabine.notsick')
 
     # 3. harbor: interrupted after a crowd/trust gain
     trust0 = r.S('S.trust')
-    r.plan = {'harbor.1': ['distinguish', 'distinguish'], 'harbor.2': ['test'], 'harbor.3': 'grantw', 'harbor.4': 'correct'}
+    r.plan = {'harbor.1': ['distinguish', 'distinguish'], 'harbor.2': ['test'], 'harbor.3': 'EV:water', 'harbor.4': 'correct'}
     r.js("() => window.__LR.walkTo('saya')")
     until(r, 'harbor.2')
     mid = (r.S('S.trust'), r.S('S.hcrowd'))
@@ -71,8 +72,8 @@ with sync_playwright() as pw:
 
     # 4. hearing: interrupted mid-hearing
     trust1 = r.S('S.trust')
-    r.plan = {'hale.ready': 'go', 'hale.confirm': 'go', 'hear.1b': ['concede', 'concede'], 'hear.2': ['date', 'date'], 'hear.2n': 'posthoc',
-              'hear.3': 'grantt', 'hear.4': 'on', 'hear.5': 'precaution', 'hear.6': ['board', 'board'], 'rebuild': ['academy', 'academy'],
+    r.plan = {'hale.ready': 'go', 'hale.confirm': 'go', 'hear.1b': ['concede', 'concede'], 'hear.2': ['EV:firstcase', 'EV:firstcase'], 'hear.2n': 'posthoc',
+              'hear.3': 'EV:water', 'hear.4': 'on', 'hear.5': 'precaution', 'hear.6': ['board', 'board'], 'rebuild': ['academy', 'academy'],
               'epi.closedC': ['limit', 'limit']}
     r.js("() => window.__LR.walkTo('hale')")
     until(r, 'hear.2n')

@@ -78,20 +78,45 @@ class Run:
                     c = v.pop(0)
                 else:
                     c = v
-                if c.startswith('LAN:'):
-                    c = c[4:]
-                    if not self.js("() => document.querySelector('#lanternBtnD').classList.contains('raised')"):
-                        self.click('#lanternBtnD'); self.page.wait_for_timeout(50)
-                sel = f'#dlgChoices button[data-cid="{c}"]'
-                if self.page.locator(sel).count() == 0:
-                    raise AssertionError(f'{self.name}: choice {c} not shown at {nid}; options {cids}')
-                if self.page.locator(sel).first.is_disabled():
-                    raise AssertionError(f'{self.name}: choice {c} disabled at {nid}')
-                self.click(sel); self.page.wait_for_timeout(30); continue
+                self.choose(c, nid, cids); continue
             if st['next']:
                 self.click('#dlgNext'); self.page.wait_for_timeout(20); continue
             self.page.wait_for_timeout(40)
         raise AssertionError(f'{self.name}: dialogue timeout at {self.dstate()}')
+
+    def choose(self, c, nid=None, cids=None):
+        """Pick a choice id. 'LAN:x' raises the lantern first; 'EV:clue' shows that piece of evidence."""
+        if c.startswith('LAN:'):
+            c = c[4:]
+            if not self.js("() => document.querySelector('#lanternBtnD').classList.contains('raised')"):
+                self.click('#lanternBtnD'); self.page.wait_for_timeout(50)
+        clue = None
+        if c.startswith('EV:'):
+            clue, c = c[3:], 'show'
+        sel = f'#dlgChoices button[data-cid="{c}"]'
+        if self.page.locator(sel).count() == 0:
+            raise AssertionError(f'{self.name}: choice {c} not shown at {nid}; options {cids}')
+        if self.page.locator(sel).first.is_disabled():
+            raise AssertionError(f'{self.name}: choice {c} disabled at {nid}')
+        self.click(sel); self.page.wait_for_timeout(30)
+        if clue:
+            csel = f'#dlgChoices button[data-cid="clue:{clue}"]'
+            if self.page.locator(csel).count() == 0:
+                raise AssertionError(f'{self.name}: evidence {clue} not offered at {nid}')
+            self.click(csel); self.page.wait_for_timeout(60)
+
+    LEDGER_OK = {'street': 'several', 'water': 'harbor', 'day': 'before'}
+
+    def ledger(self, sorts, wrong=None):
+        """In the open ledger: sort each way and pick the sound reading (optionally a wrong one first). Then close."""
+        assert 'ledger' in self.js("() => document.querySelector('#modal').className"), 'ledger not open'
+        for k in sorts:
+            self.click(f'.lsort button[data-sort="{k}"]'); self.page.wait_for_timeout(80)
+            if wrong and k in wrong:
+                self.click(f'#lq .lopt[data-o="{wrong[k]}"]'); self.page.wait_for_timeout(60)
+            self.click(f'#lq .lopt[data-o="{self.LEDGER_OK[k]}"]'); self.page.wait_for_timeout(80)
+        self.click('#modalClose'); self.page.wait_for_timeout(200)
+        self.settle()
 
     def settle(self):
         """Play any dialogue that opens (triggers), until idle."""

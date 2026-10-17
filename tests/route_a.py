@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     r.plan = {
         'intro.3': 'a',
         'fenn.start': 'trace',
-        'sabine.ask': ['water', 'date', 'notsick', 'leave'],
+        'sabine.ask': ['ledger', 'notsick', 'leave'],
         'oren.miasma2': 'tentative',
         'ludo.start': 'a',
         'dell.start': 'test',
@@ -18,17 +18,22 @@ with sync_playwright() as pw:
         'fenn.back2': 'a',
         'hollis.start': 'test',
         'wren.2': 'b',
-        'harbor.1': ['LAN:clarify', 'test'],
+        'harbor.1': ['LAN:clarify', 'EV:firstcase'],
         'harbor.2': ['doubt', 'test'],
-        'harbor.3': 'grantw',
+        'harbor.3': ['EV:rumor', 'EV:water'],
         'harbor.4': 'correct',
         'hale.ready': 'go', 'hale.confirm': 'go',
-        'hear.1b': 'concedeLog', 'hear.2': 'date', 'hear.2n': 'posthoc', 'hear.3': 'grantt',
-        'hear.4': 'LAN:clarify', 'hear.5': 'act', 'hear.6': 'board', 'rebuild': 'board', 'epi.closedC': 'limit',
+        'hear.1b': ['LAN:predict', 'concedeLog'], 'hear.2': 'EV:firstcase', 'hear.2n': 'posthoc', 'hear.3': 'EV:water',
+        'hear.4': 'LAN:clarify', 'hear.4c': 'EV:log', 'hear.5': 'act', 'hear.6': 'board', 'rebuild': 'board', 'epi.closedC': 'limit',
     }
     r.dialog()
     r.visit('fenn', 'fenn.trace')
     nocard = 'fenn.trace' in r.log() and r.S('S.refl.length') >= 1 and r.js("() => document.querySelector('#journalBtn').classList.contains('badge')")
+    r.visit('sabine', 'sabine.ledger')
+    r.shot('ledger-open')
+    r.click('.lsort button[data-sort="water"]'); r.page.wait_for_timeout(700); r.shot('ledger-water')
+    r.ledger(['street', 'water', 'day'], wrong={'water': 'none', 'day': 'after'})
+    ledger_ok = r.S('S.clues.water === true && S.clues.firstcase === true && S.flags.knowsStation === true && !!S.notes.apart')
     r.visit('sabine', 'sabine.notsick')
     r.visit('ludo', 'ludo.2')          # passes into the fish market -> Oren's bad-air idea
     log = r.log()
@@ -41,6 +46,7 @@ with sync_playwright() as pw:
     r.visit('wren', 'wren.3')
     r.shot('harbor-before')
     r.visit('saya', 'harbor.6')
+    harbor_miss = r.S("(S.tried['harbor.3'] || []).join(',')")
     # waterworks puzzle
     r.visit('stationdoor', 'station.locked')
     r.page.wait_for_timeout(300)
@@ -123,6 +129,12 @@ with sync_playwright() as pw:
         ('no counts in journal', ' of 10' not in evtxt and 'found' not in evtxt.split('Evidence')[-1][-12:]),
         ('no tallies on end screen', 'Moves that' not in endtxt and '/ 10' not in endtxt and 'What happened in Lowmarket' in endtxt),
         ('board line in epilogue', 'epi.closedB' in r.log() and 'epi.rb' in r.log()),
+        ('ledger readings gave water, first case, apart note', ledger_ok),
+        ('a wrong piece of evidence was tried once, then the right one', harbor_miss == 'rumor' and S['tm']['missed'] == 1 and S['tm']['shown'] >= 5),
+        ('Hale held to his prediction', S['flags'].get('halePromised') is True and 'hear.1p' in r.log()),
+        ('Hale personal moment shown', 'hale.2b' in r.log()),
+        ('evidence answered at the hearing', all(x in r.log() for x in ['hear.2d', 'hear.3w', 'hear.4l'])),
+        ('no replay hints after a thorough game', 'If you play again' not in endtxt),
     ]
     print('notes:', len(S['notes']), sorted(S['notes'])); print('crowd', S['crowd'], 'trust', S['trust'], 'stats', S['stats'])
     ok = report(r, checks)

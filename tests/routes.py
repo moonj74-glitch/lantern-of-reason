@@ -1,4 +1,4 @@
-"""Other playthroughs. Usage: python3 tests/routes.py B|C|E|F|D|W"""
+"""Other playthroughs. Usage: python3 tests/routes.py B|C|E|F|G|O|P|D|W"""
 import sys; sys.path.insert(0, 'tests')
 from harness import *
 
@@ -58,14 +58,14 @@ with sync_playwright() as pw:
         print('crowd', S['crowd'], 'trust', S['trust'], 'hcrowd', hc)
     elif which == 'E':  # bad-air accepted -> ad hoc rescue -> revise; wait proposal -> The Long Wait
         r = Run('E', pw=pw)
-        r.plan = {'fenn.start': 'clarify', 'fenn.clarify': 'leave', 'sabine.ask': ['water', 'leave'],
+        r.plan = {'fenn.start': 'clarify', 'fenn.clarify': 'leave', 'sabine.ask': ['ledger', 'leave'],
                   'oren.miasma2': 'accepted', 'dell.start': 'test', 'oren.rev.accepted': ['adhoc', 'revise'],
                   'hale.ready': 'go', 'hale.confirm': 'go',
-                  'hear.1b': 'concede', 'hear.2': 'ask', 'hear.2n': 'adhom', 'hear.3': 'grantt', 'hear.4': 'on',
+                  'hear.1b': 'concede', 'hear.2': 'ask', 'hear.2n': 'adhom', 'hear.3': 'EV:water', 'hear.4': 'on',
                   'hear.5': 'wait', 'hear.6': 'board', 'rebuild': 'repair', 'epi.wait': 'own'}
         start(r)
         r.visit('fenn', 'fenn.clarify')
-        r.visit('sabine', 'sabine.water')
+        r.visit('sabine', 'sabine.ledger'); r.ledger(['water'])
         r.visit('dell', 'dell.2')
         S0 = r.js('() => window.__LR.S')
         r.visit('hale', 'hale.ready')
@@ -77,14 +77,14 @@ with sync_playwright() as pw:
         print('crowd', S['crowd'], 'trust', S['trust'])
     elif which == 'F':  # dismissed bad air -> lucky right; thin -> close all pumps -> overreach epilogue
         r = Run('F', pw=pw)
-        r.plan = {'oren.miasma2': 'dismissed', 'dell.start': 'test', 'sabine.ask': ['water', 'leave'],
+        r.plan = {'oren.miasma2': 'dismissed', 'dell.start': 'test', 'sabine.ask': ['ledger', 'leave'],
                   'oren.rev.dismissed2': 'honest', 'ludo.idle': None,
                   'hale.ready': 'go', 'hale.confirm': 'go',
-                  'hear.1b': 'label', 'hear.2': 'ask', 'hear.2n': 'move', 'hear.3': 'grantt', 'hear.4': 'LAN:clarify',
+                  'hear.1b': 'label', 'hear.2': 'ask', 'hear.2n': 'move', 'hear.3': 'EV:water', 'hear.4': 'LAN:clarify', 'hear.4c': 'point',
                   'hear.5': 'precaution', 'hear.6': 'power', 'rebuild': 'board', 'epi.closedC': 'ended'}
         start(r)
         r.visit('dell', 'dell.2')
-        r.visit('sabine', 'sabine.water')
+        r.visit('sabine', 'sabine.ledger'); r.ledger(['water'])
         S0 = r.js('() => window.__LR.S')
         r.visit('hale', 'hale.ready')
         r.page.wait_for_timeout(800)
@@ -96,12 +96,12 @@ with sync_playwright() as pw:
         print('crowd', S['crowd'], 'trust', S['trust'], 'ending', S['ending'])
     elif which == 'G':  # evidence already in hand at the market: accepted2 (bad) -> immediate revise; hear.3 grantw
         r = Run('G', pw=pw)
-        r.plan = {'sabine.ask': ['water', 'leave'], 'hollis.start': 'test', 'oren.miasma2': 'accepted2', 'oren.rev.accepted': 'revise',
+        r.plan = {'sabine.ask': ['ledger', 'leave'], 'hollis.start': 'test', 'oren.miasma2': 'accepted2', 'oren.rev.accepted': 'revise',
                   'hale.ready': 'go', 'hale.confirm': 'go',
-                  'hear.1b': 'concede', 'hear.2': 'vague', 'hear.3': 'grantw', 'hear.4': 'on',
+                  'hear.1b': 'concede', 'hear.2': 'vague', 'hear.3': 'EV:water', 'hear.4': 'on',
                   'hear.5': 'precaution', 'hear.6': 'board', 'rebuild': 'academy', 'epi.closedC': 'limit'}
         start(r)
-        r.visit('sabine', 'sabine.water'); r.visit('hollis', 'hollis.3')
+        r.visit('sabine', 'sabine.ledger'); r.ledger(['water']); r.visit('hollis', 'hollis.3')
         opts = None
         r.js("() => window.__LR.walkTile(6, 20)")
         for _ in range(80):
@@ -134,6 +134,43 @@ with sync_playwright() as pw:
         r.page.wait_for_timeout(800)
         S, end = hearing_end(r)
         checks = [('overreach epilogue', 'epi.overreach' in r.log()), ('ending long', S['ending'] == 'long')]
+    elif which == 'P':  # show-your-evidence variants: drain log as an earlier change, Jory vs carriers, a miss, ledger read-only mid-talk
+        r = Run('P', pw=pw)
+        r.plan = {'sabine.ask': ['ledger'], 'harbor.1': 'EV:log', 'harbor.2': 'test', 'harbor.3': 'EV:crew', 'harbor.4': 'correct',
+                  'hale.ready': 'go', 'hale.confirm': 'go', 'hear.1b': ['LAN:predict', 'distinguish'], 'hear.2': ['EV:cluster', 'EV:log'],
+                  'hear.2n': 'posthoc', 'hear.3': 'EV:crew', 'hear.4': 'on', 'hear.5': 'act', 'hear.6': 'power', 'rebuild': 'repair', 'epi.closedC': 'limit'}
+        start(r)
+        r.visit('sabine', 'sabine.ledger'); r.ledger(['water'])
+        r.js("() => window.G.clue('log')"); r.page.wait_for_timeout(300)
+        r.visit('saya', 'harbor.6')
+        harbor = r.log()
+        # pause at hear.2n to read Hale's answer, and check the ledger can't be concluded mid-conversation
+        r.js("() => window.__LR.walkTo('hale')")
+        t2n = None; ro = None
+        for _ in range(400):
+            st = r.dstate()
+            if st['open'] and st['id'] == 'hear.2n' and st['ch'] and t2n is None:
+                t2n = r.page.inner_text('#dlgText')
+                r.click('#journalBtn'); r.click('#openLedgerBtn'); r.click('.lsort button[data-sort="day"]'); r.page.wait_for_timeout(100)
+                ro = r.page.inner_text('#lq'); r.click('#modalClose'); r.page.wait_for_timeout(100)
+                break
+            if st['open'] and st['typing']: r.click('#dlgText')
+            elif st['open'] and any(c['cid'] == '_cont' for c in st['ch']): r.click('#dlgChoices button[data-cid="_cont"]')
+            elif st['open'] and st['ch']:
+                v = r.plan[st['id']]; c = v.pop(0) if isinstance(v, list) else v; r.choose(c, st['id'])
+            elif st['open'] and st['next']: r.click('#dlgNext')
+            r.page.wait_for_timeout(60)
+        r.dialog(); r.page.wait_for_timeout(800)
+        S, end = hearing_end(r)
+        checks = [('drain log answers Gorran\'s timing', 'harbor.1l' in harbor and 'harbor.1m' in harbor),
+                  ('Jory answers carriers, thinly', 'harbor.3j' in harbor and 'hear.3j' in r.log()),
+                  ('a wrong piece costs the square, then the log lands', S['tried'].get('hear.2') == ['cluster'] and 'hear.2l' in r.log()),
+                  ('Hale answers the drain', t2n is not None and 'A drain?' in t2n),
+                  ('ledger is look-only mid-conversation', ro is not None and 'quiet moment' in ro and S['clues'].get('firstcase') is not True),
+                  ('untested prediction reported', 'never tested' in end),
+                  ('Wren\'s papa in the summary', 'Wren’s papa' in end),
+                  ('ending clear', S['ending'] == 'clear')]
+        print('crowd', S['crowd'], 'trust', S['trust'])
     elif which == 'D':  # controls, journal, settings, save/resume, typing text, desktop
         r = Run('D', pw=pw, instant=False)
         r.plan = {'intro.3': 'a', 'fenn.start': 'trace'}

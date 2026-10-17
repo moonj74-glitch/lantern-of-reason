@@ -29,9 +29,9 @@ function newState(name) {
   return { v: 1, name: name || 'Ari', map: 'district', x: 20 * T + 16, y: 7 * T + 26, dir: 'd',
     flags: {}, clues: {}, clueOrder: [], notes: {}, noteOrder: [], picked: {},
     trust: 3, crowd: 35, hcrowd: 30, bond: 0, scene: null, hearing: false, done: false,
-    stats: { good: 0, ok: 0, bad: 0 }, started: Date.now(), tm: newTm() };
+    stats: { good: 0, ok: 0, bad: 0 }, started: Date.now(), tm: newTm(), seed: Math.floor(Math.random() * 1e9), ledger: {}, tried: {} };
 }
-function newTm() { return { walk: 0, talk: 0, menu: 0, idle: 0, since: 0, gap: 0, toHearing: 0, hints: 0, tabs: {}, resumes: 0 }; }
+function newTm() { return { walk: 0, talk: 0, menu: 0, idle: 0, since: 0, gap: 0, toHearing: 0, hints: 0, tabs: {}, resumes: 0, shown: 0, missed: 0, ledgerMiss: 0 }; }
 function tmProgress() { if (!S) return; const t = S.tm || (S.tm = newTm()); if (t.since > t.gap) t.gap = t.since; t.since = 0; }
 function tmTick(dt) {
   if (!S || S.done || screen !== 'world') return;
@@ -77,6 +77,8 @@ const SFX = {
   lantern() { tone(330, 0.2, 'sine', 0.08); tone(495, 0.3, 'sine', 0.06, 0.05); },
   door() { tone(110, 0.4, 'sawtooth', 0.05); tone(165, 0.4, 'triangle', 0.06, 0.15); },
   wrong() { tone(160, 0.25, 'square', 0.04); },
+  present() { tone(98, 0.3, 'triangle', 0.16); [392, 494, 587, 784].forEach((f, i) => tone(f, 0.35, 'triangle', 0.1, 0.06 + i * 0.05)); },
+  murmur(up) { (up ? [330, 392, 440] : [262, 247, 233]).forEach((f, i) => tone(f, 0.22, 'sine', 0.04, i * 0.06)); },
 };
 
 /* ---------------- maps ---------------- */
@@ -259,8 +261,9 @@ const G = window.G = {
     if (fresh) { SFX.note(); toast('New field note: ' + NOTES[id].title, 'note'); }
     saveSoon();
   },
+  hasNote(id) { return !!(S && S.notes[id]); },
   trust(d) { S.trust = clamp(S.trust + d, 0, 10); updateHud(); },
-  crowd(d) { if (S.scene === 'harbor') S.hcrowd = clamp(S.hcrowd + d, 0, 100); else S.crowd = clamp(S.crowd + d, 0, 100); updateMeter(true, d); },
+  crowd(d) { if (S.scene === 'harbor') S.hcrowd = clamp(S.hcrowd + d, 0, 100); else S.crowd = clamp(S.crowd + d, 0, 100); updateMeter(true, d); crowdReact(d); },
   bond(d) { S.bond = clamp(S.bond + d, -3, 5); },
   picked(n, c) { return !!S.picked[n + '#' + c]; },
   evidence() {
@@ -280,7 +283,9 @@ const G = window.G = {
     if (f('trace1') && !f('trace2')) return 'Ludo has the eel stall at the fish market, down the west lane.';
     if (f('trace2') && !f('traced')) return 'Tobin mends nets on the west pier, past the Harbor Pump.';
     if (f('traced') && !f('fennCorrected')) return 'We should tell Fenn what Tobin actually saw.';
-    if (!has('water') || !has('firstcase') || !f('askedNotSick')) return 'Sabine’s ledger could tell us a lot, if we ask the right questions.';
+    if (!f('ledgerLent') && !(has('water') && has('firstcase'))) return 'Sabine keeps a ledger of every sick household. If we sorted it the right way, it might show us something.';
+    if (!has('water') || !has('firstcase')) return 'Sabine’s ledger is in your journal now. Try sorting it a different way, and ask what the sick have in common.';
+    if (!f('askedNotSick')) return 'We’ve looked hard at who’s sick. What about the people who aren’t? Sabine might know.';
     if (!f('harborDone')) return 'There’s trouble at the harbor, by the Vessari ship. Gorran’s been shouting all morning.';
     if (!has('brewery')) return 'Sabine said nobody at Hollis’s brewery is sick. The Copper Kettle is on Rope Street, west of the square.';
     if (!has('fishmarket')) return 'Sabine said the fish-stall keepers are fine. Dell runs the stalls in the market.';
@@ -355,11 +360,15 @@ const G = window.G = {
     L.push(f('votePassed') ? 'The Vessari stayed. The Morning Gull is still at the quay.' : 'The Vessari were expelled. The Morning Gull sailed at dawn, and the sickness stayed.');
     if (!f('votePassed')) L.push('The Harbor Pump stayed open after the vote.');
     else L.push({ act: 'After the vote, the Harbor Pump was closed and the case counts were watched.', precaution: 'After the vote, the Harbor Pump was closed as a precaution while the search went on.', overclaim: 'After the vote, the Harbor Pump was closed. Clerk Amberly wrote down that you called it certain.', cautious: 'After the vote, Sabine\u2019s helpers asked every household to boil its water. The Harbor Pump stayed open.', overreach: 'After the vote, every pump was closed, and people crowded the one well left open.', wait: 'After the vote, nothing changed at the Harbor Pump.' }[p]);
+    if (f('halePromised')) L.push(f('votePassed') ? 'Hale\u2019s prediction was never tested: the Vessari stayed.' : 'Hale kept his word. In the square, he said the sickness hadn\u2019t left with the Vessari.');
     const wk = f('pumpWeek');
     if (wk === 'harborClosed') L.push(p === 'overreach' && f('votePassed') ? 'A week later, the other pumps reopened, and only the Harbor Pump stayed closed, with someone posted beside it.' : 'A week later, the Harbor Pump was roped off until its water tests clean.');
     if (wk === 'allGuarded') L.push('A week later, every pump in Lowmarket was put under guard.');
     L.push({ repair: 'Gorran\u2019s crew fixed the drain and cleaned the cistern. Nobody has checked the Harbor water yet' + (G.pumpClosed() || f('pumpWeek') === 'harborClosed' ? ', so the pump stays roped off.' : ', and people are still drinking it.'), board: 'Sabine\u2019s Case Board stands by the fountain, open to anyone' + (f('promisedBoard') ? ', as you promised at the hearing.' : '.'), academy: 'The Academy\u2019s lecture room at the foot of the hill is open to anyone.' }[r]);
     if (f('promisedBoard') && r !== 'board') L.push(r === 'repair' ? 'You\u2019d promised daily case counts. Sabine chalks them on the fountain\u2019s rim, as best she can.' : 'You\u2019d promised daily case counts. They\u2019re read aloud at the lecture room instead, which fewer people hear.');
+    L.push(!f('votePassed') || p === 'wait' ? 'Wren\u2019s papa is back on his feet. Wren\u2019s uncle, who drinks the same Harbor water, fell sick on Tuesday.'
+      : p === 'cautious' ? 'Wren\u2019s papa is back on his feet. Wren\u2019s mother boils every drop now, and makes him drink it.'
+      : 'Wren\u2019s papa is back on his feet, grumbling about the walk to Rope Street. Nobody else in their house has fallen sick.');
     L.push(f('fennCorrected') ? 'Fenn stopped telling the poison story, and told others what Tobin actually saw.' : f('traced') ? 'You found out what Tobin really saw, but Fenn never heard it from you.' : 'The poison story is still going around.');
     L.push(f('eudoraCorrected') ? 'Eudora\u2019s line about bad air now has your correction under it.' : 'Eudora\u2019s line about bad air is still uncorrected.');
     L.push(S.trust >= 7 ? 'People in Lowmarket stop you in the street to ask what you think.' : S.trust >= 4 ? 'Lowmarket is still making up its mind about you.' : 'Lowmarket doesn\u2019t trust you yet.');
@@ -368,6 +377,7 @@ const G = window.G = {
   },
   finish() { if (D) D.ck = null; S.done = true; S.ending = G.ending(); save(); },
   openSyllogism() { pendingAfter = openSyllogism; },
+  openLedger() { pendingAfter = () => openLedger(); },
   enterStation() {
     S.map = 'station'; S.x = 7 * T + 16; S.y = 8 * T + 26; S.dir = 'u'; path = null; occDirty = true; trail.length = 0;
     fade(); SFX.door(); save();
@@ -395,8 +405,32 @@ function updateHud() {
   const lamps = $('#trustLamps'); let h = '';
   for (let i = 0; i < 10; i++) h += '<i class="' + (i < S.trust ? 'on' : '') + '"></i>';
   lamps.innerHTML = h;
-  $('#place').textContent = S.hearing ? 'The hearing' : MAPS[S.map].name;
+  const ph = dayPhase();
+  $('#place').textContent = S.hearing ? 'The hearing, at dusk' : MAPS[S.map].name + (S.map === 'district' ? ' \u00b7 ' + PHASES[ph] : '');
   $('#journalBtn').classList.toggle('badge', !!S.reflNew);
+  if (lastPhase == null || S.hearing || S.done) lastPhase = ph;
+  else if (ph > lastPhase && !D) { lastPhase = ph; toast(PHASE_TOAST[ph]); }
+}
+let lastPhase = null;
+const PHASES = ['afternoon', 'late afternoon', 'sunset'];
+const PHASE_TOAST = ['', 'The shadows are getting longer. The hearing is at dusk.', 'The sun is sinking over the harbor. Lanterns are going up around the fountain.'];
+function dayProgress() { return S ? clamp((S.clueOrder.length + (f('harborDone') ? 2 : 0) + (f('stationOpen') ? 1 : 0)) / 12, 0, 1) : 0; }
+function dayPhase() { const p = dayProgress(); return p < 0.34 ? 0 : p < 0.67 ? 1 : 2; }
+
+/* crowd reactions: a line of murmur and a ripple through the people on screen */
+const REACT = {
+  big: ['A cheer goes up.', 'Heads nod all through the crowd.', '\u201cThat\u2019s right!\u201d someone shouts.', 'People turn to their neighbors, nodding.'],
+  up: ['A murmur of agreement.', 'A few people nod.', '\u201cFair,\u201d someone says.', 'The crowd leans in.'],
+  down: ['Some grumbling.', 'A few people frown.', '\u201cAcademy talk,\u201d someone mutters.', 'Arms fold across the crowd.'],
+  bad: ['Boos from the back.', '\u201cEasy for the Academy to say!\u201d', 'People turn away, shaking their heads.', 'Someone laughs, and not kindly.'],
+};
+let cheer = { t: -9, d: 0 };
+function crowdReact(d) {
+  if (!d || !S.scene) return;
+  const pool = d >= 10 ? REACT.big : d > 0 ? REACT.up : d <= -8 ? REACT.bad : REACT.down;
+  const el = $('#meterReact'); el.textContent = pool[Math.floor(Math.random() * pool.length)];
+  el.className = d > 0 ? 'up' : 'down'; void el.offsetWidth; el.classList.add('pop');
+  cheer = { t: nowT, d }; SFX.murmur(d > 0);
 }
 function updateMeter(show, d) {
   const m = $('#meter');
@@ -430,7 +464,7 @@ function showNode(id) {
   const n = NODES[id];
   if (!n) { console.warn('missing node', id); return endDialog(); }
   if (!D.ck || n.ckpt) { const live = Object.assign({}, S); delete live.resume; D.ck = { node: id, json: JSON.stringify(live) }; }
-  D.id = id; D.node = n; D.lantern = false; (window.__LR_log = window.__LR_log || []).push(id);
+  D.id = id; D.node = n; D.lantern = false; D.locked = false; (window.__LR_log = window.__LR_log || []).push(id);
   const text = fillName(resolve(n.t));
   if (n.fx) n.fx();
   D.full = text;
@@ -474,21 +508,31 @@ function afterTyped() {
   if (n.ch) renderChoices();
   else { $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true }); }
 }
+/* Choice order is shuffled once per game, so the sound answer isn't always first. Exits stay last. */
+const LAST_IDS = new Set(['leave', 'no']);
+function strHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function choiceList() {
-  const n = D.node;
-  return n.ch.filter((c) => (!c.if || c.if()) && (!c.lan || D.lantern));
+  const n = D.node; const seed = S.seed != null ? S.seed : (S.started || 0);
+  return n.ch.filter((c) => (!c.if || c.if()) && (!c.lan || D.lantern) && (!c.present || heldClues().length))
+    .map((c) => [LAST_IDS.has(c.id) ? 1 : 0, strHash(seed + ':' + D.id + ':' + c.id), c])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
 }
+function heldClues() { return CLUE_ORDER.filter((id) => has(id)); }
 function renderChoices() {
   const box = $('#dlgChoices'); box.innerHTML = '';
+  if (D.locked) return;
   for (const c of choiceList()) {
     const b = document.createElement('button');
     b.className = 'choice'; b.dataset.cid = c.id;
-    const missing = c.need && !has(c.need);
-    b.innerHTML = (c.tag ? '<span class="tag">' + esc(c.tag) + '</span>' : '') + '<span class="ct">' + esc(fillName(resolve(c.t))) + '</span>' +
-      (missing ? '<span class="need">Needs evidence you haven’t found. ' + esc(c.needHint || '') + '</span>' : '');
-    if (missing) { b.disabled = true; b.classList.add('locked'); }
+    if (c.present) {
+      b.classList.add('present');
+      b.innerHTML = '<span class="evi" aria-hidden="true"></span><span class="ct">Show what you found\u2026</span>';
+      b.onclick = () => openPresent();
+    } else {
+      b.innerHTML = (c.tag ? '<span class="tag">' + esc(c.tag) + '</span>' : '') + '<span class="ct">' + esc(fillName(resolve(c.t))) + '</span>';
+      b.onclick = () => pick(c);
+    }
     if (c.lan) b.classList.add('lan');
-    b.onclick = () => pick(c);
     box.appendChild(b);
   }
   const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
@@ -498,28 +542,74 @@ function pick(c) {
   S.picked[id + '#' + c.id] = true;
   if (c.fx) c.fx();
   const go = () => showNode(resolve(c.go));
-  if (c.why) {
-    S.stats[c.why.tone] = (S.stats[c.why.tone] || 0) + 1;
-    logReflection(id, c);
-    if (D.node.key) { if (c.why.tone === 'good') SFX.good(); else if (c.why.tone === 'bad') SFX.bad(); showWhy(c, go); }
+  const why = resolve(c.why);
+  if (why) {
+    S.stats[why.tone] = (S.stats[why.tone] || 0) + 1;
+    logReflection(id, fillName(resolve(c.t)), why);
+    if (D.node.key) { if (why.tone === 'good') SFX.good(); else if (why.tone === 'bad') SFX.bad(); showWhy(why, go); }
     else go();
   } else go();
   saveSoon();
 }
-const PLACES = [['intro', 'Setting out'], ['fenn', 'Tracing the rumor'], ['ludo', 'Tracing the rumor'], ['tobin', 'Tracing the rumor'], ['sabine', 'Sabine\u2019s ledger'],
+
+/* Show your evidence: pick the clue that answers what was just claimed */
+function openPresent() {
+  const P = PRESENT[D.id]; if (!P) return;
+  const box = $('#dlgChoices'); const tried = (S.tried && S.tried[D.id]) || [];
+  box.innerHTML = '<div class="pick"><div class="pickh">What answers this?</div><p class="claim">' + esc(fillName(P.claim)) + '</p></div>';
+  for (const id of heldClues()) {
+    const b = document.createElement('button'); b.className = 'choice clue'; b.dataset.cid = 'clue:' + id;
+    b.innerHTML = '<b>' + esc(CLUES[id].name) + '</b><span class="cs">' + esc(CLUES[id].short) + '</span>';
+    if (tried.includes(id)) { b.disabled = true; b.classList.add('tried'); }
+    b.onclick = () => presentClue(id); box.appendChild(b);
+  }
+  const back = document.createElement('button'); back.className = 'choice cont'; back.dataset.cid = 'back'; back.textContent = 'Not yet';
+  back.onclick = () => renderChoices(); box.appendChild(back);
+  const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
+}
+function presentClue(id) {
+  const nodeId = D.id; const P = PRESENT[nodeId]; const ok = P.ok[id]; const name = CLUES[id].name;
+  S.picked[nodeId + '#show'] = true;
+  if (ok) {
+    D.locked = true; if (S.tm) S.tm.shown = (S.tm.shown || 0) + 1;
+    if (ok.fx) ok.fx();
+    const why = resolve(ok.why);
+    if (why) { S.stats[why.tone] = (S.stats[why.tone] || 0) + 1; logReflection(nodeId, 'You showed: ' + name, why); }
+    $('#dlgChoices').innerHTML = ''; slam(name); SFX.present(); saveSoon();
+    setTimeout(() => { if (D && D.id === nodeId) showNode(resolve(ok.go)); }, SET.reduced || SET.instant ? 120 : 700);
+    return;
+  }
+  if (S.tm) S.tm.missed = (S.tm.missed || 0) + 1;
+  S.tried = S.tried || {}; (S.tried[nodeId] = S.tried[nodeId] || []).push(id);
+  const t = (P.near && P.near[id]) || 'That\u2019s real evidence, but it doesn\u2019t answer the claim in front of you. ' + P.claim;
+  S.stats.bad = (S.stats.bad || 0) + 1; logReflection(nodeId, 'You showed: ' + name, { tone: 'bad', t });
+  G.crowd(-4); SFX.bad();
+  const r = P.retort; const sp = r.sp;
+  const nameEl = $('#dlgName'); nameEl.textContent = speakerName(sp); nameEl.style.color = (SPEAKERS[sp] || SPEAKERS.narr).c; nameEl.style.display = '';
+  $('#dlgText').className = 'dlg-text'; $('#dlgChoices').innerHTML = '';
+  D.lantern = false; $('#lanternBtnD').hidden = !D.node.lantern; $('#lanternBtnD').classList.remove('raised'); $('#dlgNote').hidden = true;
+  D.full = fillName(r.t); typeText(D.full); saveSoon();
+}
+function slam(name) {
+  const el = $('#slam'); $('#slamName').textContent = name;
+  el.className = ''; void el.offsetWidth; el.className = 'on';
+  if (!SET.reduced) { const d = $('#dlg .dlg-in'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); }
+  setTimeout(() => { el.className = ''; }, 1100);
+}
+const PLACES = [['ledger', 'Sabine\u2019s ledger'], ['intro', 'Setting out'], ['fenn', 'Tracing the rumor'], ['ludo', 'Tracing the rumor'], ['tobin', 'Tracing the rumor'], ['sabine', 'Sabine\u2019s ledger'],
   ['oren.miasma', 'The bad-air idea'], ['oren.rev', 'The bad-air idea'], ['hollis', 'Who isn\u2019t sick'], ['dell', 'Who isn\u2019t sick'], ['wren', 'Wren'],
   ['harbor', 'At the harbor'], ['hear', 'The hearing'], ['rebuild', 'Rebuilding'], ['epi', 'One week later']];
 function placeOf(id) { for (const [k, v] of PLACES) if (id.startsWith(k)) return v; return 'Lowmarket'; }
-function logReflection(id, c) {
+function logReflection(id, said, why) {
   S.refl = S.refl || [];
-  S.refl.push({ p: placeOf(id), c: fillName(resolve(c.t)), tone: c.why.tone, t: c.why.t });
+  S.refl.push({ p: placeOf(id), c: said, tone: why.tone, t: why.t });
   S.reflNew = true; updateHud();
 }
 const TONE_HEAD = { good: 'Held up', ok: 'Worth a second look', bad: 'Fell short', trade: 'The trade-off' };
-function showWhy(c, go) {
+function showWhy(why, go) {
   const box = $('#dlgChoices');
-  const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short' }[c.why.tone];
-  box.innerHTML = '<div class="why ' + c.why.tone + '"><div class="whyh">' + head + '</div><div class="whyt">' + esc(fillName(c.why.t)) + '</div></div>';
+  const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short' }[why.tone];
+  box.innerHTML = '<div class="why ' + why.tone + '"><div class="whyh">' + head + '</div><div class="whyt">' + esc(fillName(why.t)) + '</div></div>';
   const b = document.createElement('button'); b.className = 'choice cont'; b.dataset.cid = '_cont'; b.textContent = 'Continue';
   b.onclick = go; box.appendChild(b); if (!isTouch) b.focus({ preventScroll: true });
 }
@@ -532,8 +622,9 @@ function advance() {
   showNode(resolve(n.next));
 }
 function toggleDialogLantern() {
-  if (!D || !D.node.lantern || D.typing) return;
+  if (!D || !D.node.lantern || D.typing || D.locked) return;
   D.lantern = !D.lantern; SFX.lantern();
+  if (D.lantern && !S.flags.lanternTalk) S.flags.lanternTalk = true;
   $('#lanternBtnD').classList.toggle('raised', D.lantern);
   $('#dlgText').innerHTML = renderText(D.full);
   const nb = $('#dlgNote');
@@ -583,6 +674,7 @@ function openJournal(tab) {
   let h = '<h2>Journal</h2><div class="tabs">' + tabs.map(([k, l]) => '<button class="tab' + (k === jTab ? ' on' : '') + '" data-tab="' + k + '">' + l + '</button>').join('') + '</div><div class="tabbody">';
   if (jTab === 'evidence') {
     h += '<p class="sub">What each piece bears on. What it adds up to is your call.</p>';
+    if (f('ledgerLent')) h += '<button class="btn ledgerbtn" id="openLedgerBtn">Open Sabine\u2019s ledger</button>';
     if (!S.clueOrder.length) h += '<p class="empty">No evidence yet. Talk to people; look closely.</p>';
     for (const id of CLUE_ORDER) {
       if (!S.clues[id]) continue; const c = CLUES[id];
@@ -621,6 +713,7 @@ function openJournal(tab) {
   h += '</div>';
   openModal(h, 'journal');
   document.querySelectorAll('#modalBody .tab').forEach((b) => b.onclick = () => openJournal(b.dataset.tab));
+  const lb = $('#openLedgerBtn'); if (lb) lb.onclick = () => openLedger();
 }
 function tasks() {
   const L = [];
@@ -628,7 +721,7 @@ function tasks() {
   L.push([f('metSabine'), 'Talk to Sabine the healer.']);
   if (f('trace1')) L.push([f('traced'), 'Trace Fenn’s poison story to whoever actually saw something.']);
   if (f('traced')) L.push([f('fennCorrected'), 'Tell Fenn what you found.']);
-  if (f('metSabine')) L.push([has('water') && has('firstcase') && f('askedNotSick'), 'Ask Sabine’s ledger the right questions.']);
+  if (f('metSabine')) L.push([has('water') && has('firstcase'), 'Find the pattern in Sabine’s ledger.']);
   if (f('askedNotSick')) L.push([has('brewery') && has('fishmarket'), 'Find out why some people near the harbor aren’t sick.']);
   L.push([f('harborDone'), 'See what’s happening at the Vessari ship.']);
   if (f('knowsStation') || f('stationOpen')) L.push([has('log') && has('seep'), 'Look inside the old waterworks.']);
@@ -680,6 +773,80 @@ function openValves() {
     };
   };
   render();
+}
+
+/* Sabine's ledger */
+let ledgerSort = null; let ledgerMsg = null;
+function ledgerSolved(k) { return !!(S.ledger && S.ledger[k]) || (k === 'water' && has('water')) || (k === 'day' && has('firstcase')); }
+function ledgerGroups(k) {
+  const L = LEDGER; const R = L.rows.map((r, i) => ({ i, street: r[0], water: r[1], day: r[2], note: r[3] }));
+  if (k === 'street') return L.streets.map((st) => ({ label: st, sub: L.harborStreets.includes(st) ? 'by the harbor' : '', items: R.filter((r) => r.street === st), cls: () => (L.harborStreets.includes(st) ? 'near' : 'far') }));
+  if (k === 'water') return ['harbor', 'fountain', 'rope', 'unknown'].map((w) => ({ label: L.waters[w], items: R.filter((r) => r.water === w), cls: () => 'w-' + w }));
+  if (k === 'day') {
+    const days = [...new Set(R.map((r) => r.day))].sort((a, b) => b - a); const out = [];
+    for (const d of days) {
+      if (d < L.shipDay && !out.some((g) => g.ship)) out.push({ ship: true, label: 'The Vessari ship docks', sub: L.shipDay + ' days ago', items: [] });
+      out.push({ label: d + ' days ago', items: R.filter((r) => r.day === d), cls: () => (d > L.shipDay ? 'before' : 'after') });
+    }
+    return out;
+  }
+  const order = R.slice().sort((a, b) => strHash('L' + a.i) - strHash('L' + b.i));
+  return [{ label: 'Not sorted yet', items: order, cls: () => 'plain' }];
+}
+function ledgerChart() {
+  return ledgerGroups(ledgerSort).map((g) => g.ship
+    ? '<div class="lrow lship"><div class="llab">' + esc(g.label) + '<small>' + esc(g.sub) + '</small></div><div class="ltoks"></div></div>'
+    : '<div class="lrow"><div class="llab">' + esc(g.label) + (g.sub ? '<small>' + esc(g.sub) + '</small>' : '') + '</div><div class="ltoks">' +
+      (g.items.length ? g.items.map((r) => '<button class="tok ' + g.cls() + (r.note ? ' named' : '') + '" data-i="' + r.i + '" aria-label="' + esc(r.street) + ' household"></button>').join('') : '<span class="lnone">none</span>') + '</div></div>').join('');
+}
+function ledgerQuestion() {
+  if (!ledgerSort) return '<p class="sub">Choose how to sort the ledger.</p>';
+  const Q = LEDGER.questions[ledgerSort]; const okOpt = Q.opts.find((o) => o.ok);
+  if (D && !ledgerSolved(ledgerSort)) return '<p class="sub">You can look, but working out what it means will have to wait for a quiet moment, away from this conversation.</p>';
+  if (ledgerSolved(ledgerSort)) return '<div class="lsolved"><b>In your notebook:</b> ' + esc(okOpt.t) + (ledgerMsg && ledgerMsg.ok ? '<p>' + esc(ledgerMsg.t) + '</p>' : '') + '</div>' + (ledgerSort === 'water' ? '<p class="lmargin">' + esc(LEDGER.margin) + '</p>' : '');
+  return '<p class="lask">' + esc(Q.ask) + '</p><div class="opts">' + Q.opts.map((o) => '<button class="choice lopt" data-o="' + o.id + '"' + ((ledgerTried[ledgerSort] || []).includes(o.id) ? ' disabled' : '') + '><span class="ct">' + esc(o.t) + '</span></button>').join('') + '</div>' +
+    (ledgerMsg && !ledgerMsg.ok ? '<p class="pmsg bad">' + esc(ledgerMsg.t) + '</p>' : '');
+}
+let ledgerTried = {};
+function ledgerAnswer(o) {
+  const k = ledgerSort; ledgerMsg = { id: o.id, ok: !!o.ok, t: o.why };
+  const tr = ledgerTried[k] = ledgerTried[k] || [];
+  if (tr.includes(o.id)) return; tr.push(o.id);
+  logReflection('ledger', o.t, { tone: o.ok ? 'good' : 'bad', t: o.why });
+  S.stats[o.ok ? 'good' : 'bad'] = (S.stats[o.ok ? 'good' : 'bad'] || 0) + 1;
+  if (!o.ok) { SFX.wrong(); if (S.tm) S.tm.ledgerMiss = (S.tm.ledgerMiss || 0) + 1; ledgerDraw(false); return; }
+  S.ledger = S.ledger || {}; S.ledger[k] = true; tmProgress();
+  if (k === 'street') { SFX.good(); G.note('apart', 'Sorted by street, Sabine\u2019s ledger showed the sick clustered near the harbor. That fit the ship, the harbor stink and the Harbor Pump alike, so it couldn\u2019t choose between them.'); }
+  if (k === 'water') { G.clue('water'); G.set('knowsStation'); G.note('apart', 'Sorted by which water they drew, the sick piled up at the Harbor Pump, and not one drew from the Rope Street Well. That fits some explanations and not others.'); }
+  if (k === 'day') { G.clue('firstcase'); G.note('test', 'If the ship had brought the sickness, the first case should have come after it docked. Sorted by date, Sabine\u2019s ledger showed the first case four days before.'); }
+  saveSoon(); ledgerDraw(false);
+}
+function ledgerDraw(animate) {
+  const chart = $('#lchart'); if (!chart) return;
+  const before = {};
+  if (animate && !SET.reduced) chart.querySelectorAll('.tok').forEach((t) => { before[t.dataset.i] = t.getBoundingClientRect(); });
+  chart.innerHTML = ledgerChart();
+  if (animate && !SET.reduced) chart.querySelectorAll('.tok').forEach((t) => {
+    const a = before[t.dataset.i]; if (!a) return; const b = t.getBoundingClientRect();
+    t.style.transition = 'none'; t.style.transform = 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px)';
+    void t.offsetWidth; t.style.transition = 'transform .55s cubic-bezier(.2,.8,.2,1)'; t.style.transform = '';
+  });
+  chart.querySelectorAll('.tok').forEach((t) => t.onclick = () => {
+    const r = LEDGER.rows[+t.dataset.i]; chart.querySelectorAll('.tok.sel').forEach((x) => x.classList.remove('sel')); t.classList.add('sel');
+    $('#lentry').textContent = r[0] + '. ' + LEDGER.waters[r[1]] + '. Fell sick ' + r[2] + ' days ago.' + (r[3] ? ' ' + r[3] : '');
+  });
+  document.querySelectorAll('#modalBody .lsort button').forEach((b) => b.classList.toggle('on', b.dataset.sort === ledgerSort));
+  $('#lq').innerHTML = ledgerQuestion();
+  document.querySelectorAll('#lq .lopt').forEach((b) => b.onclick = () => ledgerAnswer(LEDGER.questions[ledgerSort].opts.find((o) => o.id === b.dataset.o)));
+}
+function openLedger() {
+  ledgerMsg = null; ledgerTried = {};
+  const h = '<h2>Sabine\u2019s ledger</h2><p class="sub">Thirty-one households with the gripe. Sort them and look for what they share. Tap a house to read Sabine\u2019s line.</p>' +
+    '<div class="seg lsort">' + [['street', 'Where they live'], ['water', 'Which water'], ['day', 'When they fell sick']].map(([k, l]) => '<button data-sort="' + k + '">' + l + '</button>').join('') + '</div>' +
+    '<div class="lchart" id="lchart"></div><p class="lentry" id="lentry">\u00a0</p><div id="lq"></div>';
+  openModal(h, 'ledger');
+  document.querySelectorAll('#modalBody .lsort button').forEach((b) => b.onclick = () => { if (ledgerSort === b.dataset.sort) return; ledgerSort = b.dataset.sort; ledgerMsg = null; SFX.blip(); ledgerDraw(true); });
+  ledgerDraw(false);
 }
 
 /* syllogism door */
@@ -947,7 +1114,12 @@ function drawEnt(g, e, t) {
       if (!e.crowd) { const dx = S.x - (px + 16), dy = S.y - (py + 26); if (Math.hypot(dx, dy) < 90) dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'); }
       else dir = 'u';
       if (S.hearing && (e.crowd || HEARING_POS[e.id])) dir = e.crowd ? (py > 13 * T ? 'u' : (px < 19 * T ? 'r' : 'l')) : 'd';
-      person(g, px + 16, py + 28, lk, dir, t + ex, false);
+      let ox = 0, oy = 0; const age = t - cheer.t;
+      if (age >= 0 && age < 1.3 && !SET.reduced && (e.crowd || (S.scene === 'harbor' && ['dock1', 'dock2', 'gorran'].includes(e.id)))) {
+        const amp = (1 - age / 1.3) * Math.min(1, Math.abs(cheer.d) / 8);
+        if (cheer.d > 0) oy = -Math.abs(Math.sin(t * 15 + ex * 1.7 + ey)) * 5 * amp; else ox = Math.sin(t * 38 + ex * 2.3) * 1.8 * amp;
+      }
+      person(g, px + 16 + ox, py + 28 + oy, lk, dir, t + ex, false);
       if (e.crowd && S.hearing && hash(ex, ey) > 0.5) { g.fillStyle = 'rgba(255,200,110,.9)'; g.beginPath(); g.arc(px + 26, py + 10, 3, 0, 7); g.fill(); }
       break; }
     case 'fountain': {
@@ -1060,6 +1232,16 @@ function render(t) {
     else if (k === 'o') person(ctx, oren.x, oren.y, LOOKS.oren, oren.dir, t, moving && !S.hearing);
     else drawPlayer(t);
   }
+  // late light
+  if (S.map === 'district' && !S.hearing) {
+    const p = dayProgress();
+    if (p > 0) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = 'rgba(255,140,60,' + (0.14 * p).toFixed(3) + ')'; ctx.fillRect(0, 0, cv.width, cv.height);
+      if (p > 0.5) { ctx.fillStyle = 'rgba(50,25,85,' + (0.34 * (p - 0.5)).toFixed(3) + ')'; ctx.fillRect(0, 0, cv.width, cv.height); }
+      ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
+    }
+  }
   // lantern / darkness
   if (m.dark) {
     const dk = darkCanvas(); const dg = dk.getContext('2d');
@@ -1144,7 +1326,7 @@ function startIntro() { introI = 0; setScreen('intro'); showIntro(); }
 function showIntro() { $('#introText').textContent = fillName(INTRO[introI]); $('#introNext').textContent = introI < INTRO.length - 1 ? 'Next' : 'Go down the hill'; $('#introDots').innerHTML = INTRO.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
 function introNext() { introI++; if (introI >= INTRO.length) return enterWorld(); showIntro(); }
 function enterWorld(resumeAt) {
-  setScreen('world'); updateHud(); occDirty = true; trail.length = 0; oren.x = 0; lantern = false; $('#lanternBtn').classList.remove('raised');
+  setScreen('world'); lastPhase = null; updateHud(); occDirty = true; trail.length = 0; oren.x = 0; lantern = false; $('#lanternBtn').classList.remove('raised');
   if (resumeAt && NODES[resumeAt]) { if (S.tm) S.tm.resumes++; setTimeout(() => startDialog(resumeAt, resumeAt === 'station.locked' ? openValves : undefined), 400); }
   else if (!f('introDone')) setTimeout(() => startDialog('intro.1'), 400);
   else checkTriggers();
@@ -1167,6 +1349,7 @@ function showEnd() {
   $('#endBody').innerHTML =
     '<p class="kicker">Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
     '<div class="happened"><h3>What happened in Lowmarket</h3><ul>' + G.happened().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
+    (nextTime().length ? '<div class="happened again"><h3>If you play again</h3><ul>' + nextTime().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
     '<div class="history"><h3>The real history</h3><p>' + esc(HISTORY_NOTE) + '</p></div>' +
     '<div class="playtest"><h3>Playtest questions</h3>' +
     '<label>In your own words: why didn’t Councilor Hale’s argument hold up?<textarea id="pt1" rows="3">' + esc(pt.explain || '') + '</textarea></label>' +
@@ -1182,7 +1365,7 @@ function showEnd() {
   $('#ptCopy').onclick = () => {
     const a = collect(); lsSet(PKEY, a);
     const rb = { repair: 'Repair the drain', board: 'Public Case Board', academy: 'Open the lecture room' }[f('rebuild')] || '\u2014';
-    const txt = 'Lantern of Reason, Mission 1 playtest (v0.2.2)\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
+    const txt = 'Lantern of Reason, Mission 1 playtest (v0.3.0)\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
       '\nEvidence gathered: ' + S.clueOrder.map((k) => CLUES[k].name).join('; ') + '\nBad-air idea at the market: ' + (f('belief') || 'never came up') + ' | Fire mystery threads: ' + secrets +
       '\n\nWhat happened:\n- ' + G.happened().join('\n- ') + '\n\nPacing: ' + paceText() +
       '\n\nWhy Hale’s argument failed (own words): ' + a.explain + '\nFelt like guessing: ' + a.guessing + '\nExploring / more of: ' + a.more + '\nWant the next district: ' + a.next;
@@ -1191,6 +1374,15 @@ function showEnd() {
   $('#endNotes').onclick = () => openJournal('notes');
   $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
 }
+function nextTime() {
+  const L = [];
+  if (!f('lanternTalk')) L.push('Eudora\u2019s lantern flickers when someone says something slippery. Try raising it in the middle of a conversation.');
+  if (G.evidence() !== 'strong') L.push('There was more to find before the hearing. Who stayed well, and where does the Harbor Pump\u2019s water come from?');
+  if (!f('halePromised')) L.push('One line of Hale\u2019s speech is a promise that can be checked. Hold him to it.');
+  if (!(f('page') && f('invoice'))) L.push('The ruins on the hill are hiding more about the night the Academy burned.');
+  if (!f('ledgerLent') && !(has('water') && has('firstcase'))) L.push('Sabine\u2019s ledger can be sorted more than one way.');
+  return L.slice(0, 3);
+}
 function paceText() {
   const t = S.tm; if (!t) return 'not recorded';
   const m = (x) => Math.round(x / 60);
@@ -1198,6 +1390,7 @@ function paceText() {
   const TAB = { evidence: 'Evidence', notes: 'Field notes', back: 'Looking back', eudora: 'Eudora\u2019s pages', tasks: 'Tasks' };
   return 'played ' + m(total) + ' min (walking ' + m(t.walk) + ', in conversation ' + m(t.talk) + ', journal and puzzles ' + m(t.menu) + ', standing still ' + m(t.idle) + '). ' +
     'Reached the hearing after ' + m(t.toHearing) + ' min. Longest stretch with nothing new: ' + Math.max(1, Math.round(Math.max(t.gap, t.since) / 60)) + ' min. ' +
+    'Evidence shown that answered: ' + (t.shown || 0) + ', that missed: ' + (t.missed || 0) + '. Ledger readings that missed: ' + (t.ledgerMiss || 0) + '. Lantern raised in conversation: ' + (f('lanternTalk') ? 'yes' : 'no') + '. ' +
     'Hints asked from Oren: ' + t.hints + '. Journal tabs opened: ' + (Object.keys(TAB).map((k) => TAB[k] + ' ' + (t.tabs[k] || 0)).join(', ')) + '. Resumed from a save mid-scene: ' + t.resumes + '.';
 }
 function stat(l, v) { return '<div class="stat"><b>' + esc(String(v)) + '</b><span>' + esc(l) + '</span></div>'; }
@@ -1275,14 +1468,15 @@ function wire() {
   $('#newBtn').onclick = () => { ac(); newGame(); };
   $('#continueBtn').onclick = () => { ac(); const sv = loadSave(); if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; } const r = S.resume; delete S.resume; if (S.hearing) S.scene = 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r); };
   $('#settingsBtn').onclick = () => openSettings();
-  $('#aboutBtn').onclick = () => openModal('<h2>About</h2><p>Lantern of Reason is a prototype: one district, one companion, one mission. It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p>', 'about');
+  $('#aboutBtn').onclick = () => openModal('<h2>About</h2><p>Lantern of Reason is a prototype: one district, one companion, one mission. It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Pick the piece that actually answers what was just said.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p>', 'about');
   $('#introNext').onclick = introNext;
   $('#introSkip').onclick = enterWorld;
 }
 
 /* ---------------- loop ---------------- */
+let nowT = 0;
 function loop(ts) {
-  const t = ts / 1000; const dt = Math.min(0.05, t - (lastT || t)); lastT = t;
+  const t = ts / 1000; const dt = Math.min(0.05, t - (lastT || t)); lastT = t; nowT = t;
   update(dt); tmTick(dt); render(t);
   requestAnimationFrame(loop);
 }

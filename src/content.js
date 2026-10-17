@@ -24,51 +24,61 @@ const SPEAKERS = {
 /* ---------- Clues: what each piece of evidence bears on ---------- */
 const CLUES = {
   rumor: {
+    short: 'Tobin saw a sailor drink and spit. Nobody saw anything poured.',
     name: 'The rumor, traced',
     text: 'Fenn says "poisoned." She got it from Ludo, who says "poured something." Ludo got it from Tobin, who was actually there: a Vessari sailor took a drink at the Harbor Pump, spat it out, and shouted. Nobody in the chain saw anything poured.',
     bears: [['Poisoning story', 'counts against'], ['Harbor Pump', 'a hint']],
   },
   cluster: {
+    short: 'Most of the sick live on the streets near the harbor.',
     name: "Sabine's ledger: where",
     text: '31 households have the sickness. Most are on the streets near the harbor.',
     bears: [['Fits several explanations', 'the harbor air, the ship, the Harbor Pump']],
   },
   water: {
+    short: 'Most sick households draw from the Harbor Pump. None from Rope Street.',
     name: "Sabine's ledger: which water",
     text: '26 of the 31 sick households draw from the Harbor Pump. 3 use the Fountain Pump, but in 2 of those someone works the docks and drinks at the Harbor Pump by day. 2 she couldn’t ask. None use the Rope Street Well.',
     bears: [['Harbor Pump', 'points toward']],
   },
   firstcase: {
+    short: 'The first case came four days before the ship docked.',
     name: "Sabine's ledger: when",
     text: 'The first case was Tobin the net-mender’s son, four days before the Vessari ship docked.',
     bears: [['Vessari ship as the source', 'counts against']],
   },
   brewery: {
+    short: 'Brewery workers drink their own Rope Street water. None are sick.',
     name: "The brewery's workers",
     text: 'Hollis’s 14 workers are at the edge of the harbor streets, and two of them live right by the fish market. They drink small beer and the brewery’s own Rope Street water. None are sick.',
     bears: [['Bad air', 'counts against'], ['Harbor Pump', 'fits']],
   },
   fishmarket: {
+    short: 'Stall-keepers breathe the stink all day, drink Rope Street water, and are well.',
     name: 'The fish stalls',
     text: 'Dell’s stall-keepers breathe the market stink from dawn to dusk. They drink from the Rope Street Well. None are sick.',
     bears: [['Bad air', 'counts against'], ['Harbor Pump', 'fits']],
   },
   crew: {
+    short: 'The crew drinks from home casks. Only Jory, who drank Harbor water, is sick.',
     name: 'The Vessari crew',
     text: 'The crew drinks from casks filled at home. None are sick, except Jory, who drank at the Harbor Pump on his first day ashore and said it tasted like a drain.',
     bears: [['Vessari ship as the source', 'counts against'], ['Harbor Pump', 'points toward']],
   },
   log: {
+    short: 'The drain over the cistern collapsed after the storm. The inspection checked only the handle.',
     name: 'The waterworks log',
     text: 'The drain above the cistern leaked for years; repairs were postponed again and again. Five weeks ago, after the storm, it collapsed. Repair postponed: funds moved to restoring the Academy library. Last autumn’s inspection checked the pump’s housing and handle, not the water.',
     bears: [['Council neglect', 'supports'], ['Harbor Pump', 'a possible mechanism']],
   },
   seep: {
+    short: 'The cistern wall under the broken drain is wet, dark and stinks.',
     name: 'The stain in the cistern',
     text: 'Under the lantern, the cistern wall below the broken drain is wet and streaked dark, and the water at its foot smells like a gutter. This cistern feeds the Harbor Pump.',
     bears: [['Harbor Pump', 'a likely mechanism']],
   },
   wren: {
+    short: 'The Harbor water has been cloudy since the storm.',
     name: "Wren's observation",
     text: 'A child says the Harbor Pump water has been cloudy since the big storm, about five weeks ago.',
     bears: [['Harbor Pump', 'a hint']],
@@ -84,6 +94,8 @@ const NOTES = {
     body: 'If a claim could mean several different things, nobody can test it yet. Ask which one the speaker means.' },
   test: { kind: 'Move', title: 'Test: look for what would show it wrong',
     body: 'Work out what a claim predicts, then check it: people who should be sick but aren’t, a cause that should come first but came after. A claim that survives a real test has earned more trust than one that has only collected agreement.' },
+  apart: { kind: 'Move', title: 'Look for what tells explanations apart',
+    body: 'A fact that fits every explanation can’t help you choose between them. Look for evidence that one explanation predicts and the others don’t.' },
   distinguish: { kind: 'Move', title: 'Separate the grievance from the cause',
     body: 'A complaint can be completely justified while the explanation attached to it is wrong. Grant the first; examine the second on its own evidence.' },
   concede: { kind: 'Move', title: 'Concede what’s true',
@@ -96,6 +108,8 @@ const NOTES = {
     body: 'Assuming that because one thing came after another, the first caused the second. Timing can be a clue, but on its own it can’t tell a cause from a coincidence.' },
   fallacyfallacy: { kind: 'Pattern', title: 'A bad argument isn’t a false conclusion', latin: 'sometimes called the fallacy fallacy',
     body: 'Showing that someone argued badly shows only that their argument doesn’t support their conclusion. The conclusion might still be true or false. You need evidence either way.' },
+  popular: { kind: 'Pattern', title: 'Many voices, one source', latin: 'appeal to popularity',
+    body: '"Everyone knows it" counts the people repeating a claim, not the people who saw anything. A story told a hundred times can still lead back to one person, or to nobody.' },
   correlation: { kind: 'Pattern', title: 'Things that travel together',
     body: 'The sick lived near the stink, and also near the Harbor Pump. When two possible causes come together, look for cases that pull them apart.' },
   adhoc: { kind: 'Pattern', title: 'Rescuing an idea with a convenient exception',
@@ -113,8 +127,8 @@ const NOTES = {
   syllogism: { kind: 'Logic', title: 'Some and all',
     body: 'From "All keyholders were masters" and "Some people in the Archive held keys," it follows that some people in the Archive were masters. Nothing follows about all of them, or about masters who weren’t there.' },
 };
-const NOTE_ORDER = ['trace', 'clarify', 'test', 'distinguish', 'concede', 'revise', 'proportion',
-  'posthoc', 'fallacyfallacy', 'correlation', 'adhoc', 'luckyright', 'equivocation', 'attack', 'authority', 'onlyif', 'syllogism'];
+const NOTE_ORDER = ['trace', 'clarify', 'test', 'apart', 'distinguish', 'concede', 'revise', 'proportion',
+  'posthoc', 'fallacyfallacy', 'popular', 'correlation', 'adhoc', 'luckyright', 'equivocation', 'attack', 'authority', 'onlyif', 'syllogism'];
 
 /* ---------- Eudora's pages (the teacher's notebook) ---------- */
 const EUDORA = [
@@ -141,6 +155,7 @@ const caseBasis = () => { const b = [has('water') && 'which water the sick drank
 const resolveV = (v) => typeof v === 'function' ? v() : v;
 const listJoin = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (a.length > 2 ? ',' : '') + ' and ' + a[a.length - 1];
 const corrNote = () => 'The sick lived near the market stink, but also near the Harbor Pump. ' + spared();
+const popularTraced = () => { if (G.hasNote('popular')) G.note('popular', 'Followed back, "everyone knows" came down to Tobin, who saw a sailor drink from the pump and spit. Nobody saw anything poured.'); };
 const sparedShort = () => G.has('fishmarket') ? 'The fish-stall folk breathe the stink all day and they\u2019re fine.' : 'Two of Hollis\u2019s people live right by the market, and they\u2019re fine.';
 
 /* ---------- Dialogue and debate script ----------
@@ -153,7 +168,7 @@ const NODES = {
   'intro.2': { sp: 'oren', t: 'Thirty-some households are sick. Councilor Hale is holding a hearing at the fountain at dusk. He wants the Vessari thrown off the island.', next: 'intro.3' },
   'intro.3': { sp: 'oren', t: 'People down there don’t love the Academy. But you’re the last student it has. Will you come?',
     ch: [
-      { id: 'a', tag: 'Investigate', t: 'Let’s find out what’s actually making people sick.', go: 'intro.4' },
+      { id: 'a', t: 'Let’s find out what’s actually making people sick.', go: 'intro.4' },
       { id: 'b', t: 'If Hale says it’s the Vessari, maybe it is.', go: 'intro.4',
         why: { tone: 'ok', t: 'Maybe. But you’d be agreeing before you’ve looked at anything. Lowmarket has heard plenty of confident guesses already.' } },
     ] },
@@ -165,24 +180,28 @@ const NODES = {
 
   /* ===== Fenn and the rumor ===== */
   'fenn.start': { sp: 'fenn', t: 'Heard? A Vessari sailor poisoned the Harbor Pump! Everyone knows it.',
+    lantern: { words: ['Everyone knows'], note: '"Everyone knows" counts the people repeating a story, not the people who saw it happen. A hundred voices can all lead back to one.' },
     ch: [
-      { id: 'trace', tag: 'Trace', t: 'Did you see it yourself? Who told you?', go: 'fenn.trace',
+      { id: 'everyone', lan: true, t: 'Everyone knows it? Then name one person who saw it happen.', go: 'fenn.trace',
+        fx: () => { G.set('trace1'); G.note('popular', 'Fenn said "everyone knows" a sailor poisoned the pump. You asked for one person who had actually seen it.'); },
+        why: { tone: 'good', t: 'The lantern caught it: "everyone knows" counts voices, not witnesses. Asking for one witness turns a crowd into a trail you can follow.' } },
+      { id: 'trace', t: 'Did you see it yourself? Who told you?', go: 'fenn.trace',
         fx: () => G.set('trace1'),
         why: { tone: 'good', t: 'When a claim is secondhand, finding the person who actually saw something is often the fastest way to check it.' } },
-      { id: 'clarify', tag: 'Clarify', t: 'Poisoned it how? With what?', go: 'fenn.clarify',
+      { id: 'clarify', t: 'Poisoned it how? With what?', go: 'fenn.clarify',
         fx: () => G.note('clarify', 'Fenn’s "poisoned": poured something? Spat in it? Even she wasn’t sure.'),
         why: { tone: 'good', t: 'A vague accusation is hard to check. Asking how pins it down, or shows that nobody really knows.' } },
-      { id: 'dismiss', t: 'That’s just a rumor.', go: 'fenn.dismiss', fx: () => G.trust(-1),
-        why: { tone: 'bad', t: 'Maybe it is. But calling it a rumor doesn’t show anyone what’s true, and Fenn is frightened, not foolish. Tracing it would.' } },
+      { id: 'dismiss', t: 'Fenn, stop. You’re scaring people with gossip.', go: 'fenn.dismiss', fx: () => G.trust(-1),
+        why: { tone: 'bad', t: 'Maybe it is gossip. But scolding her doesn’t show anyone what’s true, and Fenn is frightened, not foolish. Tracing the story would.' } },
     ] },
   'fenn.clarify': { sp: 'fenn', t: 'Poured something in. Or spat in it. Ludo said poured, I think. Does it matter? It’s poison either way.',
     ch: [
-      { id: 'trace', tag: 'Trace', t: 'Who’s Ludo? Did he see it?', go: 'fenn.trace', fx: () => G.set('trace1') },
+      { id: 'trace', t: 'Who’s Ludo? Did he see it?', go: 'fenn.trace', fx: () => G.set('trace1') },
       { id: 'leave', t: 'Thanks, Fenn.', go: null },
     ] },
-  'fenn.dismiss': { sp: 'fenn', t: 'Is it? Then why is my neighbor’s boy sick?',
+  'fenn.dismiss': { sp: 'fenn', t: 'Gossip? Then why is my neighbor’s boy sick?',
     ch: [
-      { id: 'trace', tag: 'Trace', t: 'Fair. Who told you about the poison? I’ll find out.', go: 'fenn.trace', fx: () => G.set('trace1') },
+      { id: 'trace', t: 'Fair. Who told you about the poison? I’ll find out.', go: 'fenn.trace', fx: () => G.set('trace1') },
       { id: 'leave', t: 'I’m sorry. I’ll be back.', go: null },
     ] },
   'fenn.trace': { sp: 'fenn', t: 'My cousin Ludo told me. He has the eel stall at the fish market, down the west lane.', end: true },
@@ -190,7 +209,7 @@ const NODES = {
   'fenn.back': { sp: 'you', t: 'Fenn, I followed your story back to Tobin. He saw a sailor drink from the Harbor Pump and spit it out. The man the story started with didn\u2019t see anyone pour anything.', next: 'fenn.back2' },
   'fenn.back2': { sp: 'fenn', t: '...Well. That’s not what Ludo said. Then why’d the sailor spit?',
     ch: [
-      { id: 'a', tag: 'Propose', t: 'Good question. Maybe the water tasted wrong. That’s worth checking.', go: 'fenn.back3',
+      { id: 'a', t: 'Good question. Maybe the water tasted wrong. That’s worth checking.', go: 'fenn.back3',
         fx: () => { G.trust(1); G.set('fennCorrected'); } },
       { id: 'b', t: 'Because Vessari sailors are rude.', go: 'fenn.back3', fx: () => G.set('fennCorrected'),
         why: { tone: 'bad', t: 'You just replaced one unsupported story with another. The interesting question was Fenn’s: why would someone spit out water?' } },
@@ -200,8 +219,8 @@ const NODES = {
 
   'ludo.start': { sp: 'ludo', t: 'Fenn’s telling it already? Tobin the net-mender saw it. A Vessari poured something in the Harbor Pump.',
     ch: [
-      { id: 'a', tag: 'Trace', t: 'Did Tobin say "poured"? Those exact words?', go: 'ludo.2' },
-      { id: 'b', t: 'Then it’s true.', go: 'ludo.2',
+      { id: 'a', t: 'Did Tobin say "poured"? Those exact words?', go: 'ludo.2' },
+      { id: 'b', t: 'You and Fenn both say it. That’s starting to sound true.', go: 'ludo.2',
         why: { tone: 'bad', t: 'Two people repeating a story isn’t two witnesses. So far nobody you’ve met saw anything.' } },
     ] },
   'ludo.2': { sp: 'ludo', t: 'Poured, spat, something like that. He was waving his arms about. Ask him yourself: he mends nets out on the west pier.', fx: () => G.set('trace2'), end: true },
@@ -210,15 +229,15 @@ const NODES = {
   'tobin.start': { sp: 'tobin', t: 'Poured? Who said poured? No, no. A Vessari lad came up to the Harbor Pump, took a big drink, spat it out, and shouted something in his own tongue.', next: 'tobin.2' },
   'tobin.2': { sp: 'tobin', t: 'I figured he was cursing our water. Foreigners, you know.',
     ch: [
-      { id: 'a', tag: 'Test', t: 'Did you see him put anything into the pump?', go: 'tobin.3',
-        fx: () => { G.clue('rumor'); G.set('traced'); G.note('trace', 'Fenn: "poisoned." Ludo: "poured something." Tobin, who was actually there: a sailor drank, spat and shouted.'); },
+      { id: 'a', t: 'Did you see him put anything into the pump?', go: 'tobin.3',
+        fx: () => { G.clue('rumor'); G.set('traced'); G.note('trace', 'Fenn: "poisoned." Ludo: "poured something." Tobin, who was actually there: a sailor drank, spat and shouted.'); popularTraced(); },
         why: { tone: 'good', t: 'You followed the claim to the one person who saw something. "Poisoned the pump" started as "drank and spat."' } },
       { id: 'b', t: 'So the Vessari did do something to the pump!', go: 'tobin.2b',
         why: { tone: 'bad', t: 'Tobin saw a man drink, not tamper. Spitting out water tells you more about the water than about him.' } },
     ] },
   'tobin.2b': { sp: 'tobin', t: 'Did something? He drank. Then he spat. That’s all I saw.',
-    ch: [ { id: 'a', tag: 'Test', t: 'Nothing else? Nothing put in?', go: 'tobin.3',
-      fx: () => { G.clue('rumor'); G.set('traced'); G.note('trace', 'Fenn: "poisoned." Ludo: "poured something." Tobin, who was actually there: a sailor drank, spat and shouted.'); } } ] },
+    ch: [ { id: 'a', t: 'Nothing else? Nothing put in?', go: 'tobin.3',
+      fx: () => { G.clue('rumor'); G.set('traced'); G.note('trace', 'Fenn: "poisoned." Ludo: "poured something." Tobin, who was actually there: a sailor drank, spat and shouted.'); popularTraced(); } } ] },
   'tobin.3': { sp: 'tobin', t: 'No. Just drank and spat, then went back to his ship looking green. My boy’s sick too, you know. First one on the quay, before that ship ever came in. Sabine’s been good to us.', end: true },
   'tobin.idle': { sp: 'tobin', t: () => f('traced') ? 'Nets don’t mend themselves. Tell Fenn to stop scaring people.' : 'Nets don’t mend themselves. My boy’s sick. Sabine’s looking after him.', end: true },
 
@@ -226,28 +245,23 @@ const NODES = {
   'sabine.start': { sp: 'sabine', t: 'If you’re here to argue, argue somewhere else. If you’re here to help, wash your hands.',
     fx: () => { G.set('metSabine'); G.clue('cluster'); }, next: 'sabine.2' },
   'sabine.2': { sp: 'sabine', t: 'Thirty-one households with the gripe: fever, cramps, the runs. I keep a ledger of every one. Most are on the streets near the harbor.', next: 'sabine.ask' },
-  'sabine.ask': { sp: 'sabine', t: () => f('sabineAsked') ? 'What else do you want from the ledger?' : 'Ask me something useful.',
+  'sabine.ask': { sp: 'sabine', t: () => f('sabineAsked') ? 'What else do you want?' : 'Ask me something useful.',
     fx: () => G.set('sabineAsked'),
     ch: [
-      { id: 'water', tag: 'Ask', t: 'Which water does each sick household drink?', if: () => !has('water'), go: 'sabine.water',
-        why: { tone: 'good', t: 'A question that can tell explanations apart. Where people live fits several stories. Which water they drink fits only some.' } },
-      { id: 'date', tag: 'Ask', t: 'When did the first case appear?', if: () => !has('firstcase'), go: 'sabine.date',
-        why: { tone: 'good', t: 'The accusation is about timing, so asking "when" tests it directly.' } },
-      { id: 'notsick', tag: 'Test', t: 'Who near the harbor is NOT sick?', if: () => !f('askedNotSick'), go: 'sabine.notsick',
+      { id: 'ledger', t: () => f('ledgerLent') ? 'Could I look at your ledger again?' : 'Could I see the ledger myself? I want to look for a pattern.', if: () => !(has('water') && has('firstcase')), go: 'sabine.ledger' },
+      { id: 'notsick', t: 'Who near the harbor is NOT sick?', if: () => !f('askedNotSick'), go: 'sabine.notsick',
         why: { tone: 'good', t: 'Look for the people a theory says should be sick but aren’t. It’s one of the strongest tests there is.' } },
       { id: 'leave', t: 'That’s all for now.', go: null },
     ] },
-  'sabine.water': { sp: 'sabine', t: 'I went to every door. Twenty-six of the thirty-one draw from the Harbor Pump. Three use the Fountain Pump, but in two of those, someone works the docks and drinks at the Harbor Pump during the day. Two I couldn’t ask. None use the Rope Street Well.',
-    fx: () => G.clue('water'), next: 'sabine.water2' },
-  'sabine.water2': { sp: 'sabine', t: 'The Harbor Pump draws from the cistern in the old waterworks, by the east quay. The council locked it up when they let the waterworks crew go.', fx: () => G.set('knowsStation'), next: 'sabine.ask' },
-  'sabine.date': { sp: 'sabine', t: 'The first was Tobin the net-mender’s boy. Four days before the Vessari ship docked.', fx: () => G.clue('firstcase'), next: 'sabine.ask' },
+  'sabine.ledger': { sp: 'sabine', t: () => f('ledgerLent') ? 'Here. It’s in your notebook too, you know.' : 'Every household: street, which water they draw, the day they fell sick. I went to every door. Copy it if you like. Mind you, every line is somebody’s family.',
+    fx: () => { G.set('ledgerLent'); G.openLedger(); }, end: true },
   'sabine.notsick': { sp: 'sabine', t: 'Good question. I haven’t treated anyone from Hollis’s brewery, over on Rope Street. And the fish-stall keepers seem fine, though they stand in that stink all day.', fx: () => G.set('askedNotSick'), next: 'sabine.ask' },
 
   /* ===== Oren and the bad-air idea (the belief you may have to revise) ===== */
   'oren.miasma': { sp: 'oren', t: 'Ugh, smell that? That’s what’s making people sick. Bad air off the fish guts and the harbor muck. Master Eudora even wrote it in her notebook.', next: 'oren.miasma2' },
   'oren.miasma2': { sp: 'note', t: '"Smell is disease’s herald. Where the air is foul, sickness follows."',
     ch: [
-      { id: 'reasoned', tag: 'Test', t: () => 'We already have evidence against that: most of the sick drink Harbor water, and ' + (has('fishmarket') ? 'the stall-keepers breathe this stink all day and aren’t sick.' : 'two of Hollis’s workers live right by this market and aren’t sick.'),
+      { id: 'reasoned', t: () => 'We already have evidence against that: most of the sick drink Harbor water, and ' + (has('fishmarket') ? 'the stall-keepers breathe this stink all day and aren’t sick.' : 'two of Hollis’s workers live right by this market and aren’t sick.'),
         if: () => has('water') && (has('brewery') || has('fishmarket')), go: 'oren.reasoned',
         fx: () => { G.set('belief', 'reasoned'); G.set('revDone'); G.set('eudoraCorrected');
           G.note('correlation', corrNote()); G.bond(1); },
@@ -258,7 +272,7 @@ const NODES = {
       { id: 'accepted', t: 'That makes sense. Let’s start with the air.', go: 'oren.miasma3', if: () => !(has('water') && (has('brewery') || has('fishmarket'))),
         fx: () => G.set('belief', 'accepted'),
         why: { tone: 'ok', t: 'A reasonable first guess. Your teacher wrote it, after all. What matters is what you do when the evidence comes in.' } },
-      { id: 'tentative', tag: 'Test', t: 'Could be. Let’s check whether the people breathing it most are the ones getting sick.', go: 'oren.miasma3', if: () => !(has('water') && (has('brewery') || has('fishmarket'))),
+      { id: 'tentative', t: 'Could be. Let’s check whether the people breathing it most are the ones getting sick.', go: 'oren.miasma3', if: () => !(has('water') && (has('brewery') || has('fishmarket'))),
         fx: () => G.set('belief', 'tentative'),
         why: { tone: 'good', t: 'You turned an idea into something you can check. If the smell causes it, the stall-keepers who breathe it all day should be sick.' } },
       { id: 'dismissed', t: 'No. Smell doesn’t make people sick.', go: 'oren.miasma3', if: () => !(has('water') && (has('brewery') || has('fishmarket'))),
@@ -270,7 +284,7 @@ const NODES = {
 
   'oren.rev.accepted': { key: true, sp: 'oren', t: () => 'Wait. ' + sparedShort() + ' And most of the sick households drink Harbor water. So... it’s not the air?',
     ch: [
-      { id: 'revise', tag: 'Revise', t: 'I think we were wrong. The smell was a reasonable guess, but the evidence points at the water.', go: 'oren.rev.done',
+      { id: 'revise', t: 'I think we were wrong. The smell was a reasonable guess, but the evidence points at the water.', go: 'oren.rev.done',
         fx: () => { G.trust(1); G.bond(1); G.set('revDone'); G.set('eudoraCorrected');
           G.note('revise', 'You started out blaming the bad air. When people breathing the stink turned out healthy and most of the sick turned out to share a pump, you changed your mind.');
           G.note('correlation', corrNote()); },
@@ -281,7 +295,7 @@ const NODES = {
     ] },
   'oren.rev.tentative': { key: true, sp: 'oren', t: () => 'Huh. ' + sparedShort() + ' But I can still smell it! It has to mean something.',
     ch: [
-      { id: 'help', tag: 'Revise', t: 'It might mean there’s filth nearby. But the people breathing it most aren’t the ones getting sick. Most of the sick drink Harbor water.', go: 'oren.rev.help',
+      { id: 'help', t: 'It might mean there’s filth nearby. But the people breathing it most aren’t the ones getting sick. Most of the sick drink Harbor water.', go: 'oren.rev.help',
         fx: () => { G.trust(1); G.bond(1); G.set('revDone'); G.set('eudoraCorrected');
           G.note('revise', 'Oren believed the bad air caused it. You helped him see that the people breathing it most were healthy, without making him feel foolish.');
           G.note('correlation', corrNote()); },
@@ -294,7 +308,7 @@ const NODES = {
   'oren.rev.dismissed': { sp: 'oren', t: 'Alright, you were right. It’s not the air.', next: 'oren.rev.dismissed2' },
   'oren.rev.dismissed2': { key: true, sp: 'narr', t: 'About this sickness, the evidence agrees with you. But when you said it at the market, you hadn’t checked a thing.',
     ch: [
-      { id: 'honest', tag: 'Concede', t: 'I got lucky. I didn’t have a reason then. Now we do.', go: 'oren.rev.done',
+      { id: 'honest', t: 'I got lucky. I didn’t have a reason then. Now we do.', go: 'oren.rev.done',
         fx: () => { G.trust(1); G.bond(1); G.set('revDone'); G.set('eudoraCorrected');
           G.note('luckyright', 'At the market you said smell couldn’t be the cause before you’d checked anything. You turned out right, and you admitted it was luck.');
           G.note('correlation', corrNote()); },
@@ -310,7 +324,7 @@ const NODES = {
   /* ===== Brewery and fish market ===== */
   'hollis.start': { sp: 'hollis', t: 'Copper Kettle’s open, if you’re buying. If you’re asking questions, you’re the third today.',
     ch: [
-      { id: 'test', tag: 'Test', t: 'Are any of your workers sick?', go: 'hollis.2', if: () => !has('brewery'),
+      { id: 'test', t: 'Are any of your workers sick?', go: 'hollis.2', if: () => !has('brewery'),
         why: { tone: 'good', t: 'Hollis’s people live among the sick. If they’re healthy, you want to know what’s different about them.' } },
       { id: 'leave', t: 'Just passing through.', go: null },
     ] },
@@ -320,7 +334,7 @@ const NODES = {
 
   'dell.start': { sp: 'dell', t: 'Mind the guts. The smell gets everyone the first day.',
     ch: [
-      { id: 'test', tag: 'Test', t: 'Has anyone at the stalls caught the gripe?', if: () => !has('fishmarket'), go: 'dell.2',
+      { id: 'test', t: 'Has anyone at the stalls caught the gripe?', if: () => !has('fishmarket'), go: 'dell.2',
         why: { tone: 'good', t: 'If foul air caused the sickness, the people breathing the worst of it should be sick.' } },
       { id: 'leave', t: 'I’ll mind them.', go: null },
     ] },
@@ -331,7 +345,7 @@ const NODES = {
   'wren.2': { sp: 'wren', t: 'Papa’s sick now. ...Is that silly too?',
     ch: [
       { id: 'a', t: 'Your mama’s being careful. That’s not silly. Tell Sabine about the cloudy water, okay?', go: null, fx: () => G.clue('wren') },
-      { id: 'b', tag: 'Test', t: 'When was the big storm?', go: 'wren.3' },
+      { id: 'b', t: 'When was the big storm?', go: 'wren.3' },
     ] },
   'wren.3': { sp: 'wren', t: 'Ages ago. Five weeks? The roofs leaked everywhere.', fx: () => G.clue('wren'), end: true },
   'wren.idle': { sp: 'wren', t: 'I’m only drinking Rope Street water now. It tastes like nothing!', end: true },
@@ -342,32 +356,34 @@ const NODES = {
     t: 'Three weeks ago your ship docked. Since then my daughter’s been sick, and half the quay with her. You brought this. Pack up and go.',
     lantern: { words: ['brought this'], note: '"Brought this" could mean carried a sickness in on their bodies, poisoned the water, or simply arrived at a bad time. Each one would be checked differently.' },
     ch: [
-      { id: 'clarify', tag: 'Clarify', lan: true, if: () => !G.picked('harbor.1', 'clarify'), t: 'When you say they "brought" it, do you mean they carried it in, or did something to the water?', go: 'harbor.1c',
+      { id: 'clarify', lan: true, if: () => !G.picked('harbor.1', 'clarify'), t: 'When you say they "brought" it, do you mean they carried it in, or did something to the water?', go: 'harbor.1c',
         fx: () => { G.crowd(4); G.note('clarify', 'Gorran said the Vessari "brought this." Carried it in? Poisoned the water? Arrived at a bad time? Each would be checked differently.');
           G.note('equivocation', 'Gorran’s "brought this" could mean carried a sickness in, poisoned the water, or simply arrived at a bad time. His evidence (they came, then we got sick) fits only the last. His demand (pack up and go) needs one of the first two.'); },
         why: { tone: 'good', t: 'Each meaning would be tested differently. Until you know which one he means, nobody can check it.' } },
-      { id: 'distinguish', tag: 'Distinguish', t: 'Your daughter is sick, and the council ignored this quay for years. That’s real. Whether the ship caused it is a separate question.', go: 'harbor.2',
+      { id: 'distinguish', t: 'Your daughter is sick, and the council ignored this quay for years. That’s real. Whether the ship caused it is a separate question.', go: 'harbor.2',
         fx: () => { G.crowd(8); G.trust(1); G.note('distinguish', 'At the harbor you told Gorran his grievance was real while keeping the cause as a separate question.'); },
         why: { tone: 'good', t: 'You took his pain and his complaint seriously without accepting the explanation attached to them.' } },
-      { id: 'test', tag: 'Test', need: 'firstcase', needHint: 'Maybe Sabine knows when the sickness started.', t: 'Sabine’s ledger shows the first case four days before this ship docked.', go: 'harbor.2',
-        fx: () => { G.crowd(10); G.trust(1); G.set('usedTiming'); G.note('test', 'Gorran said the sickness came after the ship. Sabine’s ledger showed it came before.');
-          G.note('posthoc', 'Gorran’s reasoning: the ship docked, then people got sick, so the ship caused it. The first case came four days before the ship.'); },
-        why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can’t be where it began.' } },
-      { id: 'fallacy', t: 'That’s a fallacy. You’re being irrational.', go: 'harbor.1f',
+      { id: 'show', present: true },
+      { id: 'fallacy', t: 'That’s textbook bad reasoning, Gorran. "After" doesn’t mean "because." Look it up.', go: 'harbor.1f',
         fx: () => { G.crowd(-10); G.trust(-1); },
-        why: { tone: 'bad', t: 'You named a flaw without showing it, and talked down to a frightened father. Even when you’re right, contempt loses the room.' } },
+        why: { tone: 'bad', t: 'You lectured a frightened father on logic without showing him anything. "After" isn’t "because," but he needs to see why it doesn’t hold here. Even when you’re right, contempt loses the room.' } },
       { id: 'agree', t: 'You might be right. The timing is suspicious.', go: 'harbor.1a',
         fx: () => { G.crowd(6); G.set('endorsedMerchant'); },
         why: { tone: 'ok', t: 'Suspicious timing is a reason to look closer, not a conclusion. And you’ve now said publicly that it points at the ship.' } },
     ] },
   'harbor.1c': { sp: 'gorran', crowd: true, t: 'I... Does it matter? They came, we got sick.', next: 'harbor.1c2' },
   'harbor.1c2': { sp: 'oren', crowd: true, t: 'It matters. Carrying a sickness and poisoning a well are different things to check.', next: 'harbor.1' },
+  'harbor.1p': { sp: 'you', crowd: true, t: 'Sabine’s ledger. The first case was Tobin the net-mender’s boy, four days before this ship docked.', next: 'harbor.1q' },
+  'harbor.1q': { sp: 'gorran', crowd: true, t: '...Tobin’s boy? Before the ship? ...Then what in all the seas is it?', next: 'harbor.2' },
+  'harbor.1l': { sp: 'you', crowd: true, t: 'Something else changed before your ship, Gorran. Five weeks ago the drain over the Harbor Pump’s cistern collapsed. The ship came after that.', next: 'harbor.1m' },
+  'harbor.1w': { sp: 'you', crowd: true, t: 'The Harbor water went cloudy after the big storm, five weeks ago. That’s two weeks before this ship came in.', next: 'harbor.1m' },
+  'harbor.1m': { sp: 'gorran', crowd: true, t: '...And my girl got sick after they came. But I’ll grant you, the pump was going bad before.', next: 'harbor.2' },
   'harbor.1f': { sp: 'gorran', crowd: true, t: 'Easy for you to say, Academy. Your lot never came down the hill.', next: 'harbor.2' },
   'harbor.1a': { sp: 'saya', crowd: true, t: 'Suspicious isn’t proof, student.', next: 'harbor.2' },
 
   'harbor.2': { sp: 'saya', crowd: true, t: 'May I speak? Ask me anything you like.',
     ch: [
-      { id: 'test', tag: 'Test', t: 'Is anyone on your ship sick?', go: 'harbor.2t',
+      { id: 'test', t: 'Is anyone on your ship sick?', go: 'harbor.2t',
         why: { tone: 'good', t: 'If the ship had brought the sickness, you might expect some of its crew to have it. Checking is better than guessing.' } },
       { id: 'doubt', t: 'Why should we believe anything you say?', if: () => !G.picked('harbor.2', 'doubt'), go: 'harbor.2d',
         why: { tone: 'ok', t: 'It’s fair to doubt someone with a stake in the answer. It’s more useful to ask for something you can check.' } },
@@ -378,18 +394,21 @@ const NODES = {
 
   'harbor.3': { sp: 'gorran', crowd: true, t: 'So what? Maybe they carry it and don’t get sick themselves.',
     ch: [
-      { id: 'grantw', tag: 'Concede', if: () => has('water'), t: 'That’s possible: some people do carry sickness without showing it. But look at who’s sick: nearly all the known cases drink Harbor water, and none drink from the Rope Street Well. Spread between people could still play a part, but that pattern points at the water.', go: 'harbor.4',
-        fx: () => { G.crowd(8); G.trust(1); G.set('grantedCarrier'); G.note('test', 'Gorran suggested healthy carriers. You checked Sabine’s ledger: the sick sorted by which water they drank. That didn’t rule his idea out, but it pointed the search at the pump.'); },
-        why: { tone: 'good', t: 'You took his possibility seriously and checked it against the ledger. The pattern doesn\u2019t rule his idea out, but it points the investigation at the pump.' } },
-      { id: 'grant', tag: 'Concede', if: () => !has('water'), t: 'That’s possible. Some people carry sickness without showing it. I can’t rule it out yet.', go: 'harbor.4',
+      { id: 'show', present: true },
+      { id: 'grant', t: 'That’s possible. Some people carry sickness without showing it. I can’t rule it out yet.', go: 'harbor.4',
         fx: () => { G.crowd(2); G.trust(1); G.set('grantedCarrier'); },
-        why: { tone: 'ok', t: 'Honest. To go further you’d need to know who the sick are and what they share. Sabine’s ledger might say.' } },
-      { id: 'ridic', t: 'That’s ridiculous.', go: 'harbor.4', fx: () => { G.crowd(-6); G.trust(-1); },
-        why: { tone: 'bad', t: 'It isn’t ridiculous. Healthy carriers are real. Dismissing a possibility isn’t the same as ruling it out.' } },
+        why: () => has('water')
+          ? { tone: 'ok', t: 'Honest, and granting the possibility was right. But you had Sabine’s ledger: the sick sort by which water they drink. You could have shown him where the evidence points.' }
+          : { tone: 'ok', t: 'Honest. To go further you’d need to know who the sick are and what they share. Sabine’s ledger might say.' } },
+      { id: 'ridic', t: 'Oh, come on. Now you’re just making things up.', go: 'harbor.4', fx: () => { G.crowd(-6); G.trust(-1); },
+        why: { tone: 'bad', t: 'He isn’t making it up. Healthy carriers are real. Dismissing a possibility isn’t the same as ruling it out.' } },
     ] },
+  'harbor.3p': { sp: 'you', crowd: true, t: 'That’s possible: some people do carry sickness without showing it. But look at who’s sick. Nearly all the known cases drink Harbor water, and none drink from the Rope Street Well. Spread between people could still play a part, but that pattern points at the water.', next: 'harbor.4' },
+  'harbor.3f': { sp: 'you', crowd: true, t: 'Carriers would still have to get here first. Tobin’s boy fell sick four days before your ship docked. Whatever started this, it looks like it was here before you were.', next: 'harbor.4' },
+  'harbor.3j': { sp: 'you', crowd: true, t: 'Maybe. But the only sailor who’s sick is Jory, and he’s the one who drank from our pump. One man doesn’t settle anything. Still, it points at the water more than at your crew.', next: 'harbor.4' },
   'harbor.4': { key: true, sp: 'oren', crowd: true, t: 'Ha! His whole argument was a fallacy, so the Vessari are innocent!',
     ch: [
-      { id: 'correct', tag: 'Clarify', t: 'Easy, Oren. His reasoning doesn’t hold up, but that doesn’t prove the opposite. If the Vessari are in the clear, it’s because of what we found.', go: 'harbor.5',
+      { id: 'correct', t: 'Easy, Oren. His reasoning doesn’t hold up, but that doesn’t prove the opposite. If the Vessari are in the clear, it’s because of what we found.', go: 'harbor.5',
         fx: () => { G.crowd(4); G.trust(1); G.note('fallacyfallacy', 'Oren said Gorran’s bad argument proved the Vessari innocent. You pointed out that only evidence could do that.'); },
         why: { tone: 'good', t: 'A bad argument for a conclusion doesn’t make the conclusion false. You kept your side honest too.' } },
       { id: 'agree', t: 'Exactly, Oren.', go: 'harbor.5',
@@ -440,7 +459,9 @@ const NODES = {
   /* ===== Councilor Hale before the hearing ===== */
   'hale.start': { sp: 'hale', t: () => f('metHale') ? 'Back again, student?' : 'The Academy’s last student. Come to tell Lowmarket what to think?',
     next: () => f('metHale') ? 'hale.ready' : 'hale.2' },
-  'hale.2': { sp: 'hale', t: 'For years Lowmarket asked the council to fix our pumps. Nothing. The Civic Renewal is the first thing that’s listened down here. The Vessari are just the latest thing nobody stopped.', fx: () => G.set('metHale'), next: 'hale.ready' },
+  'hale.2': { sp: 'hale', t: 'For years Lowmarket asked the council to fix our pumps. Nothing.', fx: () => G.set('metHale'), next: 'hale.2b' },
+  'hale.2b': { sp: 'hale', t: 'I grew up on Net Lane. My mother carried water from that Harbor Pump every day of her life, and nobody up the hill ever once asked what was in it.', next: 'hale.2c' },
+  'hale.2c': { sp: 'hale', t: 'The Civic Renewal is the first thing that’s listened down here. The Vessari are just the latest thing nobody stopped.', next: 'hale.ready' },
   'hale.ready': { sp: 'hale', t: () => f('metSabine') ? 'The hearing begins at dusk. Bring whatever you’ve got.' : 'Talk to the healer first, if you want to be taken seriously. The hearing begins at dusk.',
     ch: [
       { id: 'go', t: 'I’m ready. Begin the hearing.', if: () => f('metSabine'), go: 'hale.confirm' },
@@ -456,48 +477,50 @@ const NODES = {
   'hear.0': { ckpt: true, sp: 'narr', crowd: true, t: 'Dusk. Lanterns ring the fountain. Half of Lowmarket has come: dockhands, stall-keepers, Sabine with her ledger, Captain Saya at the edge of the crowd. A council clerk in a gray coat stands by the pump.', next: 'hear.1' },
   'hear.1': { sp: 'hale', crowd: true, t: 'Lowmarket is sick. For years we begged the council to fix our pumps, and the council spent our coin on marble for the Academy. Now the Vessari arrive, and our children fall ill.', next: 'hear.1b' },
   'hear.1b': { sp: 'hale', crowd: true, t: 'The council won’t protect you. I will. Vote to expel the Vessari, and the sickness leaves with them.',
+    lantern: { words: ['leaves with them'], note: 'Under the slogan is a prediction, and a checkable one. If he’s right, the sickness should end once the ship sails. If it doesn’t end, he was wrong.' },
     ch: [
-      { id: 'concedeLog', tag: 'Concede', if: () => has('log'), t: 'Councilor Hale is right about the pumps. I’ve read the waterworks log: repairs postponed for years, and the last time the money went to the Academy library. My Academy.', go: 'hear.1r',
+      { id: 'predict', lan: true, if: () => !G.picked('hear.1b', 'predict'), t: 'That’s a prediction we can check, Councilor. If they sail and the sickness stays, will you stand here and say so?', go: 'hear.1p',
+        fx: () => { G.crowd(6); G.set('halePromised'); G.note('test', 'Hale promised the sickness would leave with the Vessari. You pointed out that this could be checked, and he agreed in public to say so if it didn’t.'); },
+        why: { tone: 'good', t: 'The lantern caught a slogan that was secretly a prediction. Getting him to stake it in public means that if it fails, everyone will see it fail.' } },
+      { id: 'concedeLog', if: () => has('log'), t: 'Councilor Hale is right about the pumps. I’ve read the waterworks log: repairs postponed for years, and the last time the money went to the Academy library. My Academy.', go: 'hear.1r',
         fx: () => { G.crowd(14); G.trust(2); G.set('concededNeglect'); G.note('concede', 'At the hearing you granted Hale’s true point about council neglect, including the part that implicated your own Academy.'); },
         why: { tone: 'good', t: 'You granted his strongest true point, even the part that embarrasses your own side. Now people have a reason to believe you when you disagree with him.' } },
-      { id: 'concede', tag: 'Concede', if: () => !has('log'), t: 'Councilor Hale is right that the council has neglected Lowmarket’s pumps.', go: 'hear.1r',
+      { id: 'concede', if: () => !has('log'), t: 'Councilor Hale is right that the council has neglected Lowmarket’s pumps.', go: 'hear.1r',
         fx: () => { G.crowd(10); G.trust(1); G.set('concededNeglect'); G.note('concede', 'At the hearing you granted Hale’s true point about council neglect before disagreeing with him.'); },
         why: { tone: 'good', t: 'You granted what’s true. Now people have a reason to believe you when you disagree with him.' } },
-      { id: 'distinguish', tag: 'Distinguish', t: 'He’s made two claims. The council neglected you: true. The Vessari caused this: that needs its own evidence.', go: 'hear.1r',
+      { id: 'distinguish', t: 'He’s made two claims. The council neglected you: true. The Vessari caused this: that needs its own evidence.', go: 'hear.1r',
         fx: () => { G.crowd(9); G.trust(1); G.set('concededNeglect'); G.note('distinguish', 'At the hearing you split Hale’s speech into a true grievance (neglect) and an unsupported cause (the Vessari).'); },
         why: { tone: 'good', t: 'You split a true grievance from an unsupported cause, so the crowd can agree with the first without swallowing the second.' } },
       { id: 'deny', t: 'The council has done its best for this district.', go: 'hear.1d', fx: () => { G.crowd(-12); G.trust(-1); },
         why: { tone: 'bad', t: 'Everyone here can see the pumps. Denying a grievance people have lived with costs you their trust for everything that follows.' } },
-      { id: 'label', t: 'This is how demagogues work: fear and a scapegoat.', go: 'hear.1d',
-        fx: () => { G.crowd(-8); G.trust(-1); G.note('attack', 'At the hearing you called Hale a demagogue instead of answering what he’d said, including the part that was true.'); },
+      { id: 'label', t: 'Everyone see what he’s doing? Fear and a scapegoat. Oldest trick there is.', go: 'hear.1d',
+        fx: () => { G.crowd(-8); G.trust(-1); G.note('attack', 'At the hearing you dismissed Hale’s speech as "fear and a scapegoat" instead of answering what he’d said, including the part that was true.'); },
         why: { tone: 'bad', t: 'You may even be describing the tactic accurately. But you answered with a label, and he had said something true.' } },
     ] },
+  'hear.1p': { sp: 'hale', crowd: true, t: '...If they sail and the sickness stays, I’ll say so, right here. It won’t come to that.', next: 'hear.1b' },
   'hear.1d': { sp: 'fenn', crowd: true, t: 'Done its best? Look at our pumps!', next: 'hear.2' },
   'hear.1r': { sp: 'hale', crowd: true, t: () => f('concededNeglect') ? 'Well. An Academy student who admits it. That’s new.' : '...', next: 'hear.2' },
 
   'hear.2': { sp: 'hale', crowd: true, t: 'Then hear the rest. The ship came. The sickness came. What more do you need?',
     ch: [
-      { id: 'date', tag: 'Test', need: 'firstcase', needHint: 'Sabine’s ledger records when it started.', t: 'The first case came four days before the ship docked. Sabine recorded it.', go: 'hear.2s',
-        fx: () => { G.crowd(12); G.trust(1); G.set('timingAnswered'); G.note('test', 'Hale said the sickness came after the ship. Sabine’s ledger showed it came before.');
-          G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
-        why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can\u2019t be where it began.' } },
-      { id: 'crew', tag: 'Test', need: 'crew', needHint: 'Has anyone asked whether the Vessari themselves are sick?', t: 'The Vessari crew isn’t sick, except one sailor who drank from the Harbor Pump.', go: 'hear.2c',
-        fx: () => { G.crowd(10); G.trust(1); G.set('timingAnswered'); G.note('test', 'If the ship were the source, you’d expect sickness aboard. There wasn’t any, except the one man who drank from the Harbor Pump on his first day ashore.');
-          G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. But the crew was healthy, except the one man who drank at the Harbor Pump.'); },
-        why: { tone: 'good', t: 'If the ship had brought the sickness, you’d expect some of its crew to have it. They don’t, and the one who does fell ill after drinking from our pump on his first day ashore.' } },
-      { id: 'ask', tag: 'Test', if: () => !has('firstcase'), t: 'Was anyone sick before the ship docked? Sabine, you’d know.', go: 'hear.2a',
+      { id: 'show', present: true },
+      { id: 'ask', if: () => !has('firstcase'), t: 'Was anyone sick before the ship docked? Sabine, you’d know.', go: 'hear.2a',
         fx: () => { G.crowd(6); G.set('timingAnswered'); G.clue('firstcase'); G.note('test', 'You asked Sabine, in front of everyone, whether anyone was sick before the ship came. Someone was.');
           G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
         why: { tone: 'ok', t: 'You asked the question that could break his claim, in public, without knowing the answer. It worked. Knowing beforehand would have let you plan.' } },
       { id: 'vague', t: 'Timing doesn’t prove anything.', go: 'hear.3', fx: () => G.crowd(1),
         why: { tone: 'ok', t: 'Timing alone is weak evidence, but not no evidence. To move people, show what doesn’t fit his story.' } },
     ] },
+  'hear.2d': { sp: 'you', crowd: true, t: 'The first case came four days before the ship docked. Sabine recorded it.', next: 'hear.2s' },
+  'hear.2v': { sp: 'you', crowd: true, t: 'The Vessari crew isn’t sick, except one sailor, and he fell ill after drinking from the Harbor Pump on his first day ashore.', next: 'hear.2c' },
+  'hear.2l': { sp: 'you', crowd: true, t: 'The ship isn’t the only thing that came before the sickness. Five weeks ago the drain over the Harbor Pump’s cistern collapsed. It’s in the waterworks log. The ship came after that.', next: 'hear.2n' },
+  'hear.2w': { sp: 'you', crowd: true, t: 'The Harbor water went cloudy after the big storm, five weeks ago. That was two weeks before the ship came. A child on Harbor Street noticed it before any of us did.', next: 'hear.2n' },
   'hear.2s': { sp: 'sabine', crowd: true, t: 'It’s true. Tobin’s boy. I wrote it down the day I saw him.', next: 'hear.2n' },
   'hear.2c': { sp: 'saya', crowd: true, t: 'It’s true. Come aboard and count us.', next: 'hear.2n' },
   'hear.2a': { sp: 'sabine', crowd: true, t: 'Yes. Tobin’s boy, four days before that ship came in.', next: 'hear.2n' },
-  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (has('firstcase') ? 'One sick boy before the ship, and dozens after it.' : 'One sailor and his bad luck, and dozens of our people sick since they came.') + ' The sickness spread once they came. You can\u2019t wave that away.',
+  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (has('firstcase') ? 'One sick boy before the ship, and dozens after it.' : f('timingBy') === 'crew' ? 'One sailor and his bad luck, and dozens of our people sick since they came.' : f('timingBy') === 'log' ? 'A drain? Drains have leaked down here for years, and nobody got sick like this until they came.' : 'Cloudy water? The word of a child, against dozens of our people sick since they came.') + ' The sickness spread once they came. You can\u2019t wave that away.',
     ch: [
-      { id: 'posthoc', tag: 'Name it', t: () => 'That’s still "after this, therefore because of this." Post hoc. More cases after the ship doesn’t show the ship caused them. A sickness spreads after it starts, whatever started it.' + (has('firstcase') ? ' And the first case came before the ship.' : ' And the one Vessari who fell ill drank from our pump.'), go: 'hear.3', fx: () => G.crowd(4),
+      { id: 'posthoc', tag: 'Name it', t: () => 'That’s still "after this, therefore because of this." Post hoc. More cases after the ship doesn’t show the ship caused them. A sickness spreads after it starts, whatever started it.' + (has('firstcase') ? ' And the first case came before the ship.' : f('timingBy') === 'crew' ? ' And the one Vessari who fell ill drank from our pump.' : f('timingBy') === 'log' ? ' And the drain over that cistern collapsed before they ever came.' : ' And the water went cloudy before they ever came.'), go: 'hear.3', fx: () => G.crowd(4),
         why: { tone: 'good', t: 'The name landed because you’d already shown the gap. A label after the evidence helps people remember; a label instead of evidence just sounds clever.' } },
       { id: 'adhom', tag: 'Name it', t: 'That’s an ad hominem.', go: 'hear.3', fx: () => G.trust(-1),
         why: { tone: 'bad', t: 'Hale didn’t attack anyone personally just now; he pointed at the numbers. Misnaming a flaw costs you: people stop trusting your labels.' } },
@@ -508,22 +531,23 @@ const NODES = {
 
   'hear.3': { sp: 'gorran', crowd: true, t: () => f('grantedCarrier') ? 'At the harbor you said they might carry it without being sick. So which is it?' : 'Maybe they carry it without getting sick themselves!',
     ch: [
-      { id: 'grantt', tag: 'Concede', if: () => has('water') && (has('firstcase') || has('wren') || has('log')), go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4',
-        t: () => 'It’s possible, and it could play some part. But what the sick share is the water: 26 of 31 sick households drink Harbor water. And the trouble started before they came.' + (has('wren') || has('log') ? ' The Harbor water went cloudy after the storm, two weeks before they docked.' : '') + (has('firstcase') ? ' Tobin’s boy was sick four days before they arrived.' : ''),
-        fx: () => { G.crowd(12); G.trust(1); },
-        why: { tone: 'good', t: 'You granted the possibility without pretending to rule it out, and showed where the evidence points: the sickness follows the water, and the trouble began before the ship.' } },
-      { id: 'grantw', tag: 'Concede', if: () => has('water') && !(has('firstcase') || has('wren') || has('log')), t: 'It’s possible. But the sick sort by water: 26 of 31 sick households drink from the Harbor Pump, and none from Rope Street. That doesn’t rule out spread between people, but it points at the water.', go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4',
-        fx: () => { G.crowd(10); G.trust(1); },
-        why: { tone: 'good', t: 'You granted the possibility, checked it against the ledger, and claimed only what the pattern shows. It doesn’t settle how the water went bad, but the sickness follows the water.' } },
-      { id: 'grant', tag: 'Concede', if: () => !has('water'), t: 'It’s possible, and I can’t rule it out tonight.', go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4',
+      { id: 'show', present: true },
+      { id: 'grant', t: 'It’s possible, and I can’t rule it out tonight.', go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4',
         fx: () => { G.crowd(2); G.trust(1); },
-        why: { tone: 'ok', t: 'Honest. You don’t have the evidence to settle this, and saying so keeps your word worth something.' } },
-      { id: 'imposs', t: 'That’s impossible.', go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4', fx: () => { G.crowd(-6); G.trust(-1); },
-        why: { tone: 'bad', t: 'It isn’t impossible. Healthy carriers are real. Overstating your case hands your opponent an easy win.' } },
+        why: () => has('water')
+          ? { tone: 'ok', t: 'Honest, and granting the possibility was right. But you had Sabine’s ledger in hand: the sick share the Harbor water. You could have shown the square where the evidence points.' }
+          : { tone: 'ok', t: 'Honest. You don’t have the evidence to settle this, and saying so keeps your word worth something.' } },
+      { id: 'imposs', t: 'No. Sickness doesn’t work like that.', go: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4', fx: () => { G.crowd(-6); G.trust(-1); },
+        why: { tone: 'bad', t: 'Sometimes it does work like that: healthy carriers are real. Overstating your case hands your opponent an easy win.' } },
     ] },
+  'hear.3w': { sp: 'you', crowd: true,
+    t: () => 'It’s possible, and it could play some part. But what the sick share is the water: 26 of 31 sick households drink from the Harbor Pump, and none from the Rope Street Well.' + (has('wren') || has('log') ? ' And the Harbor water went cloudy after the storm, two weeks before they docked.' : '') + (has('firstcase') ? ' Tobin’s boy was sick four days before they arrived.' : '') + ' That doesn’t rule out spread between people, but it points at the water.',
+    next: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4' },
+  'hear.3f': { sp: 'you', crowd: true, t: 'Carriers would have to get here first. Tobin’s boy fell sick four days before the ship docked. Whatever started this, it seems it was already here.', next: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4' },
+  'hear.3j': { sp: 'you', crowd: true, t: 'It’s possible. But the only Vessari who fell sick is the one who drank from the Harbor Pump. One man doesn’t settle it, but it points at the water more than at the crew.', next: () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4' },
   'hear.3b': { sp: 'gorran', crowd: true, t: 'And at the harbor, you said yourself the timing was suspicious!',
     ch: [
-      { id: 'revise', tag: 'Revise', t: 'I did. I said it before I’d checked anything. What I’ve learned since changed my mind.', go: 'hear.4',
+      { id: 'revise', t: 'I did. I said it before I’d checked anything. What I’ve learned since changed my mind.', go: 'hear.4',
         fx: () => { G.crowd(-3); G.trust(2); G.note('revise', 'At the harbor you called the timing suspicious. At the hearing you said so openly, and explained what changed your mind.'); },
         why: { tone: 'good', t: 'Changing your mind in public costs something now. It’s also how people learn your word means something.' } },
       { id: 'deny', t: 'I never said that.', go: 'hear.3d', fx: () => { G.crowd(-8); G.trust(-2); },
@@ -534,15 +558,21 @@ const NODES = {
   'hear.4': { sp: 'amberly', crowd: true, t: 'With respect: the council inspected the Harbor Pump last year. It is perfectly safe. And closing a pump would cost the docks dearly, on the strength of a student’s guesses.',
     lantern: { words: ['inspected', 'safe'], note: '"Inspected" for what: the handle and housing, or the water? "Safe" could mean the pump won’t break, or that the water won’t make you sick.' },
     ch: [
-      { id: 'clarify', tag: 'Clarify', lan: true, t: 'When you say "inspected," do you mean the pump’s mechanism, or its water?', go: 'hear.4c',
-        fx: () => { G.crowd(has('log') ? 10 : 8); G.trust(1); G.note('equivocation', 'Clerk Amberly said the pump was "inspected" and "safe." The inspection covered the housing and handle, not the water.'); },
+      { id: 'clarify', lan: true, t: 'When you say "inspected," do you mean the pump’s mechanism, or its water?', go: 'hear.4c',
+        fx: () => { G.crowd(6); G.trust(1); G.note('equivocation', 'Clerk Amberly said the pump was "inspected" and "safe." The inspection covered the housing and handle, not the water.'); },
         why: { tone: 'good', t: 'The lantern caught the slide: "inspected" and "safe" can each mean the mechanism or the water. If her evidence is about one and her conclusion about the other, the argument doesn’t connect.' } },
       { id: 'council', t: 'The council can’t be trusted.', go: 'hear.5', fx: () => G.crowd(3),
         why: { tone: 'ok', t: 'Plenty here agree, but it doesn’t answer her point. The real question is whether that water is safe to drink.' } },
       { id: 'on', t: 'Let’s talk about what to do.', go: 'hear.5' },
     ] },
-  'hear.4c': { sp: 'amberly', crowd: true, t: '...The mechanism, I believe. The housing and the handle.', next: () => has('log') ? 'hear.4l' : 'hear.5' },
-  'hear.4l': { sp: 'you', crowd: true, t: 'The waterworks log agrees: "pump housing and handle, sound." The inspection never looked at the water.', next: 'hear.5' },
+  'hear.4c': { sp: 'amberly', crowd: true, t: '...The mechanism, I believe. The housing and the handle.',
+    ch: [
+      { id: 'show', present: true },
+      { id: 'point', t: 'Then the inspection never checked the water itself.', go: 'hear.5', fx: () => G.crowd(3) },
+    ] },
+  'hear.4l': { sp: 'you', crowd: true, t: 'The waterworks log agrees: "pump housing and handle, sound." The inspection never looked at the water. And the drain above that pump’s cistern collapsed five weeks ago.', next: 'hear.4r' },
+  'hear.4s': { sp: 'you', crowd: true, t: 'I’ve been inside the old waterworks. The wall under the broken drain is wet and streaked dark, and the cistern that feeds the Harbor Pump smells like a gutter. The handle may be sound. The water is another matter.', next: 'hear.4r' },
+  'hear.4r': { sp: 'amberly', crowd: true, t: '...I will note that in my report.', next: 'hear.5' },
 
   'hear.5': { key: true, sp: 'narr', crowd: true, t: 'The square goes quiet. Everyone is waiting to hear what you would actually do.',
     ch: [
@@ -577,14 +607,14 @@ const NODES = {
         fx: () => { G.crowd(4); G.trust(-2); G.set('proposal', 'overclaim'); G.note('proportion', 'You named the Harbor Pump as the cause without having found evidence for it.'); },
         why: { tone: 'bad', t: 'You may even be right, but you’ve found little that points at that pump, so it’s a guess said like a fact.' } },
       /* always */
-      { id: 'wait', t: 'Without proof, we shouldn’t change anything.', go: 'hear.6',
+      { id: 'wait', tag: 'Propose', t: 'Without proof, we shouldn’t change anything.', go: 'hear.6',
         fx: () => { G.crowd(-8); G.trust(-1); G.set('proposal', 'wait'); G.note('proportion', 'You proposed changing nothing until there was proof, while people kept drinking the water.'); },
         why: { tone: 'bad', t: 'Waiting for proof isn’t neutral. People keep drinking that water while you wait, and there were cheap, safe steps available.' } },
     ] },
 
   'hear.6': { sp: 'hale', crowd: true, t: 'Fine words. But who will make the council do any of it? They never have.',
     ch: [
-      { id: 'board', tag: 'Concede', t: 'You’re right that promises aren’t enough. Post the case counts here at the fountain every day, so anyone can check whether this is working, including whether I’m wrong.', go: 'hear.vote',
+      { id: 'board', t: 'You’re right that promises aren’t enough. Post the case counts here at the fountain every day, so anyone can check whether this is working, including whether I’m wrong.', go: 'hear.vote',
         fx: () => { G.crowd(10); G.trust(2); G.set('promisedBoard'); },
         why: { tone: 'good', t: 'His question was a good one. You answered it with something people can check for themselves, including checking you.' } },
       { id: 'power', t: 'You just want power for yourself.', go: 'hear.vote',
@@ -625,7 +655,7 @@ const NODES = {
     }[f('rebuild')] || 'He’s right that the counts were falling before the closing. My ledger shows it.'), next: 'epi.closedC' },
   'epi.closedC': { sp: 'narr', key: true, t: 'Half the square turns to look at you.',
     ch: [
-      { id: 'limit', tag: 'Concede', t: () => 'He’s right that the decline started first, so I can’t claim the closing ended it. ' +
+      { id: 'limit', t: () => 'He’s right that the decline started first, so I can’t claim the closing ended it. ' +
           (ev() === 'thin'
             ? 'And honestly, I closed that pump on a guess. A falling count can’t make that guess right, or wrong. Sabine’s ledger might, if we ask who’s sick and which water they drink. '
             : 'But the case against the Harbor Pump never rested on the decline. It rested on ' + listJoin(caseBasis()) + '. ' +
@@ -644,7 +674,7 @@ const NODES = {
   'epi.cautious': { sp: 'sabine', t: () => 'Cases are slowing in the houses that boil their water. But the Harbor households are still the worst, by far.' +
       ({ board: ' The board shows it to anyone who looks.', repair: ' The drain’s been fixed since midweek, and Harbor streets are a little better. Too early to say why.', academy: ' People at the lecture room spotted it in my ledger before I did.' }[f('rebuild')] || ''),
     ch: [
-      { id: 'next', tag: 'Test', t: 'Then the Harbor Pump is our best lead. Let’s close it until its water tests clean.', go: 'epi.oren', fx: () => { G.set('epiHonest'); G.set('pumpWeek', 'harborClosed'); },
+      { id: 'next', t: 'Then the Harbor Pump is our best lead. Let’s close it until its water tests clean.', go: 'epi.oren', fx: () => { G.set('epiHonest'); G.set('pumpWeek', 'harborClosed'); },
         why: { tone: 'good', t: 'New evidence came in, and you let it sharpen your next step.' } },
       { id: 'still', t: 'We still can’t be sure of anything.', go: 'epi.oren',
         why: { tone: 'ok', t: 'True, but not useful. You don’t need certainty to follow the strongest lead you have.' } },
@@ -652,22 +682,23 @@ const NODES = {
   'epi.wait': { sp: 'sabine', t: () => (f('rebuild') === 'repair' ? 'The Harbor Pump stayed open, though the drain was fixed by midweek. Eleven new households this week, fewer than the week before, but nearly all on Harbor water, most of them sick before the fix.' : 'Nothing changed at the pump. Eleven new households this week, fewer than the week before, but nearly all on Harbor water.') +
       ({ board: ' The board shows it, street by street.', academy: ' Wren’s mother has stopped letting anyone in her house drink it.' }[f('rebuild')] || ''),
     ch: [
-      { id: 'own', tag: 'Revise', t: 'I was wrong to wait. Close the Harbor Pump until its water tests clean, and boil everything else.', go: 'epi.oren', fx: () => { G.set('epiHonest'); G.set('pumpWeek', 'harborClosed'); },
+      { id: 'own', t: 'I was wrong to wait. Close the Harbor Pump until its water tests clean, and boil everything else.', go: 'epi.oren', fx: () => { G.set('epiHonest'); G.set('pumpWeek', 'harborClosed'); },
         why: { tone: 'good', t: 'You owned the mistake and acted on what the evidence now shows.' } },
       { id: 'blame', t: 'The council should have acted.', go: 'epi.oren',
         why: { tone: 'bad', t: 'Maybe. But you were asked what to do, and you said "nothing." Blame doesn’t revise that.' } },
     ] },
   'epi.overreach': { sp: 'sabine', t: 'Closing every pump sent people sneaking back to the Harbor Pump at night, because it was nearest. The Harbor households are still the worst, by far.',
     ch: [
-      { id: 'own', tag: 'Revise', t: 'I closed too much. Reopen the other pumps, close only the Harbor Pump, and put someone beside it.', go: 'epi.oren', fx: () => { G.set('epiHonest'); G.set('pumpWeek', 'harborClosed'); },
+      { id: 'own', t: 'I closed too much. Reopen the other pumps, close only the Harbor Pump, and put someone beside it.', go: 'epi.oren', fx: () => { G.set('epiHonest'); G.set('pumpWeek', 'harborClosed'); },
         why: { tone: 'good', t: 'You let the new evidence narrow the response to what it actually points at.' } },
       { id: 'harder', t: 'Then guard every pump.', go: 'epi.oren', fx: () => G.set('pumpWeek', 'allGuarded'),
         why: { tone: 'bad', t: 'Doubling down on a response the evidence never supported. The new numbers point at one pump, not all of them.' } },
     ] },
-  'epi.failed': { sp: 'sabine', t: () => 'The Vessari ship sailed a week ago. The sickness didn’t sail with it. Eleven new households this week, fewer than the week before, but nearly all on Harbor water.' + ({ repair: ' Most fell sick before Gorran’s crew fixed the drain.', board: ' The board shows it, street by street.', academy: ' People at the lecture room worked that out from my ledger.' }[f('rebuild')] || ''), next: 'epi.failed2' },
+  'epi.failed': { sp: 'sabine', t: () => 'The Vessari ship sailed a week ago. The sickness didn’t sail with it. Eleven new households this week, fewer than the week before, but nearly all on Harbor water.' + ({ repair: ' Most fell sick before Gorran’s crew fixed the drain.', board: ' The board shows it, street by street.', academy: ' People at the lecture room worked that out from my ledger.' }[f('rebuild')] || ''), next: () => f('halePromised') ? 'epi.failedH' : 'epi.failed2' },
+  'epi.failedH': { sp: 'hale', t: 'I said I’d stand here and say it if they sailed and the sickness stayed. ...It stayed. I said it would leave with them, and it didn’t. I’m not wrong about the council.', next: 'epi.failed2' },
   'epi.failed2': { sp: 'oren', t: 'Expelling them didn’t stop it. And we couldn’t make anyone see that coming.',
     ch: [
-      { id: 'own', tag: 'Revise', t: 'Expelling them didn’t stop the sickness, and Sabine’s new count points toward the Harbor water. Let’s take that back to the square: boil the water, and ask again to close the Harbor Pump. I didn’t make the case well enough the first time.', go: 'epi.oren', fx: () => G.set('epiHonest'),
+      { id: 'own', t: 'Expelling them didn’t stop the sickness, and Sabine’s new count points toward the Harbor water. Let’s take that back to the square: boil the water, and ask again to close the Harbor Pump. I didn’t make the case well enough the first time.', go: 'epi.oren', fx: () => G.set('epiHonest'),
         why: { tone: 'good', t: 'You said exactly what the week showed: Hale’s promise failed. That doesn’t prove what did cause it, so you went back to the evidence and the next step, and owned your part without pretending you’d won.' } },
       { id: 'blame', t: 'They wouldn’t listen to reason.', go: 'epi.oren',
         why: { tone: 'bad', t: 'Some of them wouldn’t. But the hearing was also lost on choices you made. Blaming the audience teaches you nothing for the next one.' } },
@@ -725,3 +756,146 @@ const SYLLOGISM_PUZZLE = {
 };
 
 const HISTORY_NOTE = 'This mission is inspired by a real investigation. In 1854, during a cholera outbreak in Soho, London, the physician John Snow went house to house, recording where the dead had lived and which water they drank, and found the deaths clustered around a water pump on Broad Street. His famous map came later, to make the case. Workers at a nearby brewery, who were given beer to drink and had the brewery’s own deep well, never used the pump, and were largely spared. The pump’s handle was removed on September 8, 1854. Snow himself noted that the outbreak was already declining by then, so the removal alone couldn’t prove his case. His evidence came from who got sick and who didn’t. Most physicians of the time believed diseases like cholera spread through foul air, a theory called miasma.';
+
+/* ---------- Show your evidence: which clues answer which claim ----------
+   ok: clues that answer it (go, fx, why). near: why a tempting clue misses. Anything else gets the generic miss. */
+const sinceShip = () => f('endorsedMerchant') ? 'hear.3b' : 'hear.4';
+const CREW_CARRIER = { tone: 'ok', t: 'Fair, and you didn’t overclaim. A mostly healthy crew is what carriers would look like too, so the weight rests on Jory alone: one man is a thin pattern. Sabine’s ledger, sorted by water, makes the same point with thirty-one households.' };
+const EARLY_WHY = { tone: 'good', t: 'Something else changed before the ship came. That doesn’t prove the drain did it, but it shows "it came first" can’t single out the ship.' };
+const CLOUD_WHY = { tone: 'ok', t: 'The right kind of answer: something changed before the ship. But it rests on one child’s memory, so it carries less weight than a written record or a date in a ledger.' };
+const PRESENT = {
+  'harbor.1': {
+    claim: 'Gorran: the ship docked, then people fell sick, so the ship brought it.',
+    retort: { sp: 'gorran', t: 'And what’s that got to do with my daughter?' },
+    ok: {
+      log: { go: 'harbor.1l', fx: () => { G.crowd(6); G.trust(1); G.note('posthoc', 'Gorran’s reasoning: the ship docked, then people got sick, so the ship caused it. But the drain over the Harbor Pump’s cistern collapsed before the ship came, too.'); }, why: EARLY_WHY },
+      wren: { go: 'harbor.1w', fx: () => { G.crowd(3); }, why: CLOUD_WHY },
+      firstcase: { go: 'harbor.1p',
+        fx: () => { G.crowd(10); G.trust(1); G.set('usedTiming'); G.note('test', 'Gorran said the sickness came after the ship. Sabine’s ledger showed it came before.');
+          G.note('posthoc', 'Gorran’s reasoning: the ship docked, then people got sick, so the ship caused it. The first case came four days before the ship.'); },
+        why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can’t be where it began.' } },
+    },
+    near: {
+      water: 'The water pattern matters, but Gorran’s claim is about timing: the ship came, then the sickness. What answers timing is when it started.',
+      rumor: 'The traced rumor shows nobody saw any poisoning. But Gorran didn’t say poison. He said the sickness came after the ship.',
+      cluster: 'Where the sick live fits his story as well as any other. It can’t answer him.',
+    },
+  },
+  'harbor.3': {
+    claim: 'Gorran: maybe the Vessari carry the sickness without getting sick themselves.',
+    retort: { sp: 'gorran', t: 'That doesn’t prove a thing about carriers.' },
+    ok: {
+      water: { go: 'harbor.3p',
+        fx: () => { G.crowd(8); G.trust(1); G.set('grantedCarrier'); G.note('test', 'Gorran suggested healthy carriers. You checked Sabine’s ledger: the sick sorted by which water they drank. That didn’t rule his idea out, but it pointed the search at the pump.'); },
+        why: { tone: 'good', t: 'You took his possibility seriously and checked it against the ledger. The pattern doesn’t rule his idea out, but it points the investigation at the pump.' } },
+      crew: { go: 'harbor.3j', fx: () => { G.crowd(4); G.trust(1); G.set('grantedCarrier'); }, why: CREW_CARRIER },
+      firstcase: { go: 'harbor.3f',
+        fx: () => { G.crowd(6); G.trust(1); G.note('test', 'Gorran suggested the Vessari carry the sickness. You pointed out that the first case came before their ship docked.'); },
+        why: { tone: 'good', t: 'Timing answers where it began: the first case came before anyone from the ship set foot here. It doesn’t rule out carriers spreading it later, and you didn’t claim it did.' } },
+    },
+    near: { rumor: 'The traced rumor answered "poisoned." Gorran has moved on to carriers.', cluster: 'Where the sick live fits carriers from the harbor too. It can’t tell his idea from yours.' },
+  },
+  'hear.2': {
+    claim: 'Hale: the ship came, then the sickness came, so the ship brought it.',
+    retort: { sp: 'hale', t: 'Is that meant to answer me? The ship came. The sickness came.' },
+    ok: {
+      firstcase: { go: 'hear.2d',
+        fx: () => { G.crowd(12); G.trust(1); G.set('timingAnswered'); G.note('test', 'Hale said the sickness came after the ship. Sabine’s ledger showed it came before.');
+          G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
+        why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can’t be where it began.' } },
+      log: { go: 'hear.2l', fx: () => { G.set('timingBy', 'log'); G.crowd(8); G.trust(1); G.set('timingAnswered'); G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. But the drain over the Harbor Pump’s cistern collapsed before the ship came, too.'); }, why: EARLY_WHY },
+      wren: { go: 'hear.2w', fx: () => { G.set('timingBy', 'wren'); G.crowd(4); G.set('timingAnswered'); }, why: CLOUD_WHY },
+      crew: { go: 'hear.2v',
+        fx: () => { G.set('timingBy', 'crew'); G.crowd(10); G.trust(1); G.set('timingAnswered'); G.note('test', 'If the ship were the source, you’d expect sickness aboard. There wasn’t any, except the one man who drank from the Harbor Pump on his first day ashore.');
+          G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. But the crew was healthy, except the one man who drank at the Harbor Pump.'); },
+        why: { tone: 'good', t: 'If the ship had brought the sickness, you might expect some of its crew to have it. They don’t, and the one who does fell ill after drinking from our pump on his first day ashore.' } },
+    },
+    near: {
+      water: 'The ledger shows the sick share a pump, and that matters. But it leaves his timing argument standing. What answers "after" is "before," or a ship with no sickness aboard.',
+      seep: 'That’s strong evidence about the water now, but it has no date on it, so it leaves his timing argument standing. Answer "after" with something that came before the ship, or a ship with no sickness aboard.',
+      rumor: 'The traced rumor answers "poisoned." Hale’s point now is timing.',
+    },
+  },
+  'hear.3': {
+    claim: 'Gorran: maybe the Vessari carry it without getting sick themselves.',
+    retort: { sp: 'gorran', t: 'That doesn’t answer carriers.' },
+    ok: {
+      water: { go: 'hear.3w',
+        fx: () => { G.crowd(has('firstcase') || has('wren') || has('log') ? 12 : 10); G.trust(1); },
+        why: { tone: 'good', t: 'You granted the possibility without pretending to rule it out, and showed where the evidence points: the sickness follows the water.' } },
+      crew: { go: 'hear.3j', fx: () => { G.crowd(5); G.trust(1); }, why: CREW_CARRIER },
+      firstcase: { go: 'hear.3f',
+        fx: () => { G.crowd(8); G.trust(1); },
+        why: { tone: 'good', t: 'Timing answers where it began: the first case came before anyone from the ship set foot here. It doesn’t rule out carriers spreading it later, and you didn’t claim it did.' } },
+    },
+    near: { rumor: 'The traced rumor answered "poisoned." Gorran is talking about carriers.', cluster: 'Where the sick live fits carriers from the harbor too. It can’t tell his idea from yours.' },
+  },
+  'hear.4c': {
+    claim: 'Clerk Amberly: the pump was inspected, so it is safe. The inspection covered the handle and housing.',
+    retort: { sp: 'amberly', t: 'I fail to see what that has to do with the inspection.' },
+    ok: {
+      log: { go: 'hear.4l', fx: () => { G.crowd(6); G.trust(1); },
+        why: { tone: 'good', t: 'The log shows exactly what was inspected, and what happened to the drain above the cistern since. Her "safe" rested on the handle; your evidence is about the water.' } },
+      seep: { go: 'hear.4s', fx: () => { G.crowd(6); G.trust(1); },
+        why: { tone: 'good', t: 'You answered "safe" with what you saw in the cistern itself. The inspection looked at the handle; you looked at the water.' } },
+      wren: { go: 'hear.4k', fx: () => { G.crowd(2); },
+        why: { tone: 'ok', t: 'Right target: you answered "safe" with something about the water itself. But it’s one child’s memory, and easy to wave away. The log or the cistern would carry more weight.' } },
+      water: { go: 'hear.4w', fx: () => { G.crowd(5); G.trust(1); },
+        why: { tone: 'good', t: 'Her "safe" was about the handle. You answered with who actually gets sick, which is about the water.' } },
+    },
+    near: {},
+  },
+};
+NODES['hear.4k'] = { sp: 'you', crowd: true, t: 'A child on Harbor Street told me that water has been cloudy since the storm. The child’s mother won’t drink it.', next: 'hear.4r' };
+NODES['hear.4w'] = { sp: 'you', crowd: true, t: 'Safe? Twenty-six of the thirty-one sick households draw from that pump, and not one from the Rope Street Well. Whatever the inspection found, the sickness follows that water.', next: 'hear.4r' };
+
+/* ---------- Sabine's ledger: 31 sick households (street, water, days ago, Sabine's note) ---------- */
+const LEDGER = {
+  streets: ['Quay Row', 'Net Lane', 'Harbor Street', 'Tar Steps', 'Fountain Square', 'Hill Road', 'Rope Street'],
+  harborStreets: ['Quay Row', 'Net Lane', 'Harbor Street', 'Tar Steps'],
+  waters: { harbor: 'Harbor Pump', fountain: 'Fountain Pump', rope: 'Rope Street Well', unknown: 'Couldn’t ask' },
+  shipDay: 21,
+  rows: [
+    ['Quay Row', 'harbor', 25, 'Tobin the net-mender’s son. The first one I saw.'],
+    ['Quay Row', 'harbor', 20, 'Gorran’s daughter.'],
+    ['Net Lane', 'harbor', 18, ''], ['Fountain Square', 'fountain', 18, 'Works the docks. Drinks at the Harbor Pump by day.'],
+    ['Net Lane', 'harbor', 16, ''], ['Harbor Street', 'harbor', 16, ''],
+    ['Harbor Street', 'harbor', 14, 'Fenn’s neighbor’s boy.'], ['Fountain Square', 'fountain', 14, 'Works the docks. Drinks at the Harbor Pump by day.'], ['Quay Row', 'harbor', 14, ''],
+    ['Tar Steps', 'unknown', 12, 'Door shut. Couldn’t ask what they drink.'], ['Net Lane', 'harbor', 12, ''], ['Quay Row', 'harbor', 12, ''],
+    ['Fountain Square', 'fountain', 10, 'Fountain water only, she says. Hasn’t been down to the harbor in weeks.'], ['Quay Row', 'harbor', 10, ''], ['Net Lane', 'harbor', 10, ''], ['Tar Steps', 'harbor', 10, ''],
+    ['Harbor Street', 'harbor', 8, ''], ['Quay Row', 'harbor', 8, ''], ['Net Lane', 'harbor', 8, ''],
+    ['Harbor Street', 'harbor', 6, 'Wren’s papa. His wife won’t drink the Harbor water. He does.'], ['Hill Road', 'unknown', 6, 'Gone to her sister’s. Couldn’t ask.'], ['Quay Row', 'harbor', 6, ''], ['Net Lane', 'harbor', 6, ''], ['Tar Steps', 'harbor', 6, ''],
+    ['Quay Row', 'harbor', 4, ''], ['Harbor Street', 'harbor', 4, ''], ['Net Lane', 'harbor', 4, ''], ['Tar Steps', 'harbor', 4, ''],
+    ['Quay Row', 'harbor', 2, ''], ['Net Lane', 'harbor', 2, ''], ['Harbor Street', 'harbor', 2, ''],
+  ],
+  questions: {
+    street: { ask: 'Sorted by street. What does this tell you about the cause?',
+      opts: [
+        { id: 'ship', t: 'The ship. The sick are near the harbor, where it docked.',
+          why: 'Near the harbor fits the ship. It also fits the harbor stink and the Harbor Pump, which are down there too. A pattern that fits every explanation can’t pick between them.' },
+        { id: 'air', t: 'The bad air. The sick are near the fish market and the muck.',
+          why: 'Near the harbor fits the bad air. It also fits the ship and the Harbor Pump, which are down there too. A pattern that fits every explanation can’t pick between them.' },
+        { id: 'several', ok: true, t: 'Not much yet. Living near the harbor fits several explanations.',
+          why: 'Right. The ship, the harbor stink and the Harbor Pump are all down there. To choose between them you need a pattern that fits some and not others.' },
+      ] },
+    water: { ask: 'Sorted by which water they draw. What do the sick households share?',
+      opts: [
+        { id: 'none', t: 'Nothing clear. Five of them don’t use the Harbor Pump.',
+          why: 'Look closer. Two of the Fountain households work the docks and drink at the Harbor Pump by day, and Sabine couldn’t ask two. A pattern with a few gaps is still a pattern, and not one household draws from Rope Street.' },
+        { id: 'harbor', ok: true, t: 'Most draw from the Harbor Pump, and none from the Rope Street Well.',
+          why: 'A pattern that fits some explanations and not others. The ship, the stink and the pump are all near the harbor, but only the pump sorts people by what they drink.' },
+        { id: 'poison', t: 'The Harbor Pump has been poisoned.',
+          why: 'The ledger shows the sick share that pump. It doesn’t show what’s wrong with the water, or that anyone did anything to it. Claim what the pattern shows, no more.' },
+      ] },
+    day: { ask: 'Sorted by when they fell sick. How does it line up with the Vessari ship?',
+      opts: [
+        { id: 'after', t: 'Nearly every case came after the ship. That fits Hale.',
+          why: 'Nearly every one did. But look at the very first. Something that arrived after the sickness began can’t be where it began.' },
+        { id: 'before', ok: true, t: 'The first case came four days before the ship docked.',
+          why: 'Tobin’s boy fell sick four days before the ship came in. It’s one case, but it’s the first. If his sickness is the same one, the ship arriving can’t be where it began.' },
+        { id: 'timing', t: 'Timing can’t tell us anything here.',
+          why: 'The accusation against the Vessari is all about timing: they came, then the sickness came. So timing is exactly what can test it.' },
+      ] },
+  },
+  margin: 'Sabine’s note in the margin: "The Harbor Pump draws from the cistern in the old waterworks, by the east quay. Locked up since the council let the waterworks crew go."',
+};
