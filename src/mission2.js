@@ -701,6 +701,12 @@ const WORKBENCH = {
 
 /* ---------- Mission 2 module: map entities, hints, tasks, outcomes ---------- */
 const M2 = {
+  n: 2, prefix: 'm2.', map: 'quarter', start: { x: 16, y: 18, dir: 'u' }, daylight: true, purse: true,
+  introLast: 'Climb the hill',
+  court: { pos: [14, 12], oren: [13, 12], label: 'The Charter Hearing, at sundown', meter: 'The gallery with you', lights: [[8, 8], [21, 8], [8, 14], [21, 14], [14, 8]] },
+  crowdSpots: [[9, 14], [10, 15], [11, 14], [12, 15], [16, 15], [17, 14], [18, 15], [19, 14], [20, 15], [8, 13], [21, 13], [13, 15], [15, 15]],
+  phaseToasts: ['', 'The afternoon is wearing on. The court sits at sundown.', 'The sun is low over the Archive. Clerks are setting out benches for the hearing.'],
+  playtestQ: 'In your own words: what was wrong with "either a Lowmarket crew or the guilds bleed us dry"?',
   clueOrder: Q_ORDER,
   workbench: WORKBENCH,
   intro: [
@@ -853,6 +859,7 @@ const M2 = {
     else s += ' Somewhere up the hill, someone still knows what happened the night the Academy burned.';
     return s.trim();
   },
+  copyLine() { return 'Recommendation: ' + (qf('rec') || '\u2014') + ' | Ruling: ' + (qf('ruling') || '\u2014'); },
   ending() {
     const r = qf('ruling');
     if (r === 'guild' || r === 'crew') return 'kept';
@@ -887,3 +894,4 @@ const M2 = {
       next: 'Mission 3, the Temple of Syllogism, comes next: the old logic hall above the Archive, where Eudora’s letter says the records are kept behind doors that open only for sound conclusions. It is not in this build yet. Your save keeps everything you have done.' };
   },
 };
+MODS[2] = M2;

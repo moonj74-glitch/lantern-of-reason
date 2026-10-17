@@ -21,6 +21,9 @@ const SPEAKERS = {
   note:    { n: "Eudora's notebook", c: '#f3dfa8' },
 };
 
+/* Missions after the first register themselves here: MODS[n] = { n, map, start, clueOrder, ents, court, hint(), ... } (see mission2.js). */
+const MODS = {};
+
 /* ---------- Clues: what each piece of evidence bears on ---------- */
 const CLUES = {
   rumor: {
