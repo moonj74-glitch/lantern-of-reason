@@ -1234,7 +1234,11 @@ function drawEnt(g, e, t) {
     case 'stall': {
       const cols = [['#c0392b', '#f2e3c0'], ['#2f7f9b', '#f2e3c0'], ['#d4a017', '#f6efd8'], ['#5f8a52', '#f2e3c0']][e.c || 0];
       g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px - 2, py + 26, 36, 5);
-      g.fillStyle = '#7a5b3a'; g.fillRect(px, py + 14, 32, 12); g.fillStyle = '#b8c4c8'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(px + 7 + i * 9, py + 18, 4, 2, 0.3, 0, 7); g.fill(); }
+      g.fillStyle = '#7a5b3a'; g.fillRect(px, py + 14, 32, 12);
+      if (e.goods === 'jars') { for (let i = 0; i < 3; i++) { g.fillStyle = '#c9b88a'; g.fillRect(px + 4 + i * 9, py + 12, 6, 8); g.fillStyle = '#3a3330'; g.fillRect(px + 4 + i * 9, py + 16, 6, 4); } }
+      else if (e.goods === 'bottles') { for (let i = 0; i < 4; i++) { g.fillStyle = ['#6fae7f', '#d98f6a', '#6fae7f', '#d9c06a'][i]; g.fillRect(px + 4 + i * 7, py + 11, 4, 8); g.fillRect(px + 5 + i * 7, py + 8, 2, 3); } }
+      else if (e.goods === 'oil') { for (let i = 0; i < 3; i++) { g.fillStyle = '#b07a2e'; g.beginPath(); g.ellipse(px + 7 + i * 9, py + 16, 4, 5, 0, 0, 7); g.fill(); g.fillStyle = '#5a3a14'; g.fillRect(px + 6 + i * 9, py + 9, 2, 3); } }
+      else { g.fillStyle = '#b8c4c8'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(px + 7 + i * 9, py + 18, 4, 2, 0.3, 0, 7); g.fill(); } }
       for (let i = 0; i < 4; i++) { g.fillStyle = cols[i % 2]; g.fillRect(px - 2 + i * 9, py - 2, 9, 12); }
       break; }
     case 'crates': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 2, py + 26, 30, 5); g.fillStyle = '#8a6a44'; g.fillRect(px + 2, py + 10, 14, 16); g.fillRect(px + 16, py + 14, 14, 12); g.strokeStyle = '#5e4630'; g.strokeRect(px + 2.5, py + 10.5, 13, 15); g.strokeRect(px + 16.5, py + 14.5, 13, 11); break; }
@@ -1392,7 +1396,7 @@ function summarizeM1() { return { flags: Object.assign({}, S.flags), clues: Obje
 function beginMission2(skipIntro) {
   S.history = S.history || {}; S.history.m1 = summarizeM1();
   Object.assign(S, { mission: 2, flags: {}, clues: {}, clueOrder: [], picked: {}, tried: {}, ledger: {}, scene: null, hearing: false, done: false, ending: null,
-    crowd: 35, hcrowd: 30, map: 'quarter', x: 15 * T + 16, y: 19 * T + 26, dir: 'u', tm: newTm() });
+    crowd: 35, hcrowd: 30, map: 'quarter', x: 16 * T + 16, y: 18 * T + 26, dir: 'u', tm: newTm() });
   delete S.resume;
   S.trust = M2.startTrust(); S.purse = M2.startPurse();
   save();

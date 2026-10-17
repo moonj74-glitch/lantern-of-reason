@@ -726,11 +726,11 @@ const M2 = {
     { id: 'voss', map: 'quarter', x: 6, y: 12, kind: 'npc', name: 'Treasurer Voss', look: 'voss', act: () => qf('metVoss') ? 'm2.voss.idle' : 'm2.voss.1' },
     { id: 'lisle', map: 'quarter', x: 25, y: 11, kind: 'npc', name: 'Master Lisle', look: 'lisle', act: () => qf('metLisle') ? 'm2.lisle.hub' : 'm2.lisle.1' },
     { id: 'brann', map: 'quarter', x: 23, y: 12, kind: 'npc', name: 'Brann', look: 'brann', act: () => 'm2.brann.idle' },
-    { id: 'marrowstall', map: 'quarter', x: 11, y: 9, kind: 'stall', c: 1, nointer: true },
+    { id: 'marrowstall', map: 'quarter', x: 11, y: 9, kind: 'stall', c: 1, goods: 'jars', nointer: true },
     { id: 'marrow', map: 'quarter', x: 11, y: 10, kind: 'npc', name: 'Pell Marrow', look: 'marrow', act: () => qf('metMarrow') ? 'm2.marrow.hub' : 'm2.marrow.1' },
-    { id: 'briskstall', map: 'quarter', x: 17, y: 9, kind: 'stall', c: 0, nointer: true },
+    { id: 'briskstall', map: 'quarter', x: 17, y: 9, kind: 'stall', c: 0, goods: 'bottles', nointer: true },
     { id: 'brisk', map: 'quarter', x: 17, y: 10, kind: 'npc', name: 'Brisk', look: 'brisk', act: () => 'm2.brisk.1' },
-    { id: 'dunnstall', map: 'quarter', x: 19, y: 12, kind: 'stall', c: 2, nointer: true },
+    { id: 'dunnstall', map: 'quarter', x: 19, y: 12, kind: 'stall', c: 2, goods: 'oil', nointer: true },
     { id: 'dunn', map: 'quarter', x: 19, y: 13, kind: 'npc', name: 'Hesper Dunn', look: 'dunn', act: () => qhas('q_oil') || qf('dunnBelieved') ? 'm2.dunn.idle' : 'm2.dunn.1' },
     { id: 'courtboard', map: 'quarter', x: 14, y: 8, kind: 'notice', name: 'Court board', act: () => 'm2.board' },
     { id: 'odile', map: 'quarter', x: 15, y: 8, kind: 'npc', name: 'Odile', look: 'odile', act: () => qhas('q_testimony') ? 'm2.odile.idle' : 'm2.odile.1' },
@@ -844,7 +844,7 @@ const M2 = {
     const sand = M2.kept() ? 'Most households change the sand every week; Lowmarket heard the case for it at the hearing and agreed to it.' : 'Fewer households than Marrow hoped bother with the weekly sand. Lowmarket never really agreed to it.';
     if (r === 'filters') return 'Every Harbor Pump household has a filter. ' + sand + ' The cistern is still fouled under the broken drain. Sabine’s count is down, but not to nothing, and nobody can say yet how much of the drop is the filters and how much is people still carrying water from Rope Street.';
     if (r === 'asis' || r === 'asisLib') return 'The Guild has the drain rebuilt and the cistern sealed in fifty-eight days. The water runs clear, as promised. In the third week two Harbor households fall sick. The Guild points to the word "clear" in its contract, and the court can’t make it mean more.';
-    return who + ' has the drain rebuilt and is sealing the cistern. Filters went in within ten days. ' + sand + ' Sabine’s count of new Harbor households is the lowest since the storm. She won’t say yet how much of that is the filters, the repairs, or people still drawing from Rope Street; the contract says she counts for a full month after the seal.' + (qf('defined') ? ' "Clean" is written into the contract as her count, where anyone can check it.' : '');
+    return who + ' has the drain rebuilt and is sealing the cistern. Filters went in within ten days. ' + sand + ' Sabine’s count of new Harbor households is the lowest since the storm. She won’t say yet how much of that is the filters, the repairs, or people still drawing from Rope Street.' + (qf('defined') ? ' The contract has her keep counting for a full month after the seal.' : '');
   },
   orenClosing() {
     let s = { kept: 'Promises in writing. Eudora would have liked that.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';

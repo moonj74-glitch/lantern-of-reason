@@ -2117,11 +2117,11 @@ const M2 = {
     { id: 'voss', map: 'quarter', x: 6, y: 12, kind: 'npc', name: 'Treasurer Voss', look: 'voss', act: () => qf('metVoss') ? 'm2.voss.idle' : 'm2.voss.1' },
     { id: 'lisle', map: 'quarter', x: 25, y: 11, kind: 'npc', name: 'Master Lisle', look: 'lisle', act: () => qf('metLisle') ? 'm2.lisle.hub' : 'm2.lisle.1' },
     { id: 'brann', map: 'quarter', x: 23, y: 12, kind: 'npc', name: 'Brann', look: 'brann', act: () => 'm2.brann.idle' },
-    { id: 'marrowstall', map: 'quarter', x: 11, y: 9, kind: 'stall', c: 1, nointer: true },
+    { id: 'marrowstall', map: 'quarter', x: 11, y: 9, kind: 'stall', c: 1, goods: 'jars', nointer: true },
     { id: 'marrow', map: 'quarter', x: 11, y: 10, kind: 'npc', name: 'Pell Marrow', look: 'marrow', act: () => qf('metMarrow') ? 'm2.marrow.hub' : 'm2.marrow.1' },
-    { id: 'briskstall', map: 'quarter', x: 17, y: 9, kind: 'stall', c: 0, nointer: true },
+    { id: 'briskstall', map: 'quarter', x: 17, y: 9, kind: 'stall', c: 0, goods: 'bottles', nointer: true },
     { id: 'brisk', map: 'quarter', x: 17, y: 10, kind: 'npc', name: 'Brisk', look: 'brisk', act: () => 'm2.brisk.1' },
-    { id: 'dunnstall', map: 'quarter', x: 19, y: 12, kind: 'stall', c: 2, nointer: true },
+    { id: 'dunnstall', map: 'quarter', x: 19, y: 12, kind: 'stall', c: 2, goods: 'oil', nointer: true },
     { id: 'dunn', map: 'quarter', x: 19, y: 13, kind: 'npc', name: 'Hesper Dunn', look: 'dunn', act: () => qhas('q_oil') || qf('dunnBelieved') ? 'm2.dunn.idle' : 'm2.dunn.1' },
     { id: 'courtboard', map: 'quarter', x: 14, y: 8, kind: 'notice', name: 'Court board', act: () => 'm2.board' },
     { id: 'odile', map: 'quarter', x: 15, y: 8, kind: 'npc', name: 'Odile', look: 'odile', act: () => qhas('q_testimony') ? 'm2.odile.idle' : 'm2.odile.1' },
@@ -2235,7 +2235,7 @@ const M2 = {
     const sand = M2.kept() ? 'Most households change the sand every week; Lowmarket heard the case for it at the hearing and agreed to it.' : 'Fewer households than Marrow hoped bother with the weekly sand. Lowmarket never really agreed to it.';
     if (r === 'filters') return 'Every Harbor Pump household has a filter. ' + sand + ' The cistern is still fouled under the broken drain. Sabine’s count is down, but not to nothing, and nobody can say yet how much of the drop is the filters and how much is people still carrying water from Rope Street.';
     if (r === 'asis' || r === 'asisLib') return 'The Guild has the drain rebuilt and the cistern sealed in fifty-eight days. The water runs clear, as promised. In the third week two Harbor households fall sick. The Guild points to the word "clear" in its contract, and the court can’t make it mean more.';
-    return who + ' has the drain rebuilt and is sealing the cistern. Filters went in within ten days. ' + sand + ' Sabine’s count of new Harbor households is the lowest since the storm. She won’t say yet how much of that is the filters, the repairs, or people still drawing from Rope Street; the contract says she counts for a full month after the seal.' + (qf('defined') ? ' "Clean" is written into the contract as her count, where anyone can check it.' : '');
+    return who + ' has the drain rebuilt and is sealing the cistern. Filters went in within ten days. ' + sand + ' Sabine’s count of new Harbor households is the lowest since the storm. She won’t say yet how much of that is the filters, the repairs, or people still drawing from Rope Street.' + (qf('defined') ? ' The contract has her keep counting for a full month after the seal.' : '');
   },
   orenClosing() {
     let s = { kept: 'Promises in writing. Eudora would have liked that.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';
@@ -3515,7 +3515,11 @@ function drawEnt(g, e, t) {
     case 'stall': {
       const cols = [['#c0392b', '#f2e3c0'], ['#2f7f9b', '#f2e3c0'], ['#d4a017', '#f6efd8'], ['#5f8a52', '#f2e3c0']][e.c || 0];
       g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px - 2, py + 26, 36, 5);
-      g.fillStyle = '#7a5b3a'; g.fillRect(px, py + 14, 32, 12); g.fillStyle = '#b8c4c8'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(px + 7 + i * 9, py + 18, 4, 2, 0.3, 0, 7); g.fill(); }
+      g.fillStyle = '#7a5b3a'; g.fillRect(px, py + 14, 32, 12);
+      if (e.goods === 'jars') { for (let i = 0; i < 3; i++) { g.fillStyle = '#c9b88a'; g.fillRect(px + 4 + i * 9, py + 12, 6, 8); g.fillStyle = '#3a3330'; g.fillRect(px + 4 + i * 9, py + 16, 6, 4); } }
+      else if (e.goods === 'bottles') { for (let i = 0; i < 4; i++) { g.fillStyle = ['#6fae7f', '#d98f6a', '#6fae7f', '#d9c06a'][i]; g.fillRect(px + 4 + i * 7, py + 11, 4, 8); g.fillRect(px + 5 + i * 7, py + 8, 2, 3); } }
+      else if (e.goods === 'oil') { for (let i = 0; i < 3; i++) { g.fillStyle = '#b07a2e'; g.beginPath(); g.ellipse(px + 7 + i * 9, py + 16, 4, 5, 0, 0, 7); g.fill(); g.fillStyle = '#5a3a14'; g.fillRect(px + 6 + i * 9, py + 9, 2, 3); } }
+      else { g.fillStyle = '#b8c4c8'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(px + 7 + i * 9, py + 18, 4, 2, 0.3, 0, 7); g.fill(); } }
       for (let i = 0; i < 4; i++) { g.fillStyle = cols[i % 2]; g.fillRect(px - 2 + i * 9, py - 2, 9, 12); }
       break; }
     case 'crates': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 2, py + 26, 30, 5); g.fillStyle = '#8a6a44'; g.fillRect(px + 2, py + 10, 14, 16); g.fillRect(px + 16, py + 14, 14, 12); g.strokeStyle = '#5e4630'; g.strokeRect(px + 2.5, py + 10.5, 13, 15); g.strokeRect(px + 16.5, py + 14.5, 13, 11); break; }
@@ -3673,7 +3677,7 @@ function summarizeM1() { return { flags: Object.assign({}, S.flags), clues: Obje
 function beginMission2(skipIntro) {
   S.history = S.history || {}; S.history.m1 = summarizeM1();
   Object.assign(S, { mission: 2, flags: {}, clues: {}, clueOrder: [], picked: {}, tried: {}, ledger: {}, scene: null, hearing: false, done: false, ending: null,
-    crowd: 35, hcrowd: 30, map: 'quarter', x: 15 * T + 16, y: 19 * T + 26, dir: 'u', tm: newTm() });
+    crowd: 35, hcrowd: 30, map: 'quarter', x: 16 * T + 16, y: 18 * T + 26, dir: 'u', tm: newTm() });
   delete S.resume;
   S.trust = M2.startTrust(); S.purse = M2.startPurse();
   save();

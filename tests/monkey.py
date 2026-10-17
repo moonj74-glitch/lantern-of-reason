@@ -6,7 +6,7 @@ import sys, random, time, json; sys.path.insert(0, 'tests')
 from harness import *
 from playwright.sync_api import TimeoutError as PWTimeout
 
-seed = int(sys.argv[1]); max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 2500
+seed = int(sys.argv[1]); max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 5000
 rng = random.Random(seed)
 V = {'problems': [], 'reloads': 0, 'last': None, 'same': 0, 'races': 0}
 
@@ -30,6 +30,8 @@ def step(r, s, steps):
     V['same'] = V['same'] + 1 if sig == V['last'] else 0; V['last'] = sig
     if V['same'] > 40 and s['dlg']:
         pr.append(f'dialogue stuck at {s["D"]} choices={s["ch"]} next={s["next"]}'); return 'stop'
+    if s['screen'] == 'end' and r.page.locator('#endNext').count() and rng.random() < 0.75 and V.get('m2', 0) == 0:
+        V['m2'] = 1; r.click('#endNext'); r.page.wait_for_timeout(300); return   # carry on into Mission 2
     if s['screen'] == 'end':
         # a finished game must survive a reload
         r.page.reload(); r.page.wait_for_timeout(400); V['reloads'] += 1
@@ -63,6 +65,11 @@ def step(r, s, steps):
             r.click('#openLedgerBtn'); r.page.wait_for_timeout(60); return
         if 'puzzle' in m:
             if r.page.locator('#goIn').count(): r.click('#goIn')
+            elif r.page.locator('#wbDone').count(): r.click('#wbDone')
+            elif 'workbench' in m:
+                o = r.page.locator('.opts .choice:not([disabled])')
+                if o.count() and rng.random() < 0.85: o.nth(rng.randrange(o.count())).click(timeout=1500)
+                else: r.click('#modalClose')
             elif r.page.locator('.valve').count():
                 if rng.random() < 0.25:
                     for k, on in {'N': True, 'W': True, 'E': False}.items():
@@ -104,6 +111,7 @@ def step(r, s, steps):
         ents = r.js('() => window.__LR.ents()'); hidden = r.js('() => window.__LR.hiddenEnts()')
         if s['S']['map'] == 'station' and rng.random() < 0.25: target = 'exit'
         elif late and 'hale' in ents and rng.random() < 0.5: target = 'hale'
+        elif late and 'tessaly' in ents and rng.random() < 0.5: target = 'tessaly'
         else:
             pool = ents + hidden; target = rng.choice(pool) if pool else None
         if target:
@@ -139,7 +147,7 @@ with sync_playwright() as pw:
     other = [w for w in warns if 'missing node' not in w]
     checks = [('reached the ending', end), ('no missing dialogue nodes', not missing), ('no console warnings/errors', not other), ('no invariant problems', not V['problems'])]
     fl = (S or {}).get('flags', {})
-    print(f'seed {seed} device {dev} steps {steps} reloads {V["reloads"]} click-races {V["races"]} {time.time()-t0:.0f}s ending={S and S.get("ending")} proposal={fl.get("proposal")} rebuild={fl.get("rebuild")} clues={S and len(S["clueOrder"])}')
+    print(f'seed {seed} device {dev} steps {steps} reloads {V["reloads"]} click-races {V["races"]} {time.time()-t0:.0f}s mission={S and S.get("mission")} ending={S and S.get("ending")} m1ending={S and (S.get("history") or {}).get("m1", {}).get("ending")} proposal={fl.get("proposal")} rec={fl.get("rec")} ruling={fl.get("ruling")} clues={S and len(S["clueOrder"])}')
     for p in V['problems'] + missing[:5] + other[:5]: print('   ', p[:300])
     ok = report(r, checks)
     r.close()
