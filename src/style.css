@@ -271,3 +271,9 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .happened.again li { color: var(--ink2); }
 .tok:focus-visible { outline: 2px solid #b4262a; outline-offset: 1px; }
 @media (max-width: 380px) { .llab { width: 84px; } .tok { width: 20px; height: 20px; } .tok.named::after { left: 6px; top: 6px; } }
+
+#purse { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(224,180,90,.16); color: var(--gold); font-size: 11px; }
+.premises .gap { border-top: 1px dashed rgba(90,70,40,.4); padding-top: 6px; }
+.premises .concl { border-top: 2px solid rgba(90,70,40,.5); padding-top: 6px; }
+.pmsg.good { background: rgba(127,207,143,.1); border: 1px solid rgba(127,207,143,.5); }
+.btn.small { font-size: 14px; min-height: 36px; padding: 6px 12px; margin-top: 8px; }

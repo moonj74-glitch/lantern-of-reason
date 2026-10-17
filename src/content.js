@@ -956,8 +956,8 @@ const PRESENT = {
     },
   },
 };
-/* partial answers with a spoken line become two small scripted nodes: your line, then the pushback */
-for (const [nid, P] of Object.entries(PRESENT)) {
+/* answers with a spoken line become two small scripted nodes: your line, then the pushback. Mission files call this again. */
+function synthPresent() { for (const [nid, P] of Object.entries(PRESENT)) {
   for (const [cl, o] of Object.entries(P.ok)) {
     if (o.go || !o.say) continue;
     const base = 'p.' + nid + '.' + cl;
@@ -966,7 +966,8 @@ for (const [nid, P] of Object.entries(PRESENT)) {
     if (o.reply) NODES[base + '.r'] = { sp: o.reply.sp, crowd: true, t: o.reply.t, next: after };
     o.go = base;
   }
-}
+} }
+synthPresent();
 NODES['hear.4k'] = { sp: 'you', crowd: true, t: 'A child on Harbor Street told me that water has been cloudy since the storm. The child’s mother won’t drink it.', next: 'hear.4r' };
 NODES['hear.4w'] = { sp: 'you', crowd: true, t: () => 'Safe? Twenty-six of the thirty-one sick households draw from that pump. Sabine went to every door: ' + RATES + '. Whatever the inspection found, the sickness follows that water.', next: 'hear.4r' };
 

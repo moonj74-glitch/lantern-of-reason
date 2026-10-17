@@ -2,6 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
+const VERSION = '0.4.0';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -29,7 +30,8 @@ function newState(name) {
   return { v: 1, name: name || 'Ari', map: 'district', x: 20 * T + 16, y: 7 * T + 26, dir: 'd',
     flags: {}, clues: {}, clueOrder: [], notes: {}, noteOrder: [], picked: {},
     trust: 3, crowd: 35, hcrowd: 30, bond: 0, scene: null, hearing: false, done: false,
-    stats: { good: 0, ok: 0, bad: 0 }, started: Date.now(), tm: newTm(), seed: Math.floor(Math.random() * 1e9), ledger: {}, tried: {} };
+    stats: { good: 0, ok: 0, bad: 0 }, started: Date.now(), tm: newTm(), seed: Math.floor(Math.random() * 1e9), ledger: {}, tried: {},
+    mission: 1, history: {}, purse: 0 };
 }
 function newTm() { return { walk: 0, talk: 0, menu: 0, idle: 0, since: 0, gap: 0, toHearing: 0, hints: 0, tabs: {}, resumes: 0, shown: 0, missed: 0, ledgerMiss: 0 }; }
 function tmProgress() { if (!S) return; const t = S.tm || (S.tm = newTm()); if (t.since > t.gap) t.gap = t.since; t.since = 0; }
@@ -56,6 +58,10 @@ function loadSave() {
   const b = lsGet(BKEY); if (ok(b)) return b;
   return null;
 }
+
+const MIS = () => (S && S.mission) || 1;
+const MCLUES = () => MIS() === 2 ? M2.clueOrder : CLUE_ORDER;
+function m1(k) { return !!(S && S.history && S.history.m1 && S.history.m1.flags && S.history.m1.flags[k]); }
 
 /* ---------------- audio ---------------- */
 let AC = null;
@@ -117,6 +123,21 @@ const MAPS = {};
   g[10][7] = 9;
   fill(g, 3, 4, 8, 6, 11);
   MAPS.station = { id: 'station', name: 'The old waterworks', W, H, g, B: [], dark: true };
+})();
+
+(function buildQuarter() {
+  const W = 30, H = 22, g = grid(W, H, 0);
+  fill(g, 0, 0, 29, 0, 4); fill(g, 0, 0, 0, 21, 4); fill(g, 29, 0, 29, 21, 4); fill(g, 0, 21, 29, 21, 4); g[21][14] = 7; g[21][15] = 7;
+  fill(g, 1, 1, 28, 5, 1); fill(g, 1, 6, 8, 6, 8); fill(g, 21, 6, 28, 6, 8);
+  fill(g, 8, 7, 21, 14, 7);
+  const B = [
+    { x: 10, y: 1, w: 10, h: 4, kind: 'ruin' },
+    { x: 1, y: 7, w: 7, h: 4, kind: 'court', label: 'MARKET COURT' },
+    { x: 22, y: 7, w: 7, h: 4, kind: 'guild', label: 'PUMPWRIGHTS' },
+    { x: 1, y: 14, w: 6, h: 4, kind: 'books', label: 'VALE BOOKS' },
+    { x: 23, y: 14, w: 6, h: 4, kind: 'customs', label: 'CUSTOMS HOUSE' },
+  ];
+  MAPS.quarter = { id: 'quarter', name: 'The Archive Quarter', W, H, g, B, dark: false };
 })();
 
 const LOOKS = {
@@ -195,18 +216,28 @@ const HEARING_CROWD = [];
     lookObj: { robe: robes[i % robes.length], trim: '#d9cdb5', skin: ['#d6a882', '#a8714f', '#c08a66', '#8d5b3e'][i % 4], hair: ['#2a1a10', '#5c5c5c', '#8a5a2a'][i % 3], rosette: i % 3 === 0 } }));
 })();
 const AMBERLY = { id: 'amberly', map: 'district', x: 20, y: 11, kind: 'npc', name: 'Clerk Amberly', look: 'amberly', nointer: true, hearingOnly: true };
+const COURT_CROWD = [];
+(function () {
+  const spots = [[9, 14], [10, 15], [11, 14], [12, 15], [16, 15], [17, 14], [18, 15], [19, 14], [20, 15], [8, 13], [21, 13], [13, 15], [15, 15]];
+  const robes = ['#6a5c8e', '#7e6a52', '#4f6f6a', '#8e5c5c', '#9a7a48', '#5c7a8e', '#6a8e5c', '#8e7e5c'];
+  spots.forEach(([x, y], i) => COURT_CROWD.push({ id: 'gal' + i, map: 'quarter', x, y, kind: 'npc', crowd: true, nointer: true,
+    lookObj: { robe: robes[i % robes.length], trim: '#d9cdb5', skin: ['#a8714f', '#d6a882', '#8d5b3e', '#c08a66'][i % 4], hair: ['#5c5c5c', '#2a1a10', '#8a5a2a'][i % 3], hat: i % 4 === 1 ? '#3d444c' : undefined } }));
+})();
+if (typeof M2 !== 'undefined') { Object.assign(LOOKS, M2.looks); ENTS.push(...M2.ents); }
 
 function entExists(e) {
-  if (e.crowd || e.hearingOnly) return !!(S && S.hearing);
+  if (e.crowd || e.hearingOnly) return !!(S && S.hearing) && e.map === S.map;
   if (S && S.hearing && ['wren', 'tobin', 'hollis', 'dell', 'ludo', 'dock1', 'dock2', 'porter', 'mother', 'oldman', 'benchsq', 'benchsq2'].includes(e.id)) return false;
+  if (e.exists) return !!e.exists();
   return true;
 }
-function allEnts() { return S && S.hearing ? ENTS.concat(HEARING_CROWD, [AMBERLY]) : ENTS; }
+function allEnts() { return S && S.hearing ? ENTS.concat(MIS() === 2 ? COURT_CROWD : HEARING_CROWD.concat([AMBERLY])) : ENTS; }
 function entSolid(e) { return e.solid !== false && !e.hidden; }
 
 /* hearing positions for named people */
 const HEARING_POS = { fenn: [15, 12], hale: [21, 11], sabine: [17, 14], gorran: [22, 13], saya: [25, 11] };
 function entPos(e) {
+  if (S && S.hearing && MIS() === 2) { if (M2.courtPos[e.id]) return M2.courtPos[e.id]; return [e.x, e.y]; }
   if (S && S.hearing && HEARING_POS[e.id]) return HEARING_POS[e.id];
   return [e.x, e.y];
 }
@@ -277,7 +308,19 @@ const G = window.G = {
     const d = lv === 'strong' ? 'several kinds of evidence, and they agree.' : lv === 'some' ? 'some evidence, pointing one way, with gaps.' : 'very little so far.';
     return 'On what’s making people sick, you have ' + d + ' You’ve found ' + S.clueOrder.length + ' of ' + CLUE_ORDER.length + ' pieces of evidence.';
   },
+  m1, mission: MIS, get S() { return S; },
+  m1picked(n, c) { return !!(S && S.history && S.history.m1 && S.history.m1.picked && S.history.m1.picked[n + '#' + c]); },
+  purse() { return S.purse || 0; },
+  spend(n) { if ((S.purse || 0) < n) return false; S.purse -= n; updateHud(); saveSoon(); return true; },
+  earn(n) { S.purse = (S.purse || 0) + n; updateHud(); saveSoon(); },
+  startCourt() {
+    S.hearing = true; S.scene = 'court'; S.crowd = clamp(M2.courtStart(), 0, 100);
+    S.map = 'quarter'; S.x = 14 * T + 16; S.y = 12 * T + 26; S.dir = 'u'; path = null;
+    occDirty = true; trail.length = 0; save();
+  },
+  openWorkbench(id) { pendingAfter = () => openWorkbench(id); },
   hint() {
+    if (MIS() === 2) return M2.hint();
     if (!f('fennTalked')) return 'Fenn is by the fountain, just south of the ruins. Everyone’s hearing her poison story.';
     if (!f('metSabine')) return 'Sabine’s house is east of the fountain, the one with the green roof.';
     if (f('trace1') && !f('trace2')) return 'Ludo has the eel stall at the fish market, down the west lane.';
@@ -375,7 +418,7 @@ const G = window.G = {
     L.push(f('page') && f('invoice') ? 'Eudora\u2019s page asks who brought the lamp oil, and an invoice says someone ordered twelve jars the day before the fire.' : f('page') || f('invoice') ? 'You found one thread of the Academy fire. There\u2019s another somewhere near the ruins.' : 'The Academy fire is still a mystery. Something near the ruins is waiting to be found.');
     return L;
   },
-  finish() { if (D) D.ck = null; S.done = true; S.ending = G.ending(); save(); },
+  finish() { if (D) D.ck = null; S.done = true; S.ending = MIS() === 2 ? M2.ending() : G.ending(); save(); },
   openSyllogism() { pendingAfter = openSyllogism; },
   openLedger() { pendingAfter = () => openLedger(); },
   enterStation() {
@@ -406,15 +449,17 @@ function updateHud() {
   for (let i = 0; i < 10; i++) h += '<i class="' + (i < S.trust ? 'on' : '') + '"></i>';
   lamps.innerHTML = h;
   const ph = dayPhase();
-  $('#place').textContent = S.hearing ? 'The hearing, at dusk' : MAPS[S.map].name + (S.map === 'district' ? ' \u00b7 ' + PHASES[ph] : '');
+  $('#place').textContent = S.hearing ? (MIS() === 2 ? 'The Charter Hearing, at sundown' : 'The hearing, at dusk') : MAPS[S.map].name + (S.map === 'district' || S.map === 'quarter' ? ' \u00b7 ' + PHASES[ph] : '');
+  const pu = $('#purse'); if (pu) { pu.hidden = MIS() !== 2; pu.textContent = (S.purse || 0) + (S.purse === 1 ? ' crown' : ' crowns'); }
   $('#journalBtn').classList.toggle('badge', !!S.reflNew);
   if (lastPhase == null || S.hearing || S.done) lastPhase = ph;
-  else if (ph > lastPhase && !D) { lastPhase = ph; toast(PHASE_TOAST[ph]); }
+  else if (ph > lastPhase && !D) { lastPhase = ph; toast((MIS() === 2 ? PHASE_TOAST2 : PHASE_TOAST)[ph]); }
 }
 let lastPhase = null;
 const PHASES = ['afternoon', 'late afternoon', 'sunset'];
 const PHASE_TOAST = ['', 'The shadows are getting longer. The hearing is at dusk.', 'The sun is sinking over the harbor. Lanterns are going up around the fountain.'];
-function dayProgress() { return S ? clamp((S.clueOrder.length + (f('harborDone') ? 2 : 0) + (f('stationOpen') ? 1 : 0)) / 12, 0, 1) : 0; }
+const PHASE_TOAST2 = ['', 'The afternoon is wearing on. The court sits at sundown.', 'The sun is low over the Archive. Clerks are setting out benches for the hearing.'];
+function dayProgress() { if (!S) return 0; if (MIS() === 2) return clamp(M2.progress(), 0, 1); return clamp((S.clueOrder.length + (f('harborDone') ? 2 : 0) + (f('stationOpen') ? 1 : 0)) / 12, 0, 1); }
 function dayPhase() { const p = dayProgress(); return p < 0.34 ? 0 : p < 0.67 ? 1 : 2; }
 
 /* crowd reactions: a line of murmur and a ripple through the people on screen */
@@ -437,7 +482,7 @@ function updateMeter(show, d) {
   if (!show || !S.scene) { m.classList.remove('show'); return; }
   const v = S.scene === 'harbor' ? S.hcrowd : S.crowd;
   m.classList.add('show');
-  $('#meterLabel').textContent = S.scene === 'harbor' ? 'Dockhands with you' : 'The square with you';
+  $('#meterLabel').textContent = S.scene === 'harbor' ? 'Dockhands with you' : S.scene === 'court' ? 'The gallery with you' : 'The square with you';
   $('#meterFill').style.width = v + '%';
   $('#meterVal').textContent = Math.round(v);
   if (d) { const dd = $('#meterDelta'); dd.textContent = (d > 0 ? '+' : '') + d; dd.className = d > 0 ? 'up' : 'down'; void dd.offsetWidth; dd.classList.add('pop'); }
@@ -517,7 +562,7 @@ function choiceList() {
     .map((c) => [LAST_IDS.has(c.id) ? 1 : 0, strHash(seed + ':' + D.id + ':' + c.id), c])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
 }
-function heldClues() { return CLUE_ORDER.filter((id) => has(id)); }
+function heldClues() { return MCLUES().filter((id) => has(id)); }
 function renderChoices() {
   const box = $('#dlgChoices'); box.innerHTML = '';
   if (D.locked) return;
@@ -601,7 +646,7 @@ function slam(name) {
 const PLACES = [['ledger', 'Sabine\u2019s ledger'], ['intro', 'Setting out'], ['fenn', 'Tracing the rumor'], ['ludo', 'Tracing the rumor'], ['tobin', 'Tracing the rumor'], ['sabine', 'Sabine\u2019s ledger'],
   ['oren.miasma', 'The bad-air idea'], ['oren.rev', 'The bad-air idea'], ['hollis', 'Who isn\u2019t sick'], ['dell', 'Who isn\u2019t sick'], ['wren', 'Wren'],
   ['harbor', 'At the harbor'], ['hear', 'The hearing'], ['rebuild', 'Rebuilding'], ['epi', 'One week later']];
-function placeOf(id) { for (const [k, v] of PLACES) if (id.startsWith(k)) return v; return 'Lowmarket'; }
+function placeOf(id) { if (id.startsWith('m2.') || id.startsWith('p.m2.')) return M2.placeOf(id); for (const [k, v] of PLACES) if (id.startsWith(k)) return v; return 'Lowmarket'; }
 function logReflection(id, said, why) {
   S.refl = S.refl || [];
   S.refl.push({ p: placeOf(id), c: said, tone: why.tone, t: why.t });
@@ -649,6 +694,7 @@ function endDialog() {
 }
 function checkTriggers() {
   if (D || modalOpen() || screen !== 'world' || !S) return;
+  if (MIS() === 2) { const n = M2.trigger(); if (n) setTimeout(() => { if (!D && !modalOpen() && screen === 'world') startDialog(n); }, 250); return; }
   const b = f('belief');
   if (['accepted', 'tentative', 'dismissed'].includes(b) && !f('revDone') && has('water') && (has('fishmarket') || has('brewery'))) {
     setTimeout(() => { if (!D && !modalOpen() && screen === 'world') startDialog('oren.rev.' + b); }, 250);
@@ -678,7 +724,7 @@ function openJournal(tab) {
     h += '<p class="sub">What each piece bears on. What it adds up to is your call.</p>';
     if (f('ledgerLent')) h += '<button class="btn ledgerbtn" id="openLedgerBtn">Open Sabine\u2019s ledger</button>';
     if (!S.clueOrder.length) h += '<p class="empty">No evidence yet. Talk to people; look closely.</p>';
-    for (const id of CLUE_ORDER) {
+    for (const id of MCLUES()) {
       if (!S.clues[id]) continue; const c = CLUES[id];
       h += '<div class="card"><h3>' + esc(c.name) + '</h3><p>' + esc(c.text) + '</p><ul class="bears">' + c.bears.map(([a, b]) => '<li><b>' + esc(a) + ':</b> ' + esc(b) + '</li>').join('') + '</ul></div>';
     }
@@ -704,11 +750,12 @@ function openJournal(tab) {
     h += '<p class="sub">Your teacher’s unfinished notebook.</p>';
     for (const p of EUDORA) {
       h += '<div class="page"><p class="' + (p.crossed ? 'crossed' : '') + '">' + esc(p.t) + '</p>' + (p.under ? '<p class="under">' + esc(p.under) + '</p>' : '');
-      if (p.id === 'smell' && f('eudoraCorrected')) h += '<p class="yours">Your note: Foul air can come from the same filth that spreads disease. But here, most of the sick drank Harbor water, and the people breathing the stink stayed well.</p>';
+      if (p.id === 'smell' && (f('eudoraCorrected') || m1('eudoraCorrected'))) h += '<p class="yours">Your note: Foul air can come from the same filth that spreads disease. But here, most of the sick drank Harbor water, and the people breathing the stink stayed well.</p>';
       h += '</div>';
     }
-    if (f('page')) h += '<div class="page found"><p class="lbl">Found in the burned archive alcove</p><p>They say Ione the archivist set the fire because she was in the Archive that night. Being there shows she had the chance, not that she did it. Others were there too, some of them masters. Before anyone is condemned: who brought the lamp oil?</p></div>';
-    if (f('invoice')) h += '<div class="page found"><p class="lbl">Found under Eudora’s reading bench</p><p>A scorched invoice: "Twelve jars of lamp oil, delivered to the Archive, by order of—" The name is burned away. Dated the day before the fire.</p></div>';
+    if (f('page') || m1('page')) h += '<div class="page found"><p class="lbl">Found in the burned archive alcove</p><p>They say Ione the archivist set the fire because she was in the Archive that night. Being there shows she had the chance, not that she did it. Others were there too, some of them masters. Before anyone is condemned: who brought the lamp oil?</p></div>';
+    if (f('invoice') || m1('invoice')) h += '<div class="page found"><p class="lbl">Found under Eudora’s reading bench</p><p>A scorched invoice: "Twelve jars of lamp oil, delivered to the Archive, by order of—" The name is burned away. Dated the day before the fire.</p></div>';
+    if (MIS() === 2) h += M2.pages().map((x) => '<div class="page found"><p class="lbl">' + esc(x.lbl) + '</p><p>' + esc(fillName(x.t)) + '</p></div>').join('');
   } else {
     h += '<ul class="tasks">' + tasks().map(([d, t]) => '<li class="' + (d ? 'done' : '') + '">' + esc(t) + '</li>').join('') + '</ul>';
   }
@@ -718,6 +765,7 @@ function openJournal(tab) {
   const lb = $('#openLedgerBtn'); if (lb) lb.onclick = () => openLedger();
 }
 function tasks() {
+  if (MIS() === 2) return M2.tasks();
   const L = [];
   L.push([f('fennTalked'), 'Hear what people are saying at the fountain.']);
   L.push([f('metSabine'), 'Talk to Sabine the healer.']);
@@ -960,6 +1008,7 @@ function nudge(mx, my) { /* corner slide for path following */
 }
 function zoneChecks() {
   if (S.map === 'station') { if (S.y > 10 * T + 4) G.leaveStation(); return; }
+  if (S.map === 'quarter') { if (S.hearing) return; const z = M2.zone(Math.floor(S.x / T), Math.floor((S.y - 4) / T)); if (z) startDialog(z); return; }
   if (S.hearing || !f('introDone')) return;
   const tx = Math.floor(S.x / T), ty = Math.floor((S.y - 4) / T);
   if (!f('belief') && tx >= 1 && tx <= 11 && ty >= 17 && ty <= 22) { startDialog('oren.miasma'); return; }
@@ -1065,6 +1114,10 @@ function drawBuilding(g, b) {
   if (b.kind === 'healer') { roof = '#5f8a52'; wall = '#efe6d2'; door = '#3f7a46'; }
   if (b.kind === 'station') { roof = '#56606b'; wall = '#a7a093'; door = '#4a4036'; }
   if (b.kind === 'crb') { roof = '#9e3e33'; wall = '#e8d6b6'; }
+  if (b.kind === 'court') { roof = '#4d5a73'; wall = '#e6dcc6'; door = '#3a3020'; }
+  if (b.kind === 'guild') { roof = '#7a5a2e'; wall = '#d8c49a'; door = '#4a3520'; }
+  if (b.kind === 'books') { roof = '#6b4a72'; wall = '#eadfc8'; door = '#5a3a2a'; }
+  if (b.kind === 'customs') { roof = '#5d6670'; wall = '#cfc7b6'; door = '#3d444c'; }
   const roofH = h - T;
   g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(px + 4, py + h, w, 5);
   g.fillStyle = wall; g.fillRect(px, py + roofH, w, T);
@@ -1079,6 +1132,8 @@ function drawBuilding(g, b) {
   for (let xx = px + 10; xx < px + w - 16; xx += 30) { if (Math.abs(xx - doorX) < 24) continue; g.fillStyle = '#3d5566'; g.fillRect(xx, py + roofH + 8, 12, 12); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(xx + 1, py + roofH + 9, 4, 4); g.fillStyle = '#6b4a2e'; g.fillRect(xx - 1, py + roofH + 20, 14, 2); }
   g.fillStyle = door; g.fillRect(doorX, py + roofH + 6, 16, T - 6); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(doorX + 2, py + roofH + 8, 2, T - 10);
   if (b.kind === 'healer') { g.fillStyle = '#3f7a46'; g.fillRect(doorX + 20, py + roofH + 8, 10, 3); g.fillRect(doorX + 23.5, py + roofH + 4.5, 3, 10); }
+  if (b.kind === 'court') { g.fillStyle = '#c9c0a8'; for (let i = 0; i < 4; i++) g.fillRect(px + 14 + i * ((w - 40) / 3), py + roofH + 2, 6, T - 4); }
+  if (b.kind === 'guild') { g.fillStyle = '#b08d57'; g.beginPath(); g.arc(px + w - 20, py + roofH / 2, 8, 0, 7); g.fill(); g.fillStyle = '#7a5a2e'; g.fillRect(px + w - 22, py + roofH / 2 - 8, 4, 16); }
   if (b.kind === 'crb') { g.fillStyle = '#c0392b'; g.fillRect(px + 8, py + 6, 10, roofH - 6); g.fillRect(px + w - 18, py + 6, 10, roofH - 6); g.fillStyle = '#f0c36a'; g.fillRect(px + 10, py + 10, 6, 6); g.fillRect(px + w - 16, py + 10, 6, 6); }
   if (b.label) {
     g.font = 'bold 9px Georgia, serif'; const tw = g.measureText(b.label).width + 10;
@@ -1116,7 +1171,8 @@ function drawEnt(g, e, t) {
       const lk = e.lookObj || LOOKS[e.look]; let dir = 'd';
       if (!e.crowd) { const dx = S.x - (px + 16), dy = S.y - (py + 26); if (Math.hypot(dx, dy) < 90) dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'); }
       else dir = 'u';
-      if (S.hearing && (e.crowd || HEARING_POS[e.id])) dir = e.crowd ? (py > 13 * T ? 'u' : (px < 19 * T ? 'r' : 'l')) : 'd';
+      if (S.hearing && MIS() === 2 && (e.crowd || M2.courtPos[e.id])) dir = e.crowd ? 'u' : 'd';
+      else if (S.hearing && (e.crowd || HEARING_POS[e.id])) dir = e.crowd ? (py > 13 * T ? 'u' : (px < 19 * T ? 'r' : 'l')) : 'd';
       let ox = 0, oy = 0; const age = t - cheer.t;
       if (age >= 0 && age < 1.3 && !SET.reduced && (e.crowd || (S.scene === 'harbor' && ['dock1', 'dock2', 'gorran'].includes(e.id)))) {
         const amp = (1 - age / 1.3) * Math.min(1, Math.abs(cheer.d) / 8);
@@ -1145,7 +1201,7 @@ function drawEnt(g, e, t) {
       g.fillStyle = '#88957c'; g.beginPath(); g.ellipse(px + 16, py + 18, 8, 3, 0, 0, 7); g.fill();
       g.fillStyle = '#4c5458'; g.fillRect(px + 13, py - 4, 7, 22); g.fillRect(px + 7, py + 2, 8, 3);
       g.strokeStyle = '#4c5458'; g.lineWidth = 3; g.beginPath(); g.moveTo(px + 19, py); g.lineTo(px + 28, py - 6); g.stroke();
-      if (S.flags.votePassed && ['act', 'precaution', 'overclaim', 'overreach'].includes(S.flags.proposal)) { g.strokeStyle = '#d9b25f'; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 2, py + 8); g.lineTo(px + 30, py + 14); g.stroke(); }
+      if (S.map === 'district' && S.flags.votePassed && ['act', 'precaution', 'overclaim', 'overreach'].includes(S.flags.proposal)) { g.strokeStyle = '#d9b25f'; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 2, py + 8); g.lineTo(px + 30, py + 14); g.stroke(); }
       break; }
     case 'notice': case 'poster': case 'sign': {
       g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(px + 16, py + 29, 12, 4, 0, 0, 7); g.fill();
@@ -1172,6 +1228,8 @@ function drawEnt(g, e, t) {
       g.globalAlpha = 1; break; }
     case 'planter': { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(px + 16, py + 28, 13, 4, 0, 0, 7); g.fill(); g.fillStyle = '#9b6a45'; g.fillRect(px + 5, py + 14, 22, 14); g.fillStyle = '#4f7f42'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(px + 8 + i * 5, py + 12 - (i % 2) * 3, 6, 0, 7); g.fill(); } g.fillStyle = '#e7c35a'; g.beginPath(); g.arc(px + 12, py + 8, 2, 0, 7); g.arc(px + 21, py + 10, 2, 0, 7); g.fill(); break; }
     case 'bench': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 2, py + 24, 30, 5); g.fillStyle = '#7a5b3a'; g.fillRect(px, py + 10, 32, 6); g.fillRect(px + 2, py + 16, 4, 10); g.fillRect(px + 26, py + 16, 4, 10); g.fillStyle = '#8f6c46'; g.fillRect(px, py + 2, 32, 4); break; }
+    case 'stone': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 6, py + 24, 22, 4); g.fillStyle = f('m2letter') ? '#6c655c' : '#8d857a'; g.fillRect(px + 6, py + 12, 20, 12); g.strokeStyle = '#4f483f'; g.strokeRect(px + 6.5, py + 12.5, 19, 11); if (f('m2letter')) { g.fillStyle = '#2a241f'; g.fillRect(px + 9, py + 15, 14, 6); } break; }
+    case 'stairs': { g.fillStyle = '#8f846f'; for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#8f846f' : '#a39780'; g.fillRect(px - 16, py + 8 + i * 6, 64, 6); } break; }
     case 'box': { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 8, py + 24, 18, 4); g.fillStyle = f('invoice') ? '#6f7477' : '#9aa0a3'; g.fillRect(px + 8, py + 14, 16, 11); g.fillStyle = '#5f6467'; g.fillRect(px + 8, py + 14, 16, 3); break; }
     case 'stall': {
       const cols = [['#c0392b', '#f2e3c0'], ['#2f7f9b', '#f2e3c0'], ['#d4a017', '#f6efd8'], ['#5f8a52', '#f2e3c0']][e.c || 0];
@@ -1225,7 +1283,7 @@ function render(t) {
   const list = [];
   for (const e of allEnts()) { if (e.map !== S.map || !entExists(e)) continue; const [, ey] = entPos(e); list.push([ (ey + (e.h || 1)) * T - (e.kind === 'pipe' || e.kind === 'stain' || e.kind === 'roster' ? 64 : 0), 'e', e]); }
   const showOren = f('introDone') && (!S.hearing);
-  if (S.hearing) { oren.x = 18 * T + 16; oren.y = 15 * T + 26; oren.dir = 'u'; list.push([oren.y, 'o']); }
+  if (S.hearing) { if (MIS() === 2) { oren.x = 13 * T + 16; oren.y = 12 * T + 26; } else { oren.x = 18 * T + 16; oren.y = 15 * T + 26; } oren.dir = 'u'; list.push([oren.y, 'o']); }
   else if (showOren) { const k = trail.length - 16; if (k >= 0) { oren.x = trail[k][0]; oren.y = trail[k][1]; oren.dir = trail[k][2]; } else if (!oren.x || oren.map !== S.map) { oren.x = S.x + 22; oren.y = S.y; oren.dir = S.dir; } oren.map = S.map; list.push([oren.y, 'o']); }
   else if (!f('introDone')) { oren.x = 21 * T + 16; oren.y = 8 * T + 26; oren.dir = 'l'; list.push([oren.y, 'o']); }
   list.push([S.y, 'p']);
@@ -1236,7 +1294,7 @@ function render(t) {
     else drawPlayer(t);
   }
   // late light
-  if (S.map === 'district' && !S.hearing) {
+  if ((S.map === 'district' || S.map === 'quarter') && !S.hearing) {
     const p = dayProgress();
     if (p > 0) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1266,7 +1324,7 @@ function render(t) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(70,35,90,.38)'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
     ctx.globalCompositeOperation = 'lighter';
-    for (const [lx, ly] of [[13, 9], [25, 9], [13, 16], [25, 16], [19, 9]]) { const g3 = ctx.createRadialGradient(lx * T + 16, ly * T + 16, 2, lx * T + 16, ly * T + 16, 70); g3.addColorStop(0, 'rgba(255,190,100,.35)'); g3.addColorStop(1, 'rgba(255,190,100,0)'); ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(lx * T + 16, ly * T + 16, 70, 0, 7); ctx.fill(); }
+    for (const [lx, ly] of (MIS() === 2 ? [[8, 8], [21, 8], [8, 14], [21, 14], [14, 8]] : [[13, 9], [25, 9], [13, 16], [25, 16], [19, 9]])) { const g3 = ctx.createRadialGradient(lx * T + 16, ly * T + 16, 2, lx * T + 16, ly * T + 16, 70); g3.addColorStop(0, 'rgba(255,190,100,.35)'); g3.addColorStop(1, 'rgba(255,190,100,0)'); ctx.fillStyle = g3; ctx.beginPath(); ctx.arc(lx * T + 16, ly * T + 16, 70, 0, 7); ctx.fill(); }
     ctx.globalCompositeOperation = 'source-over';
   }
   // prompt
@@ -1280,7 +1338,7 @@ function render(t) {
   } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); }
   // lantern hint pulse
   let hint = false;
-  if (!lantern) for (const e of allEnts()) { if (e.map !== S.map || !e.hidden) continue; if (e.id === 'owls' && f('secretOpen')) continue; if (e.id === 'graffiti' && f('sawGraffiti')) continue; if (e.id === 'stain' && has('seep')) continue; const [ex, ey] = entPos(e); if (Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y) < 4 * T) hint = true; }
+  if (!lantern) for (const e of allEnts()) { if (e.map !== S.map || !e.hidden) continue; if (e.id === 'owls' && f('secretOpen')) continue; if (e.id === 'owlsq' && f('owlsQ')) continue; if (e.id === 'graffiti' && f('sawGraffiti')) continue; if (e.id === 'stain' && has('seep')) continue; const [ex, ey] = entPos(e); if (Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y) < 4 * T) hint = true; }
   if (m.dark && !lantern) hint = true;
   $('#lanternBtn').classList.toggle('pulse', hint && !SET.reduced);
 }
@@ -1324,14 +1382,26 @@ const INTRO = [
   'You are {name}, her last student. In the ashes you found her lantern and her unfinished notebook.',
   'Now Lowmarket, the harbor district below the hill, is sick. Tonight at dusk, Councilor Hale of the Civic Renewal will ask the people to expel the Vessari merchants.',
 ];
-let introI = 0;
-function startIntro() { introI = 0; setScreen('intro'); showIntro(); }
-function showIntro() { $('#introText').textContent = fillName(INTRO[introI]); $('#introNext').textContent = introI < INTRO.length - 1 ? 'Next' : 'Go down the hill'; $('#introDots').innerHTML = INTRO.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
-function introNext() { introI++; if (introI >= INTRO.length) return enterWorld(); showIntro(); }
+let introI = 0; let introList = INTRO; let introLast = 'Go down the hill';
+function startIntro(list, last) { introI = 0; introList = list || INTRO; introLast = last || 'Go down the hill'; setScreen('intro'); showIntro(); }
+function showIntro() { $('#introText').textContent = fillName(introList[introI]); $('#introNext').textContent = introI < introList.length - 1 ? 'Next' : introLast; $('#introDots').innerHTML = introList.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
+function introNext() { introI++; if (introI >= introList.length) return enterWorld(); showIntro(); }
+
+/* the campaign: finishing a mission archives it, the next one starts fresh; notebook, name, Oren and the record carry over */
+function summarizeM1() { return { flags: Object.assign({}, S.flags), clues: Object.keys(S.clues), ending: S.ending || G.ending(), trust: S.trust, crowd: S.crowd, bond: S.bond, picked: Object.assign({}, S.picked), tm: S.tm }; }
+function beginMission2(skipIntro) {
+  S.history = S.history || {}; S.history.m1 = summarizeM1();
+  Object.assign(S, { mission: 2, flags: {}, clues: {}, clueOrder: [], picked: {}, tried: {}, ledger: {}, scene: null, hearing: false, done: false, ending: null,
+    crowd: 35, hcrowd: 30, map: 'quarter', x: 15 * T + 16, y: 19 * T + 26, dir: 'u', tm: newTm() });
+  delete S.resume;
+  S.trust = M2.startTrust(); S.purse = M2.startPurse();
+  save();
+  if (skipIntro) enterWorld(); else startIntro(M2.intro, 'Climb the hill');
+}
 function enterWorld(resumeAt) {
   setScreen('world'); lastPhase = null; updateHud(); occDirty = true; trail.length = 0; oren.x = 0; lantern = false; $('#lanternBtn').classList.remove('raised');
   if (resumeAt && NODES[resumeAt]) { if (S.tm) S.tm.resumes++; setTimeout(() => startDialog(resumeAt, resumeAt === 'station.locked' ? openValves : undefined), 400); }
-  else if (!f('introDone')) setTimeout(() => startDialog('intro.1'), 400);
+  else if (!f('introDone')) setTimeout(() => startDialog(MIS() === 2 ? 'm2.intro.1' : 'intro.1'), 400);
   else checkTriggers();
 }
 function fade() { if (SET.reduced) return; const el = $('#fade'); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 250); }
@@ -1345,6 +1415,7 @@ const ENDINGS = {
 };
 function showEnd() {
   setScreen('end'); toastQ = []; $('#toast').classList.remove('show');
+  if (MIS() === 2) return showEnd2();
   const [title, sub] = ENDINGS[S.ending || G.ending()];
   const secrets = (f('page') ? 1 : 0) + (f('invoice') ? 1 : 0);
   const prop = { act: 'Close the pump and watch the counts to check yourself', precaution: 'Close the pump as a precaution, keep investigating', cautious: 'Boil water and keep investigating', overclaim: 'Close the pump (claimed as certain)', overreach: 'Close every pump', wait: 'Change nothing' }[f('proposal')] || '—';
@@ -1360,7 +1431,7 @@ function showEnd() {
     '<label>Was exploring fun? What do you want more of?<textarea id="pt3" rows="2">' + esc(pt.more || '') + '</textarea></label>' +
     '<div class="q">Do you want to find out what happens in the next district?<div class="seg" id="ptNext">' + ['Yes', 'Maybe', 'No'].map((v) => '<button data-v="' + v + '" class="' + (pt.next === v ? 'on' : '') + '">' + v + '</button>').join('') + '</div></div>' +
     '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
-    '<div class="row btns"><button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again</button></div>';
+    '<div class="row btns"><button class="btn primary" id="endNext">Go on to Mission 2</button><button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
   let nextV = pt.next || '';
   document.querySelectorAll('#ptNext button').forEach((b) => b.onclick = () => { nextV = b.dataset.v; document.querySelectorAll('#ptNext button').forEach((x) => x.classList.toggle('on', x === b)); });
   const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString() });
@@ -1368,7 +1439,7 @@ function showEnd() {
   $('#ptCopy').onclick = () => {
     const a = collect(); lsSet(PKEY, a);
     const rb = { repair: 'Repair the drain', board: 'Public Case Board', academy: 'Open the lecture room' }[f('rebuild')] || '\u2014';
-    const txt = 'Lantern of Reason, Mission 1 playtest (v0.3.0)\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
+    const txt = 'Lantern of Reason, Mission 1 playtest (v' + VERSION + ')\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
       '\nEvidence gathered: ' + S.clueOrder.map((k) => CLUES[k].name).join('; ') + '\nBad-air idea at the market: ' + (f('belief') || 'never came up') + ' | Fire mystery threads: ' + secrets +
       '\n\nWhat happened:\n- ' + G.happened().join('\n- ') + '\n\nPacing: ' + paceText() +
       '\n\nWhy Hale’s argument failed (own words): ' + a.explain + '\nFelt like guessing: ' + a.guessing + '\nExploring / more of: ' + a.more + '\nWant the next district: ' + a.next;
@@ -1376,8 +1447,62 @@ function showEnd() {
   };
   $('#endNotes').onclick = () => openJournal('notes');
   $('#endSources').onclick = () => openSources();
+  $('#endNext').onclick = () => { ac(); beginMission2(); };
   $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
 }
+function showEnd2() {
+  const E = M2.endInfo(); const pt = (lsGet(PKEY) || {}).m2 || {};
+  $('#endBody').innerHTML =
+    '<p class="kicker">Mission 2 complete</p><h1>' + esc(E.title) + '</h1><p class="sub">' + esc(E.sub) + '</p>' +
+    '<div class="happened"><h3>What happened</h3><ul>' + E.happened.map((x) => '<li>' + esc(fillName(x)) + '</li>').join('') + '</ul></div>' +
+    (E.again.length ? '<div class="happened again"><h3>If you play again</h3><ul>' + E.again.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
+    '<div class="history"><h3>Next</h3><p>' + esc(E.next) + '</p><button class="btn ghost small" id="endSources">Sources and notes</button></div>' +
+    '<div class="playtest"><h3>Playtest questions</h3>' +
+    '<label>In your own words: what was wrong with "either a Lowmarket crew or the guilds bleed us dry"?<textarea id="pt1" rows="3">' + esc(pt.explain || '') + '</textarea></label>' +
+    '<label>Did any choice feel like guessing what the writer wanted? Which?<textarea id="pt2" rows="2">' + esc(pt.guessing || '') + '</textarea></label>' +
+    '<label>Was the market fun to explore? What do you want more of?<textarea id="pt3" rows="2">' + esc(pt.more || '') + '</textarea></label>' +
+    '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
+    '<div class="row btns"><button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
+  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString() });
+  const store = (a) => { const all = lsGet(PKEY) || {}; all.m2 = a; lsSet(PKEY, all); };
+  $('#ptSave').onclick = () => { store(collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
+  $('#ptCopy').onclick = () => {
+    const a = collect(); store(a);
+    const txt = 'Lantern of Reason, Mission 2 playtest (v' + VERSION + ')\nOutcome: ' + E.title + '\nRecommendation: ' + (f('rec') || '\u2014') + ' | Ruling: ' + (f('ruling') || '\u2014') +
+      '\nEvidence gathered: ' + S.clueOrder.map((k) => CLUES[k].name).join('; ') + '\nMission 1 ending carried over: ' + ((S.history && S.history.m1 && S.history.m1.ending) || '\u2014') +
+      '\n\nWhat happened:\n- ' + E.happened.map(fillName).join('\n- ') + '\n\nPacing: ' + paceText() +
+      '\n\nWhat was wrong with the dilemma (own words): ' + a.explain + '\nFelt like guessing: ' + a.guessing + '\nExploring / more of: ' + a.more;
+    copyText(txt).then((ok) => { $('#ptMsg').textContent = ok ? 'Copied. Paste it anywhere.' : 'Couldn\u2019t copy automatically. Select the text below and copy it.'; if (!ok) { const ta = document.createElement('textarea'); ta.value = txt; ta.rows = 8; ta.className = 'copybox'; $('#ptMsg').after(ta); ta.select(); } });
+  };
+  $('#endNotes').onclick = () => openJournal('notes');
+  $('#endSources').onclick = () => openSources();
+  $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
+}
+
+/* argument workbench: find the unstated premise an argument needs, then judge whether it holds */
+function openWorkbench(id) {
+  const W = M2.workbench[id]; let stage = (S.wb && S.wb[id]) || 0; let msg = null; const tried = { 0: [], 1: [] };
+  const render = () => {
+    const step = stage === 0 ? { ask: W.ask, opts: W.options } : { ask: W.then.ask, opts: W.then.opts };
+    const h = '<h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.intro) + '</p><div class="premises">' +
+      W.premises.map((p, i) => '<p><b>' + (i + 1) + '.</b> ' + esc(p) + '</p>').join('') +
+      '<p class="gap"><b>' + (W.premises.length + 1) + '.</b> ' + (stage === 0 ? '<i>?</i>' : esc(W.options.find((o) => o.ok).t)) + '</p>' +
+      '<p class="concl"><b>So:</b> ' + esc(W.conclusion) + '</p></div>' +
+      (stage < 2 ? '<p class="lask">' + esc(step.ask) + '</p><div class="opts">' + step.opts.map((o) => '<button class="choice" data-o="' + o.id + '"' + (tried[stage].includes(o.id) ? ' disabled' : '') + '><span class="ct">' + esc(o.t) + '</span></button>').join('') + '</div>' : '') +
+      (msg ? '<p class="pmsg ' + (msg.ok ? 'good' : 'bad') + '">' + esc(msg.t) + '</p>' : '') +
+      (stage === 2 ? '<button class="btn primary" id="wbDone">Back to the market</button>' : '');
+    openModal(h, 'puzzle workbench');
+    document.querySelectorAll('#modalBody .opts .choice').forEach((b) => b.onclick = () => {
+      const o = step.opts.find((x) => x.id === b.dataset.o);
+      if (!o.ok) { tried[stage].push(o.id); msg = { ok: false, t: o.why }; SFX.wrong(); logReflection('m2.wb', o.t, { tone: 'bad', t: o.why }); render(); return; }
+      SFX.good(); msg = { ok: true, t: o.why }; logReflection('m2.wb', o.t, { tone: 'good', t: o.why });
+      stage++; S.wb = S.wb || {}; S.wb[id] = stage; W.done(stage); saveSoon(); render();
+    });
+    const d = $('#wbDone'); if (d) d.onclick = closeModal;
+  };
+  render();
+}
+
 function openSources() {
   openModal('<h2>Sources and notes</h2><p class="sub">The game’s places, people and numbers are invented. Where it leans on history or on how reasoning works, these are the sources, and how each was checked.</p>' +
     SOURCES.map((x) => '<div class="card"><p><b>' + esc(x.t) + '</b></p><p class="sub">Used for: ' + esc(x.use) + '</p><p class="sub small">' + esc(x.status) + '</p></div>').join(''), 'about');
@@ -1474,7 +1599,7 @@ function wire() {
   });
   // title
   $('#newBtn').onclick = () => { ac(); newGame(); };
-  $('#continueBtn').onclick = () => { ac(); const sv = loadSave(); if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; } const r = S.resume; delete S.resume; if (S.hearing) S.scene = 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r); };
+  $('#continueBtn').onclick = () => { ac(); const sv = loadSave(); if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; } const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() === 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r); };
   $('#settingsBtn').onclick = () => openSettings();
   $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype: one district, one companion, one mission. It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
   $('#introNext').onclick = introNext;
@@ -1499,6 +1624,8 @@ window.__LR = {
   evidence() { return G.evidence(); },
   ents() { return allEnts().filter((e) => e.map === S.map && !e.nointer && entExists(e) && !(e.hidden && revealed(e) < 0.5)).map((e) => e.id); },
   hiddenEnts() { return allEnts().filter((e) => e.map === S.map && e.hidden && entExists(e)).map((e) => e.id); },
+  beginM2(m1flags, extra) { if (!S) S = newState('Tester'); S.flags = Object.assign({ introDone: true }, m1flags || {}); Object.assign(S, extra || {}); S.done = true; S.ending = S.ending || G.ending(); beginMission2(true); },
+  version: VERSION,
 };
 
 applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);

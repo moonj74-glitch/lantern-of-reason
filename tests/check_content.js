@@ -1,20 +1,21 @@
 /* Static content checks: run `node tests/check_content.js` from the repo root. No browser needed. */
 const fs = require('fs');
-const src = fs.readFileSync('src/content.js', 'utf8');
+const src = fs.readFileSync('src/content.js', 'utf8') + '\n' + fs.readFileSync('src/mission2.js', 'utf8');
 const eng = fs.readFileSync('src/engine.js', 'utf8');
 global.window = {};
-global.G = { has: () => false, f: () => false, evidence: () => 'thin', picked: () => false, hasNote: () => false, m1: () => false, m: () => false };
+global.G = { has: () => false, f: () => false, evidence: () => 'thin', picked: () => false, hasNote: () => false, m1: () => false, m1picked: () => false, S: { history: {} }, purse: () => 0 };
 eval(src + '\n;global.__C = { NODES, PRESENT, CLUES, CLUE_ORDER, NOTES, NOTE_ORDER, LEDGER };' + (src.includes('const MISSIONS') ? 'global.__C.MISSIONS = MISSIONS;' : ''));
 const { NODES, PRESENT, CLUES, CLUE_ORDER, NOTES, NOTE_ORDER, LEDGER } = global.__C;
 const problems = [];
 const ids = new Set(Object.keys(NODES));
-const dyn = new Set(['dock.idle', 'oren.rev']); // built at runtime, or a journal place-name prefix
+const dyn = new Set(['dock.idle', 'oren.rev', 'm2.wb', 'm2.bid']); // built at runtime, or a journal place-name prefix
 // every quoted node-like id used anywhere must exist
 for (const text of [src, eng]) for (const m of text.matchAll(/['"]([a-z][a-z0-9]*\.[A-Za-z0-9.]+)['"]/g)) {
   const id = m[1]; const head = id.split('.')[0];
-  if (!/^(intro|oren|fenn|ludo|tobin|sabine|hollis|dell|wren|harbor|station|log|stain|roster|pipe|sign|graffiti|notice|poster|rope|pump|fountain|door|owls|bench|box|hale|hear|rebuild|epi|saya|gorran|porter|mother|arno|dock|m2|q|p)$/.test(head)) continue;
+  if (!/^(intro|oren|fenn|ludo|tobin|sabine|hollis|dell|wren|harbor|station|log|stain|roster|pipe|sign|graffiti|notice|poster|rope|pump|fountain|door|owls|bench|box|hale|hear|rebuild|epi|saya|gorran|porter|mother|arno|dock|m2|p)$/.test(head)) continue;
   if (id.endsWith('.') || id.startsWith('p.') && !ids.has(id) && id.split('.').length < 3) continue;
-  if (!ids.has(id) && !dyn.has(id) && !/^oren\.rev\.$/.test(id)) problems.push('missing node ' + id);
+  const isPrefix = [...ids].some((n) => n.startsWith(id + '.')); // journal place-name prefixes
+  if (!ids.has(id) && !dyn.has(id) && !isPrefix) problems.push('missing node ' + id);
 }
 for (const [id, n] of Object.entries(NODES)) {
   for (const c of n.ch || []) if (c.present && !PRESENT[id]) problems.push('show choice without PRESENT at ' + id);
