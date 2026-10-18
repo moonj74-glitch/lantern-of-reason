@@ -19,8 +19,8 @@ Object.assign(CLUES, {
   l_ione: { name: 'Ione’s petition', short: 'Ione asked for the Archive to open one evening a week to Lowmarket readers. Master Sallow refused: "the Archive is for scholars."',
     text: 'Ione’s petition, filed a year before the fire: open the Archive one evening a week to Lowmarket readers. Refused by Master Sallow: "The Archive is for scholars."',
     bears: [['Hale’s criticism', 'true: the Academy kept its doors shut']] },
-  l_masters: { name: 'What the masters did', short: 'Proctor Wyn refused to find against anyone without evidence, twice. Eudora named her own mistake about the Clamor.',
-    get text() { return 'Proctor Wyn chaired both Inquiries into the fire and refused, twice, to find against anyone without evidence.' + (G.mh(6, 'eudoraPublic') ? ' Master Eudora stood up before the reopened Inquiry and said she had been wrong about the Clamor, and why.' : G.mh(6, 'eudoraRevised') ? ' Master Eudora, shown the evidence, changed her mind about the Clamor and asked that it be written under her name.' : ' Master Eudora has sent word, from wherever she is, that she was too quick to blame the Clamor.'); },
+  l_masters: { name: 'What the masters did', short: 'What Proctor Wyn and Master Eudora did when the evidence went against what people expected.',
+    get text() { return M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' Master Eudora stood up before the reopened Inquiry and said she had been wrong about the Clamor, and why.' : G.mh(6, 'eudoraRevised') ? ' Master Eudora, shown the evidence, changed her mind about the Clamor and asked that it be written under her name.' : ' Master Eudora has sent word, from wherever she is, that she was too quick to blame the Clamor.'); },
     bears: [['"Every master is like Sallow"', 'not Wyn, and not Eudora']] },
   l_plan: { name: 'Eudora and Wyn’s plan', short: 'A rebuilt Academy with a Lowmarket door: open lectures, the Archive open to all readers, monthly accounts, a Lowmarket seat on its council.',
     text: 'Eudora and Proctor Wyn’s plan for a rebuilt Academy: lectures open to anyone, the Archive open to all readers every evening, accounts posted monthly, and a seat for Lowmarket on the Academy’s council. And the Academy pays nothing out of Lowmarket’s waterworks money, ever again.',
@@ -45,7 +45,7 @@ NOTE_ORDER.push('hasty', 'remedy');
 const lh = (id) => G.has(id), lf = (k) => G.f(k);
 
 Object.assign(NODES, {
-  'm8.intro.1': { sp: 'oren', t: 'The Academy hill. I used to run up these steps late for lectures. ...Everyone’s here. Hale, Eudora, Sabine, half of Lowmarket, half the hill.', next: 'm8.intro.2' },
+  'm8.intro.1': { sp: 'oren', t: () => 'The Academy hill. I used to run up these steps late for lectures. ...Everyone’s here. Hale, ' + (G.mh(6, 'foundEudora') ? 'Eudora, ' : 'Proctor Wyn, ') + 'Sabine, half of Lowmarket, half the hill.', next: 'm8.intro.2' },
   'm8.intro.2': { sp: 'oren', t: 'Arbiter Tessaly presides; the council votes at sunset. Hale’s by the old gate. He asked for you by name. I still don’t know whether that’s good.', fx: () => G.set('introDone'), end: true },
 
   'm8.tess.1': { sp: 'tessaly', t: 'The Last Council. One question: is the Academy rebuilt, and if so, how? Councilor Hale speaks against. I’ll call on you after him. Speak for the truth, student, whoever it helps.', fx: () => G.set('metTess8'), next: 'm8.tess.hub' },
@@ -93,7 +93,7 @@ Object.assign(NODES, {
   /* ===== The Last Council ===== */
   'm8.c.0': { ckpt: true, sp: 'narr', crowd: true, t: 'Sunset on the Academy hill. The council on benches among the ruins, Arbiter Tessaly at a table where the lectern stood. Behind them, everyone: Lowmarket and the hill, guild and Vessari, the Docks and the Archive.', next: 'm8.c.1' },
   'm8.c.1': { sp: 'tessaly', crowd: true, t: 'The Last Council will decide whether the Academy is rebuilt, and how. Councilor Hale.', next: 'm8.c.2' },
-  'm8.c.2': { key: true, sp: 'hale', crowd: true, t: () => 'For twenty years the council paid for this Academy with money meant for Lowmarket. The waterworks log says so in black and white. And the Academy kept its doors shut to us: when an archivist asked to open them one evening a week, a master said no.' + (G.mh(6, 'finding') === 'clamor' ? ' And when it burned, its Inquiry blamed my people.' : ''),
+  'm8.c.2': { key: true, sp: 'hale', crowd: true, t: () => 'Year after year the council put off Lowmarket’s repairs, and the last time, the waterworks log says it in black and white: the money went to the Academy’s library. And the Academy kept its doors shut to us: when an archivist asked to open them one evening a week, a master said no.' + (G.mh(6, 'finding') === 'clamor' ? ' And when it burned, its Inquiry blamed my people.' : ''),
     ch: [
       { id: 'concedeEv', if: () => lh('l_log') && lh('l_ione'), t: 'That’s true, and I can show it. The waterworks log moved Lowmarket’s repair money to the library. Ione’s petition was refused: "the Archive is for scholars."', go: 'm8.c.2h',
         fx: () => { G.set('conceded', 'evidence'); G.crowd(8); G.trust(1); G.note('concede', 'At the Last Council you granted Hale’s strongest criticism and showed its evidence yourself: the waterworks log and Ione’s refused petition.'); },
@@ -101,14 +101,14 @@ Object.assign(NODES, {
       { id: 'concede', t: 'That’s true. The Academy failed Lowmarket.', go: 'm8.c.2h',
         fx: () => { G.set('conceded', 'plain'); G.crowd(5); G.note('concede', 'At the Last Council you granted Hale’s criticism: the Academy failed Lowmarket.'); },
         why: { tone: 'ok', t: 'Right to grant it. Bringing the evidence yourself would have shown you’d checked, not just conceded.' } },
-      { id: 'deny', t: 'The Academy served the whole city.', go: 'm8.c.3', fx: () => { G.crowd(-6); G.trust(-2); },
-        why: { tone: 'bad', t: 'The waterworks log and Ione’s petition say otherwise. Denying what’s true costs you every point that comes after.' } },
-      { id: 'whatabout', t: 'Lowmarket never asked the Academy for anything.', go: 'm8.c.3', fx: () => { G.crowd(-4); G.trust(-1); },
-        why: { tone: 'bad', t: 'Ione asked on Lowmarket’s behalf, and was refused. And it changes the subject from what the Academy did.' } },
+      { id: 'deny', t: 'The Academy served the whole city: its scholars trained the healers, drew the harbor charts and kept the records Lowmarket relies on.', go: 'm8.c.3', fx: () => { G.crowd(-6); G.trust(-2); },
+        why: { tone: 'bad', t: 'Some of that may be true, but it doesn’t answer what he said: the repair money and the shut doors are on record. Denying what’s documented costs you every point that comes after.' } },
+      { id: 'whatabout', t: 'Lowmarket never asked the Academy for anything, and nobody from Lowmarket came to a single open lecture. Doors go both ways.', go: 'm8.c.3', fx: () => { G.crowd(-4); G.trust(-1); },
+        why: { tone: 'bad', t: 'Ione asked on Lowmarket’s behalf, and was refused, and there were no open lectures to come to. It changes the subject from what the Academy did.' } },
     ] },
   'm8.c.2h': { sp: 'hale', crowd: true, t: () => lf('conceded') === 'evidence' ? '...You brought the evidence for my case yourself.' : 'Well. That’s more than the hill usually gives us.', next: 'm8.c.3' },
 
-  'm8.c.3': { sp: 'hale', crowd: true, t: 'So the Academy should never be rebuilt. Give the money, and the hill, to Lowmarket.',
+  'm8.c.3': { sp: 'hale', crowd: true, t: 'You’ll rebuild it as it was, or not at all, and as it was, it shut us out. So the Academy should never be rebuilt. Give the money, and the hill, to Lowmarket.',
     lantern: { words: ['never be rebuilt'], note: 'The Academy failed Lowmarket. Does it follow that it must end, rather than change?' },
     ch: [
       { id: 'show', present: true },
@@ -128,7 +128,7 @@ Object.assign(NODES, {
       { id: 'sallowtoo', t: 'Sallow’s an old fool. Nobody listens to him.', go: 'm8.c.5', fx: () => { G.crowd(4); G.trust(-1); },
         why: { tone: 'bad', t: 'People did listen to him: he named Ione at the first Inquiry. Mocking him doesn’t answer Hale’s point about the others.' } },
     ] },
-  'm8.c.4m': { sp: 'you', crowd: true, t: () => 'Proctor Wyn chaired both Inquiries and refused, twice, to find against anyone without evidence.' + (G.mh(6, 'eudoraPublic') ? ' And Master Eudora stood up in front of all of you and said she’d been wrong about the Clamor.' : ' And Master Eudora has said she was too quick to blame the Clamor.') + ' Sallow is one master. He isn’t all of them.', next: 'm8.c.4r' },
+  'm8.c.4m': { sp: 'you', crowd: true, t: () => M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' And Master Eudora stood up in front of all of you and said she’d been wrong about the Clamor.' : ' And Master Eudora has said she was too quick to blame the Clamor.') + ' Sallow is one master. He isn’t all of them.', next: 'm8.c.4r' },
   'm8.c.4r': { sp: () => G.mh(6, 'eudoraPublic') ? 'hale' : 'tessaly', crowd: true, t: () => G.mh(6, 'eudoraPublic') ? '...I was there when she said it. I’ll grant you that.' : 'Noted.', fx: () => G.set('hastyShown'), next: 'm8.c.5' },
 
   'm8.c.5': { sp: 'hale', crowd: true, t: 'Learning is a luxury for the hill. It never did anything for Lowmarket.',
@@ -144,14 +144,14 @@ Object.assign(NODES, {
 
   'm8.c.6': { key: true, sp: 'tessaly', crowd: true, t: 'The council has heard Councilor Hale. What do you recommend, student?',
     ch: [
-      { id: 'reform', t: 'Rebuild it with a Lowmarket door: open lectures, the Archive open to all readers, monthly accounts on the gate, a Lowmarket seat on its council. And not one crown from Lowmarket’s waterworks money, ever again.', go: 'm8.c.vote',
+      { id: 'reform', t: 'Rebuild it with a Lowmarket door: open lectures, the Archive open to all readers, monthly accounts on the gate, a Lowmarket seat on its council, and not one crown from Lowmarket’s waterworks money. It costs the Common Purse three hundred a year for five years, and that comes out of everything else.', go: 'm8.c.vote',
         fx: () => { G.set('concl', 'reform'); G.crowd(8); G.trust(1); G.note('remedy', 'Your recommendation at the Last Council: rebuild the Academy with a Lowmarket door, on terms that answer what Hale got right.'); },
         why: { tone: 'good', t: 'It answers every part of Hale’s criticism that was true, and rejects only the part that didn’t follow.' } },
-      { id: 'never', t: 'Don’t rebuild it. Give the hill to Lowmarket.', go: 'm8.c.vote', fx: () => { G.set('concl', 'never'); G.crowd(4); },
+      { id: 'never', t: 'The Academy took Lowmarket’s repair money and kept its doors shut. Don’t rebuild it. Give the hill to Lowmarket’s market, and let Ione keep a reading room.', go: 'm8.c.vote', fx: () => { G.set('concl', 'never'); G.crowd(4); },
         why: { tone: 'ok', t: 'A choice you may make. But you’ve shown the Academy can be changed. Ending it gives up what it could be for Lowmarket.' } },
-      { id: 'asis', t: 'Rebuild the Academy as it was. It was a great institution.', go: 'm8.c.vote', fx: () => { G.set('concl', 'asis'); G.crowd(-6); G.trust(-2); },
+      { id: 'asis', t: 'The Academy was this city’s pride for two hundred years, and its faults were a few people’s faults. Rebuild it as it was, and trust its masters to do better.', go: 'm8.c.vote', fx: () => { G.set('concl', 'asis'); G.crowd(-6); G.trust(-2); },
         why: { tone: 'bad', t: 'You granted that it failed Lowmarket, then asked for it back unchanged.' } },
-      { id: 'delay', t: 'Wait until tempers have cooled.', go: 'm8.c.vote', fx: () => G.set('concl', 'delay'),
+      { id: 'delay', t: 'Feelings are too raw on both sides tonight. Wait a year, until tempers cool, and decide then with clearer heads and better numbers.', go: 'm8.c.vote', fx: () => G.set('concl', 'delay'),
         why: { tone: 'bad', t: 'Waiting isn’t neutral. The hill’s donors will rebuild it their own way while the council waits.' } },
     ] },
   'm8.c.vote': { sp: 'tessaly', crowd: true, t: () => M8.rule(), next: 'm8.c.after' },
@@ -160,7 +160,7 @@ Object.assign(NODES, {
   'm8.epi.1': { sp: 'narr', t: () => M8.yearLater(), next: 'm8.epi.2' },
   'm8.epi.2': { sp: 'narr', t: () => M8.cityLater(), next: 'm8.epi.oren' },
   'm8.epi.oren': { sp: 'oren', t: () => M8.orenClosing(), next: 'm8.epi.eudora' },
-  'm8.epi.eudora': { sp: () => G.mh(6, 'foundEudora') ? 'eudora' : 'wyn', t: () => G.mh(6, 'foundEudora') ? 'You were my last student, {name}, the night the Archive burned. You’re nobody’s student now. Lift the lantern for someone else.' : 'Eudora would have been proud of you. Lift the lantern for someone else now.', next: 'm8.epi.end' },
+  'm8.epi.eudora': { sp: () => G.mh(6, 'foundEudora') ? 'eudora' : 'wyn', t: () => G.mh(6, 'foundEudora') ? 'You were my last student, {name}, the night the Archive burned. You’re nobody’s student now. Lift the lantern for someone else.' : 'Eudora will be proud of you, wherever she is. Lift the lantern for someone else now.', next: 'm8.epi.end' },
   'm8.epi.end': { sp: 'narr', t: 'End of Mission 8: The Last Council. End of Lantern of Reason.', fx: () => G.finish(), end: true },
 });
 
@@ -229,10 +229,10 @@ const M8_LOGIC = {
     statements: [
       { id: 'a', t: 'If the Academy keeps its doors shut, it shouldn’t be rebuilt with Lowmarket’s money.', f: { if: [{ v: 'S' }, { v: 'N' }] }, why: 'Follows: chain the two "if"s together.' },
       { id: 'b', t: 'The Academy shouldn’t be rebuilt with Lowmarket’s money.', f: { v: 'N' }, why: 'Doesn’t follow: that depends on whether it keeps its doors shut, and the premises don’t say it will.' },
-      { id: 'c', t: 'If rebuilding it with Lowmarket’s money is right, it mustn’t keep its doors shut.', f: { if: [{ not: { v: 'N' } }, { not: { v: 'S' } }] }, why: 'Follows: run the chain backwards. If the end of the chain is false, its start must be false too.' },
+      { id: 'c', t: 'If rebuilding it with Lowmarket’s money is right, then it doesn’t keep its doors shut.', f: { if: [{ not: { v: 'N' } }, { not: { v: 'S' } }] }, why: 'Follows: run the chain backwards. If the end of the chain is false, its start must be false too.' },
       { id: 'd', t: 'If its doors open, it should be rebuilt with Lowmarket’s money.', f: { if: [{ not: { v: 'S' } }, { not: { v: 'N' } }] }, why: 'Doesn’t follow: that’s denying the antecedent. Open doors take away one reason against it, not every reason.' },
     ],
-    opened: 'Eudora looks at the board a long time. "His own premises don’t say: never rebuild. They say: never rebuild it shut. Tell him that, gently."', goLabel: 'Back to the hill',
+    opened: 'Eudora looks at the board a long time. "His own premises don’t say: never rebuild. They say: not with Lowmarket’s money, if it stays shut. Tell him that, gently."', goLabel: 'Back to the hill',
     done() { lgDone('lesson'); G.set('lessonDone'); G.note('forms', 'The Last Lesson: from Hale’s own premises, "if shut, then not with Lowmarket’s money" follows. "Never rebuild" doesn’t.'); } },
 };
 
@@ -308,12 +308,18 @@ const M8 = {
     ];
   },
   pages() { return []; },
+  wynLine() {
+    const f3 = G.mh(3, 'finding'), f6 = G.mh(6, 'finding');
+    if (f6 === 'clamor') return 'Proctor Wyn has said in public that her second Inquiry’s finding against the Clamor went further than its evidence.';
+    if (f3 === 'blamed') return 'Proctor Wyn reopened the Inquiry when new evidence came in, against her own first finding, and this time found against nobody without evidence.';
+    return 'Proctor Wyn chaired both Inquiries into the fire and refused, twice, to find against anyone without evidence.';
+  },
   recordText() {
     const L = [];
     const e1 = endOf(1), e5 = endOf(5), e7 = endOf(7);
     if (e1 === 'clear' || e1 === 'careful') L.push('The sickness was traced to the Harbor Pump by sorting her ledger by water and counting rates, not rumors' + (e1 === 'clear' ? ', and the pump was closed.' : '.'));
     else L.push('Her ledger showed the sickness followed the Harbor Pump’s water, even when the square wouldn’t listen.');
-    if (e5 === 'sound') L.push('A fair sample of twenty sacks found the spoiled grain at the back of the granary, and a fair test showed drying wouldn’t save it.');
+    if (e5 === 'sound' || e5 === 'patched') { const sm = G.mh(5, 'sampleShown'), te = G.mh(5, 'testShown'); if (sm || te) L.push((sm ? 'A fair sample of twenty sacks found the spoiled grain at the back of the granary' : '') + (sm && te ? ', and ' : '') + (te ? (sm ? 'a small fair test found drying didn’t rescue it' : 'A small fair test found drying didn’t rescue the damp grain') : '') + '.'); }
     if (G.mh(2, 'levyShown')) L.push('The Harbor Levy was found and sent back to the waterworks.');
     if (e7 === 'health' || e7 === 'start') L.push('Both failing drains were found by an honest survey and sealed before they failed.');
     return L.join(' ');
@@ -340,16 +346,17 @@ const M8 = {
     return { open: 'A year later, the Academy’s new hall stands on the hill, with a second door facing Lowmarket. Lectures are open to anyone; the Archive opens every evening; the accounts go up on the gate each month. ' + (M8.haleJoins() ? 'Hale sits in the Lowmarket seat on its council, and asks the hardest questions in every meeting.' : 'Sabine sits in the Lowmarket seat on its council.'),
       none: 'A year later, Lowmarket’s market has spread up the hill. Ione’s reading room in the old Archive is open every evening, and full. There is no Academy; people argue in the market instead.',
       old: 'A year later, the Academy stands again, exactly as it was, gate and all. Lowmarket doesn’t go up the hill.',
-      split: 'A year later, the hill’s donors have rebuilt the Academy as it was. The council never voted on it. Lowmarket remembers.' }[f] || '';
+      split: 'A year later, the hill’s donors have rebuilt the Academy as it was. ' + (lf('concl') === 'delay' ? 'The council never voted on it.' : 'The council’s vote had failed, and nothing else was proposed.') + ' Lowmarket remembers.' }[f] || '';
   },
   cityLater() {
     const L = [];
     const e = (n) => endOf(n);
-    L.push({ clear: 'In Lowmarket, the Harbor Pump runs clean again behind a sealed cistern.', careful: 'In Lowmarket, people still boil their water out of habit, and nobody minds.', long: 'In Lowmarket, people remember the long wait for the pump.', divided: 'In Lowmarket, the Vessari crew never came back; the square remembers why.' }[e(1)] || '');
+    const sealed = ['kept', 'costly', 'vague'].includes(e(2));
+    L.push({ clear: 'In Lowmarket, the Harbor Pump runs again' + (sealed ? ', behind a sealed cistern.' : ', with Marrow’s filters changed every week.'), careful: 'In Lowmarket, people still boil their water out of habit, and nobody minds.', long: 'In Lowmarket, people remember the long wait for the pump.', divided: 'In Lowmarket, the Vessari crew never came back; the square remembers why.' }[e(1)] || '');
     if (G.mh(2, 'defined')) L.push('The Market Court writes "clean" as a count, not a look, in every water contract now.');
     if (e(4) === 'withdrawn') L.push('Every economy order has been read aloud, and half of them withdrawn.');
     if (e(5) === 'sound') L.push('The Docks draw their sample by lot from every stack, and Sabine keeps the tally.');
-    if (e(6) === 'answered') L.push('Ione catalogues the new Archive, and her catalogue marks every claim "one source" or "two, and independent."');
+    if (e(6) === 'answered') L.push('Ione catalogues the Archive, and her catalogue marks every claim "one source" or "two, and independent."');
     return L.filter(Boolean).join(' ');
   },
   orenClosing() {

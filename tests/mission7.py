@@ -63,7 +63,7 @@ with sync_playwright() as pw:
         S, end = r.end_state(); log = r.log()
         checks = [('the straw man is called out', 'm7.c.3x' in log and 'straw' in S['notes']),
                   ('finding: unkept, ending Promises Unkept', S['flags'].get('finding') == 'unkept' and 'Promises Unkept' in end),
-                  ('the borrowing shows up in the outcome', 'owes the guilds seven hundred' in end),
+                  ('the borrowing shows up in the outcome', 'owes the guilds a hundred and sixty-five' in end),
                   ('the library was funded, so Oren pays no cost', S['bond'] >= 0),
                   ('replay hints offered', 'If you play again' in end and 'version he’d sign' in end)]
         print('trust', S['trust'], 'crowd', S['crowd'])

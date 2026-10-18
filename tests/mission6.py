@@ -54,7 +54,7 @@ with sync_playwright() as pw:
             ('new notes all earned', all(k in S['notes'] for k in ['reliable', 'independent', 'alternatives', 'against'])),
             ('Eudora speaks at the Inquiry', 'm6.c.3e' in log and S['flags'].get('eudoraPublic')),
             ('finding: answered, ending As Far As It Goes', S['flags'].get('finding') == 'answered' and S['ending'] == 'answered' and 'As Far As It Goes' in end),
-            ('no arson finding, Ione cleared', 'no finding of arson' in end and 'clears Ione entirely' in end),
+            ('no arson finding, Ione restored on no evidence against her', 'no finding of arson' in end and 'no evidence against Ione' in end),
             ('Mission 7 set up', 'Common House' in end),
             ('offers Mission 7', 'Go on to Mission 7' in end),
             ('trust and bond grew', S['trust'] > trust0 and S['bond'] > bond0),

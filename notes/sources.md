@@ -2,7 +2,7 @@
 
 The game's places, people and numbers are invented. Where it leans on history or on how reasoning works, these are the sources. The same list appears in the game under About and on the end screens ("Sources and notes"), from `SOURCES` in `src/content.js`.
 
-**Environment limit (v0.4.0):** the build environment's network allowlist blocked epi-snow.ph.ucla.edu, openstax.org, johnsnow.matrix.msu.edu, en.wikipedia.org and pmc.ncbi.nlm.nih.gov. Web search worked, and returned summaries and transcriptions from those sites. The OpenStax textbook PDF was reachable through its S3 mirror and was read directly. Where a claim below says "via search," the wording was checked against transcriptions quoted in search results, not against the page itself. An independent reviewer with open access should treat those as the first things to confirm.
+**Environment limit (v0.4.0, unchanged in v0.5.0):** the build environment's network allowlist blocked epi-snow.ph.ucla.edu, openstax.org, johnsnow.matrix.msu.edu, en.wikipedia.org and pmc.ncbi.nlm.nih.gov. Web search worked, and returned summaries and transcriptions from those sites. The OpenStax textbook PDF was reachable through its S3 mirror and was read directly. Where a claim below says "via search," the wording was checked against transcriptions quoted in search results, not against the page itself. An independent reviewer with open access should treat those as the first things to confirm.
 
 | Claim in the game | Source | Status |
 |---|---|---|
@@ -18,6 +18,24 @@ The game's places, people and numbers are invented. Where it leans on history or
 | Not every appeal to authority is fallacious; questions for weighing an expert (expertise, field, what exactly was said, reliability and stake, agreement with others, what it rests on) | Walton, *Appeal to Expert Opinion* (Penn State, 1997); summaries in *Argumentation* 28(4), 2014 | Framework confirmed via search; the questions are paraphrased |
 | Healthy carriers of an infection exist | Standard epidemiology | Not separately sourced. A general fact, stated without detail |
 | Boiling water kills germs; clear-looking water can still make people sick | Standard public-health guidance | Not separately sourced. Stated without detail |
+
+| Validity: a valid form guarantees the conclusion if the premises are true; valid is not true (Missions 3, 4) | OpenStax, *Introduction to Philosophy* (2022), §5.4 "Valid Deductive Inferences" | Read directly (PDF) |
+| Disjunctive syllogism, modus ponens, modus tollens are valid; affirming the consequent and denying the antecedent are invalid (Mission 4 locks and the Audit; Mission 8's Last Lesson) | OpenStax §5.4 | Read directly (PDF). The game's names match the textbook's |
+| Necessary vs sufficient conditions; "only if"; counterexamples to conditionals and universal statements (Missions 3, 4) | OpenStax §5.2 "Logical Statements" | Read directly (PDF) |
+| "All S are P" carries no existence assumption in the modern (Boolean) reading; traditional Aristotelian logic assumed the subject exists (Mission 3's second and fourth doors) | Internet Encyclopedia of Philosophy, "Square of Opposition" (iep.utm.edu/sqr-opp); Raclavský, "Existential import" (2017) | Via search. The game states which convention its doors use, and the note says older logic differed |
+| Categorical puzzles graded by an exact Venn-region evaluator; propositional locks by truth tables | `LOGIC` and `PROP` in `src/content.js` | Checked by `tests/check_content.js` against every authored answer; mutation-tested (a deliberately wrong answer is caught) |
+| Truth-teller / liar puzzles with explicitly stated rules (Mission 4) | Raymond Smullyan, *What Is the Name of This Book?* (1978) originated the "knights and knaves" genre | Via search (Wikipedia, Harvard CS50 materials). The game's two puzzles are classic forms; they are graded by trying every case (`KK`), not by citation. Whether this exact "we are both liars" puzzle appears in Smullyan's book was not confirmed |
+| Hasty generalization; biased sample (Missions 4, 5, 8) | OpenStax §5.5 | Read directly (PDF) |
+| False dichotomy (Mission 8's "as it was, or not at all") | OpenStax §5.5 | Read directly (PDF) |
+| Comparison with a control group in testing whether something works (Mission 5's fair test) | OpenStax §5.1 (experimental vs control group) | Read directly (PDF). Random assignment and blind judging are standard experimental practice; not separately sourced |
+| Base rates: compare an observed share with the share expected anyway (Mission 5) | Standard statistical reasoning. OpenStax §2.2 discusses how intuition misleads statistical judgment (Tversky and Kahneman on anchoring; the availability heuristic). It does not cover base rates by name | Not separately sourced. The game's numbers are exact (30 of 40 = 3 in 4) and checked by `tests/check_content.js` |
+| Inference to the best explanation; list the explanations that fit (Mission 6) | OpenStax §5.4 "Abductive Reasoning" | Read directly (PDF) |
+| Principle of charity; straw man (Mission 7's steelman) | OpenStax §2.5 "Reading Philosophy" (the principle of charity) and §2.3 (strawmanning) | Read directly (PDF). "Steelman" is the common informal name; the textbook calls the idea the principle of charity |
+| Source reliability, independent corroboration (Mission 6) | Standard source-criticism practice | Not separately sourced. The game claims only the general rule (two sources from one origin are one source) |
+| Drying grain doesn't undo spoilage that has already happened (Mission 5) | General food-storage knowledge | Not separately sourced. The game avoids the claim in general: its fair test found "no clear difference" for those sacks, in a small test, and says drying "may still help keep new grain dry" |
+| Heat bursts window glass outward in a fire; a stair acts like a chimney (Mission 6) | General fire-investigation knowledge | Not separately sourced. Stated in the fiction by the Fire Warden as her finding, not as a general rule the player must learn |
+
+**Missions 3–8 numbers** (the granary's 2,000 sacks, the 30 of 40, the purse of 1,200, the 160-crown surplus) are invented and checked for internal consistency by `tests/check_content.js`.
 
 ## Where the game departs from a source on purpose
 - **OpenStax §5.5 on emotion:** the section says appeals to emotion are "for the most part" not relevant. The game treats feelings as relevant when the question is what matters or how urgent something is (Wren's papa, the gallery's stake in local work), and irrelevant when the question is what caused the sickness. The game never labels emotion itself a fallacy.

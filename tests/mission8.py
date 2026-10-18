@@ -16,6 +16,7 @@ def hist(ends, trust=7, extra6=None, extra7=None, extra1=None):
         fl = {'finding': e}
         if k == 'm1': fl = dict({'proposal': 'act', 'halePromised': True}, **(extra1 or {}))
         if k == 'm2': fl = {'ruling': 'guild', 'levyShown': True, 'defined': True}
+        if k == 'm5': fl.update({'sampleShown': True, 'testShown': True})
         if k == 'm6': fl.update(extra6 or {})
         if k == 'm7': fl.update(extra7 or {})
         h[k] = {'flags': fl, 'clues': [], 'ending': e, 'trust': trust, 'picked': {}}

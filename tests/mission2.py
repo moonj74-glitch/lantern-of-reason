@@ -82,7 +82,7 @@ with sync_playwright() as pw:
             ('library intact', not S['flags'].get('libraryPostponed')),
             ('fire threads found', S['clues'].get('q_oil') and S['flags'].get('m2letter') and 'Temple' in end),
             ('Mission 1 record kept', S['history']['m1']['flags'].get('proposal') == 'act' and S['mission'] == 2),
-            ('honest about Mission 3', 'not in this build yet' in end),
+            ('offers Mission 3', 'Go on to Mission 3' in end and 'not in this build yet' not in end),
             ('gallery convinced', S['crowd'] >= 80),
         ]
         print('crowd', S['crowd'], 'trust', S['trust'], 'ruling', S['flags'].get('ruling'))

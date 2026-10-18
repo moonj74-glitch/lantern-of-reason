@@ -28,11 +28,11 @@ Object.assign(CLUES, {
   f_roll: { name: 'The Civic Renewal roll', short: 'Hale’s hall roll: forty names, present from the eighth bell to the eleventh, the night of the fire.',
     text: 'The Civic Renewal’s attendance roll for the night of the fire: forty names, present at the hall from the eighth bell to the eleventh. Kept by Hale’s own hall-keeper.',
     bears: [['"The Clamor burned it"', 'they say they were at their hall'], ['How far to trust it', 'it is their own record']] },
-  f_eudora: { name: 'Eudora’s account', short: 'Eudora came at the ninth bell to move the oil herself; the Steward never had. Smoke already on the stair; the window burst; she ran.',
-    text: 'Eudora came to the Archive at the ninth bell to move the oil herself, because the Steward never had. There was smoke on the north stair already. The window over the stair burst, and she ran. She was sure a Clamor torch had come through it.',
+  f_eudora: { name: 'Eudora’s account', short: 'Eudora signed in at the ninth bell to move the oil herself; all twelve jars were still in the stair. Near the tenth, smoke on the stair; the window burst; she ran.',
+    text: 'Eudora signed into the Archive at the ninth bell to move the oil herself, because the Steward never had; all twelve jars were still in the north stair. She went up to her study first. When she came down, near the tenth bell, there was smoke on the stair. The window over it burst, and she ran. She was sure a Clamor torch had come through it.',
     bears: [['"The oil was moved to the cellar"', 'it was still in the stair at the ninth bell'], ['"The Clamor threw a torch"', 'her belief, not something she saw']] },
-  f_register: { name: 'The night register (Ione’s copy)', short: 'Ione out at the ninth bell. Steward Mabry: in at the eighth, no time out. Eudora: in at the ninth, no time out.',
-    text: 'Ione kept a copy of the Archive’s night register: Ione, in at the sixth bell, out at the ninth. Master Sallow, seventh to eighth. Steward Mabry, in at the eighth, no time out. Master Eudora, in at the ninth, no time out.',
+  f_register: { name: 'The night register (Ione’s catalogue copy)', short: 'Ione out at the ninth bell. Steward Mabry: in at the eighth, no time out. Eudora: in at the ninth, no time out.',
+    text: 'Ione’s catalogue copy of the Archive’s night register, made after the Temple doors opened: Ione, in at the sixth bell, out at the ninth. Master Sallow, seventh to eighth. Steward Mabry, in at the eighth, no time out. Master Eudora, in at the ninth, no time out.',
     bears: [['"The archivist was last to leave"', 'the Steward and Eudora were in after her'], ['Who was inside near the end', 'the Steward signed no time out']] },
 });
 const F_ORDER = ['f_ink', 'f_warden2', 'f_lantern', 'f_watch', 'f_roll', 'f_eudora', 'f_register'];
@@ -92,7 +92,7 @@ Object.assign(NODES, {
   'm6.stair2': { sp: 'oren', t: 'The jars stood right here. Ione saw them at the eighth bell.', end: true },
 
   /* Warden Brede */
-  'm6.warden.1': { sp: 'warden', t: 'Asha Brede, Fire Warden. I warned the Treasury about oil in that stair. Nobody listened. Now everyone wants my report.', fx: () => G.set('metWarden'), next: 'm6.warden.hub' },
+  'm6.warden.1': { sp: 'warden', t: 'Asha Brede, Fire Warden. I warned the Treasury about oil in paper buildings, and in stairs above all. Nobody listened. Now everyone wants my report.', fx: () => G.set('metWarden'), next: 'm6.warden.hub' },
   'm6.warden.hub': { sp: 'warden', t: 'What do you need?',
     ch: [
       { id: 'report', if: () => !fh('f_warden2'), t: 'Where did the fire start?', go: 'm6.warden.r' },
@@ -120,7 +120,7 @@ Object.assign(NODES, {
   'm6.hale.idle': { sp: 'hale', t: 'Forty names. Check them if you like.', end: true },
 
   /* Ione and the sources board */
-  'm6.ione.1': { sp: 'ione', t: '{name}. Here: my copy of the night register. In the Archive we never took one source for anything. Two, and independent, or it went in the catalogue as "uncertain."', fx: () => { G.set('metIone6'); G.clue('f_register'); }, next: 'm6.ione.hub' },
+  'm6.ione.1': { sp: 'ione', t: '{name}. Here: my catalogue copy of the night register, made once the Temple doors were open. In the Archive we never took one source for anything. Two, and independent, or it went in the catalogue as "uncertain."', fx: () => { G.set('metIone6'); G.clue('f_register'); }, next: 'm6.ione.hub' },
   'm6.ione.hub': { sp: 'ione', t: 'Anything else?',
     ch: [
       { id: 'sources', if: () => !ff('sourcesDone'), t: 'What makes two sources independent?', go: 'm6.ione.s' },
@@ -142,7 +142,7 @@ Object.assign(NODES, {
 
   /* Eudora */
   'm6.eudora.1': { sp: 'eudora', t: '{name}. You found me. Of course you did. ...Sit. I have a great deal to say, and most of it is "I was afraid."', fx: () => G.set('metEudora'), next: 'm6.eudora.2' },
-  'm6.eudora.2': { sp: 'eudora', t: 'I came at the ninth bell to move the oil myself; the Steward never had. There was smoke on the north stair already. The window over the stair burst, and I ran. The Clamor had been at the gate all evening. A torch through that window. I am sure of it.', fx: () => G.clue('f_eudora'), next: 'm6.eudora.hub' },
+  'm6.eudora.2': { sp: 'eudora', t: 'I signed in at the ninth bell to move the oil myself; the Steward never had. The jars were still there, all twelve; I could smell the oil. I went up to my study first. When I came down, near the tenth, there was smoke on the stair. The window burst, and I ran. The Clamor had been at the gate all evening. A torch through that window. I am sure of it.', fx: () => G.clue('f_eudora'), next: 'm6.eudora.hub' },
   'm6.eudora.hub': { sp: 'eudora', t: () => ff('eudoraRevised') ? 'Ask me anything. I’m listening better than I was.' : 'Ask me what you like. But I am sure of it.',
     lantern: { words: ['I am sure of it'], note: 'Being sure is a feeling. What did she actually see: smoke, a burst window, her own fear?' },
     ch: [
@@ -186,7 +186,7 @@ Object.assign(NODES, {
   'm6.c.2i': { sp: 'you', crowd: true, t: 'Hold the page to a lamp, Proctor. The ink of that week’s entries runs over the scorch at the page’s edge. They were written after the fire.', next: 'm6.c.2r' },
   'm6.c.2r': { sp: 'wyn', crowd: true, t: '...So they were. Steward?', next: 'm6.c.2m' },
   'm6.c.2m': { sp: 'mabry', crowd: true, t: 'I... rewrote them. Fair copies. The originals were damaged.', fx: () => G.set('logShown'), next: 'm6.c.3' },
-  'm6.c.2e': { sp: 'you', crowd: true, t: 'Master Eudora came at the ninth bell to move the oil herself, because it was still in the stair. It wasn’t moved three days before.', next: 'm6.c.2f' },
+  'm6.c.2e': { sp: 'you', crowd: true, t: 'Master Eudora signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair. It wasn’t moved three days before.', next: 'm6.c.2f' },
   'm6.c.2f': { sp: 'wyn', crowd: true, t: 'The log and a master’s account disagree. The Inquiry notes it.', fx: () => G.set('logShown'), next: 'm6.c.3' },
 
   'm6.c.3': { sp: 'sallow', crowd: true, t: 'Whatever the Steward wrote, we all know who hated the Academy. The Clamor were at that gate the very night of the fire, shouting. They burned it.',
@@ -198,19 +198,19 @@ Object.assign(NODES, {
         why: { tone: 'bad', t: 'Possible isn’t supported. Hating the Academy and being at the gate earlier don’t put a torch in anyone’s hand.' } },
     ] },
   'm6.c.3w': { sp: 'you', crowd: true, t: 'The Night Watch log: the Clamor crowd left the gate by the eighth bell. The gate was quiet. The smoke came at the tenth. Tull keeps that log, and he has no love for the Clamor.', next: 'm6.c.3r' },
-  'm6.c.3r': { sp: 'wyn', crowd: true, t: 'Two bells before the smoke, by a witness with no stake in them. Noted.', fx: () => G.set('clamorShown'), next: 'm6.c.3e' },
+  'm6.c.3r': { sp: 'wyn', crowd: true, t: 'Two bells before the smoke, by a witness with no reason to cover for them. Noted.', fx: () => G.set('clamorShown'), next: 'm6.c.3e' },
   'm6.c.3e': { sp: () => ff('eudoraTestifies') ? 'eudora' : 'narr', crowd: true, t: () => ff('eudoraTestifies')
     ? 'Proctor. I am Eudora, and I am not dead. I believed what Master Sallow says. I wrote it down: "I am sure of it." I was wrong. The stair glass went out, not in, and the crowd had gone two bells before. I let fear do my reasoning. I am sorry, to Ione and to them.'
     : 'A murmur goes round the courtyard. Hale doesn’t move.',
     fx: () => { if (ff('eudoraTestifies')) { G.set('eudoraPublic'); G.crowd(10); } }, next: 'm6.c.4' },
 
-  'm6.c.4': { sp: 'mabry', crowd: true, t: 'Even if the oil was in the stair, someone set it alight. The archivist was the last to leave.',
+  'm6.c.4': { sp: 'mabry', crowd: true, t: 'Even if the oil was in the stair, someone’s lamp set it alight. The archivist’s. Mine were all out on my round.',
     ch: [
       { id: 'show', present: true },
-      { id: 'last', t: 'Was she the last to leave?', go: 'm6.c.5', fx: () => G.crowd(2),
-        why: { tone: 'ok', t: 'A fair question. The night register, or what was found in the stair, would answer it.' } },
-      { id: 'ione', t: 'Ione was there that night. That’s true.', go: 'm6.c.5', fx: () => G.trust(-1),
-        why: { tone: 'bad', t: 'True, and beside the point. Being there earlier doesn’t start a fire later; others were in after her.' } },
+      { id: 'last', t: 'Whose lamp, Steward? She signed out at the ninth bell. You never signed out at all.', go: 'm6.c.5', fx: () => G.crowd(2),
+        why: { tone: 'ok', t: 'A fair question. What was found at the foot of the stair would answer it.' } },
+      { id: 'ione', t: 'If it was her lamp, then she is responsible, whatever else went wrong.', go: 'm6.c.5', fx: () => G.trust(-1),
+        why: { tone: 'bad', t: 'Nothing shows it was her lamp. That’s the Steward’s claim, and his own lantern was the one found among the jars.' } },
     ] },
   'm6.c.4l': { sp: 'you', crowd: true, t: 'The Warden found a lantern at the foot of the north stair, among the jars, its glass cracked. The Steward’s office mark is on its base.', next: 'm6.c.4r' },
   'm6.c.4r': { sp: 'mabry', crowd: true, t: '...Lanterns get carried about. Anyone could—', next: 'm6.c.4q' },
@@ -221,13 +221,13 @@ Object.assign(NODES, {
       { id: 'proportion', t: () => M6.conclusionLine(), go: 'm6.c.rule',
         fx: () => { G.set('concl', 'proportion'); G.crowd(6); G.trust(1); G.note('proportion', 'At the reopened Inquiry you said where the fire most likely began and what the evidence ruled out, and left open what it couldn’t settle: accident or deliberate.'); },
         why: { tone: 'good', t: 'You said what the evidence supports, what it rules out, and what it can’t yet settle.' } },
-      { id: 'arson', t: 'Steward Mabry set the fire on purpose, and lied to cover it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(6); G.trust(-1); },
+      { id: 'arson', t: () => M6.bits() + ' He rewrote the record to hide what he did. Steward Mabry set the fire on purpose, and lied to cover it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(6); G.trust(-1); },
         why: { tone: 'bad', t: 'His log was written after the fire, and his lantern was in the stair. That points to carelessness and a cover-up. Setting it on purpose needs evidence you don’t have.' } },
-      { id: 'clamor', t: 'The Clamor burned it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'clamor'); G.crowd(4); G.trust(-2); },
+      { id: 'clamor', t: 'The Clamor were at the gate that night, shouting, and they hated the Academy. Whatever the glass did, the Clamor burned it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'clamor'); G.crowd(4); G.trust(-2); },
         why: { tone: 'bad', t: 'The crowd had gone two bells before the smoke, and the glass fell outward. Nothing you found supports it.' } },
-      { id: 'accident', t: 'It was an accident. Nobody is to blame.', go: 'm6.c.rule', fx: () => G.set('concl', 'accident'),
+      { id: 'accident', t: () => M6.bits() + ' A lantern fell among the oil. It was an accident, and nobody is to blame for an accident.', go: 'm6.c.rule', fx: () => G.set('concl', 'accident'),
         why: { tone: 'bad', t: 'Even if the spark was an accident, oil was stored there against a warning, and a log was rewritten afterwards. Those are someone’s doing.' } },
-      { id: 'unknown', t: 'We’ll never know what happened.', go: 'm6.c.rule', fx: () => G.set('concl', 'unknown'),
+      { id: 'unknown', t: 'The fire destroyed most of the evidence, the Steward rewrote what was left, and nobody saw it start. We’ll never know what happened.', go: 'm6.c.rule', fx: () => G.set('concl', 'unknown'),
         why: { tone: 'bad', t: 'You know a great deal: where it began, what was there, whose lantern, and which record can’t be trusted.' } },
     ] },
   'm6.c.rule': { sp: 'wyn', crowd: true, t: () => M6.rule(), next: 'm6.c.after' },
@@ -244,7 +244,7 @@ Object.assign(PRESENT, {
     claim: 'Steward Mabry: my log shows the oil was moved to the cellar days before, and every lamp was out at the ninth bell.',
     retort: { sp: 'mabry', t: 'That has nothing to do with my log.' },
     ok: {
-      f_ink: { tier: 'strong', go: 'm6.c.2i', fx: () => { G.crowd(8); G.trust(1); G.note('reliable', 'At the Inquiry, the Steward’s log was shown to have been written after the fire: the ink ran over the scorch.'); },
+      f_ink: { tier: 'strong', go: 'm6.c.2i', fx: () => { G.set('inkShown'); G.crowd(8); G.trust(1); G.note('reliable', 'At the Inquiry, the Steward’s log was shown to have been written after the fire: the ink ran over the scorch.'); },
         why: { tone: 'good', t: 'You didn’t argue with what the log says. You showed when it was written.' } },
       f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); },
         why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly.' } },
@@ -255,8 +255,8 @@ Object.assign(PRESENT, {
         reply: { sp: 'mabry', t: 'I forgot to sign out. Hardly a crime.' },
         why: { tone: 'ok', t: 'It puts him inside late, which is worth knowing. It doesn’t show the log is wrong.' } },
       f_lantern: { tier: 'partial', fx: () => G.crowd(3), say: 'Your lantern was found at the foot of the stair, among the jars.',
-        reply: { sp: 'mabry', t: 'Lanterns get dropped in fires.' },
-        why: { tone: 'ok', t: 'It puts his lantern among the jars. It doesn’t show when the log was written.' } },
+        reply: { sp: 'mabry', t: 'A few jars I hadn’t got to yet, perhaps.' },
+        why: { tone: 'ok', t: 'It puts his lantern among jars his log says were gone, and he backs off a little. When the log was written would settle it.' } },
     },
     miss: {
       f_watch: { t: 'The Watch log is about the gate, not the Steward’s log.' },
@@ -268,7 +268,7 @@ Object.assign(PRESENT, {
     claim: 'Master Sallow: the Clamor were at the gate that night, shouting; so they burned it.',
     retort: { sp: 'sallow', t: 'And what has that to do with the Clamor?' },
     ok: {
-      f_watch: { tier: 'strong', go: 'm6.c.3w', fx: () => { G.crowd(8); G.trust(1); G.note('independent', 'Hale’s roll said the Clamor were at their hall; the Night Watch log, kept by a man with no love for them, said the same thing independently.'); },
+      f_watch: { tier: 'strong', go: 'm6.c.3w', fx: () => { G.crowd(8); G.trust(1); G.note('independent', 'Hale’s roll said the Clamor were at their hall; the Night Watch log, kept by a man with no love for them, separately recorded them gone from the gate by the eighth bell.'); },
         why: { tone: 'good', t: 'A record of when they left, from a source without their stake.' } },
       f_warden2: { tier: 'partial', fx: () => G.crowd(4), say: 'The stair window’s glass lay on the street, blown outward by the heat. Nothing came in through it.',
         reply: { sp: 'sallow', t: 'Then they used the door.' },
@@ -286,21 +286,21 @@ Object.assign(PRESENT, {
   },
   'm6.c.4': {
     pool: F_ORDER, then: 'm6.c.5',
-    claim: 'Steward Mabry: someone set it alight; the archivist was the last to leave.',
+    claim: 'Steward Mabry: the archivist’s lamp set it alight; his were all out on his round.',
     retort: { sp: 'mabry', t: 'Irrelevant.' },
     ok: {
       f_lantern: { tier: 'strong', go: 'm6.c.4l', fx: () => { G.crowd(8); G.trust(1); G.note('alternatives', 'The Steward said someone set the fire and blamed the archivist. His own lantern was at the foot of the stair, among the jars: another account that fits.'); },
         why: { tone: 'good', t: 'You put another account on the table that fits everything: his own lantern, among the oil.' } },
-      f_register: { tier: 'partial', fx: () => G.crowd(4), say: 'She wasn’t the last. The register shows you in at the eighth bell with no time out, and Master Eudora in at the ninth.',
+      f_register: { tier: 'partial', fx: () => G.crowd(4), say: 'She signed out at the ninth bell. You signed in at the eighth with no time out, and Master Eudora came in at the ninth.',
         reply: { sp: 'mabry', t: 'Being inside isn’t starting a fire.' },
-        why: { tone: 'ok', t: 'True, and he’s right that being inside isn’t starting it. What was found at the stair’s foot would say more.' } },
-      f_eudora: { tier: 'partial', fx: () => G.crowd(3), say: 'Master Eudora came at the ninth bell, after Ione left, and the smoke was already there.',
-        reply: { sp: 'mabry', t: 'Smoke from the archivist’s lamp.' },
+        why: { tone: 'ok', t: 'It shows she wasn’t the last one in, and he’s right that being inside isn’t starting it. What was found at the stair’s foot would say more.' } },
+      f_eudora: { tier: 'partial', fx: () => G.crowd(3), say: 'Master Eudora came in at the ninth bell, after Ione had gone, and found smoke on the stair near the tenth.',
+        reply: { sp: 'mabry', t: 'Smoke from the archivist’s lamp, smouldering.' },
         why: { tone: 'ok', t: 'It shows Ione wasn’t the last one in. It doesn’t show what started it.' } },
     },
     miss: {
-      f_ink: { t: 'The log’s ink shows when it was written, not who was last out.' },
-      f_warden2: { t: 'The report says where the fire began, not who was last to leave.' },
+      f_ink: { t: 'The log’s ink shows when it was written, not whose lamp it was.' },
+      f_warden2: { t: 'The report says where the fire began, not whose lamp it was.' },
       f_watch: { t: 'The Watch log is about the gate, not the stair.' },
       f_roll: { t: 'The roll is about the Clamor, not the stair.' },
     },
@@ -342,7 +342,7 @@ const M6 = {
   introLast: 'Go to the Archive',
   get intro() {
     return [
-      'A note behind a loose stone, in Eudora’s hand, dated after the fire: "Ines: I am safe. Tell no one where I am until the Steward has answered for the oil."',
+      'A note under the door of Vale Books, in Eudora’s hand, dated after the fire: "Ines: I am safe. Tell no one where I am until the Steward has answered for the oil."',
       'Eudora is alive. ' + (G.mh(3, 'finding') === 'blamed' ? 'Ione was dismissed from the Archive after the first Inquiry.' : 'Ione kept her post, but the first Inquiry only found the case against her unproven.') + ' Master Sallow has a new theory: the Clamor.',
       'Proctor Wyn is reopening the Inquiry in the Archive’s courtyard tonight, among the ash.',
     ];
@@ -428,19 +428,25 @@ const M6 = {
     if (fl('eudoraRevised')) out.push({ lbl: 'Under her own name, in your hand', t: 'I wrote "I am sure of it" about the Clamor. The glass fell outward and the crowd had gone two bells before the smoke. I was afraid, and I let fear do my reasoning. — Eudora' });
     return out;
   },
+  bits() {
+    const L = [];
+    if (fh('f_warden2')) L.push('The fire began at the foot of the north stair, where the oil was.');
+    if (fh('f_lantern')) L.push('The Steward’s lantern lay among the jars.');
+    return L.join(' ') || 'The Steward’s story doesn’t hold.';
+  },
   conclusionLine() {
     const L = [];
     if (fh('f_warden2')) L.push('The fire began at the foot of the north stair, where the oil was stored against a warden’s warning.');
     if (fh('f_lantern')) L.push('The Steward’s lantern was found there, among the jars.');
-    if (fh('f_ink')) L.push('His log was written after the fire, so it can’t be trusted.');
+    if (fh('f_ink')) L.push('His log was written after the fire, so it isn’t a record made at the time.');
     if (fh('f_watch') || fh('f_warden2')) L.push('Nothing supports a Clamor torch.');
-    L.push(ff('fitsDone') ? 'An accident and a deliberate fire both fit what we know; the evidence can’t yet choose. The Steward should answer for the oil and for his log.' : 'Whether it was an accident or deliberate, the evidence can’t yet say. The Steward should answer for the oil and for his log.');
+    L.push((ff('fitsDone') ? 'An accident and a deliberate fire both fit what we know; the evidence can’t yet choose.' : 'Whether it was an accident or deliberate, the evidence can’t yet say.') + ' The Steward should answer for the oil' + (fh('f_ink') ? ' and for his log.' : '.'));
     return L.join(' ');
   },
   verdict() {
     const exposed = ['logShown', 'clamorShown', 'lanternShown'].filter(ff).length, c = ff('concl');
     if (c === 'clamor' || (!ff('clamorShown') && exposed === 0)) return { finding: 'clamor', line: 'The Inquiry finds the fire "most probably set by persons of the Civic Renewal." Steward Mabry’s log is accepted as written.' };
-    if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning. The Steward’s lantern was found there and his log was rewritten after the fire. Steward Mabry is dismissed, and will answer to the council for the log. The Inquiry makes no finding of arson against anyone, and clears Ione entirely.' + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
+    if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning.' + (ff('lanternShown') ? ' The Steward’s lantern was found there.' : '') + (ff('inkShown') ? ' His log was rewritten after the fire.' : ' His log does not agree with the evidence.') + ' Steward Mabry is dismissed, and will answer to the council' + (ff('inkShown') ? ' for the log' : '') + '. The Inquiry makes no finding of arson against anyone. It finds no evidence against Ione, and restores her fully.' + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
     return { finding: 'unresolved', line: c === 'arson' ? 'The Inquiry will not find arson without evidence of it. The Steward is suspended while the council looks at his log. The fire’s cause is left open.' : c === 'accident' ? 'The Inquiry records an accident, and leaves the question of the log to the council.' : 'The Inquiry closes without a finding. The Steward keeps his post for now.' };
   },
   rule() { const v = M6.verdict(); G.set('finding', v.finding); return v.line; },
@@ -449,7 +455,7 @@ const M6 = {
     const f = ff('finding');
     if (f === 'clamor') return 'There it is. The Academy blames Lowmarket. Again. Remember this, student, when the council asks us for anything.';
     if (ff('eudoraPublic')) return f === 'answered' ? 'You did that well, {name}. Better than I did. Better than I taught it.' : 'Not all of it, but the truth is closer than it was. Thank you.';
-    return f === 'answered' ? 'Cleared. Not "unproven": cleared. Thank you, {name}.' : 'Still "unproven." I’m getting used to it.';
+    return f === 'answered' ? 'No evidence against me. Not "unproven" this time: nothing at all. Thank you, {name}.' : 'Still "unproven." I’m getting used to it.';
   },
   weekLater() {
     const f = ff('finding'), L = [];
@@ -457,7 +463,7 @@ const M6 = {
     else if (f === 'unresolved') L.push('The fire’s cause is still officially open. Ione works; people still look at her sideways.' + (ff('foundEudora') ? ' Eudora is back, but won’t teach yet.' : ''));
     else L.push('Civic Renewal pins the Inquiry’s finding to the Archive gate with a single word written under it: "Liars." Hale has stopped coming to the council.');
     if (ff('eudoraPublic')) L.push('Hale came to Eudora’s first lecture, and stood at the back, and said nothing.');
-    L.push('The council has called a Common House: the money from the withdrawn economy orders and the Harbor Levy won’t cover everything, and everyone wants something different from it.');
+    L.push('The council has called a Common House: for the first time, the Common Purse will be published and divided in the open. It won’t cover everything, and everyone wants something different from it.');
     return L.join(' ');
   },
   orenClosing() {

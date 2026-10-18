@@ -1,6 +1,6 @@
 /* Lantern of Reason — Mission 5: The Grain Docks
    Lowmarket's bread has gone sour. The Dockmaster says the grain is sound (twenty sacks from the front row, under economy order nine);
-   a grain factor wants Vessari grain banned (thirty of forty sour households ate it); the Dockmaster says drying fixed it.
+   a grain factor wants Vessari grain banned (thirty of forty sour loaves were Vessari grain); the Dockmaster says drying fixed it.
    Core lessons: how a sample is chosen, base rates, a fair test, two changes at once. The sample board, the mill ledger and the
    fair test are graded by exact rules in content.js (LOGIC.fairDraw / rateClaim / design), and tests/check_content.js checks the numbers.
    The numbers (GRAIN) are invented and kept consistent here. */
@@ -34,7 +34,7 @@ Object.assign(CLUES, {
     bears: [['Bask’s "thirty of forty"', 'three in four: what you’d expect anyway']] },
   d_test: { name: 'Tansy’s fair test', short: 'Damp sacks split by lot; loaves judged blind. Sour: 7 of 12 from dried sacks, 8 of 12 from undried. No clear difference.',
     text: 'Tansy’s bakers split the damp back-stack sacks by drawing lots, dried half, baked both halves the same way and tasted blind. Sour: 7 of 12 loaves from dried sacks, 8 of 12 from undried. No clear difference: drying these sacks now didn’t rescue them. Twelve loaves a side is a small test; it can’t rule out a small effect.',
-    bears: [['"Drying works"', 'it didn’t rescue the damp sacks'], ['What to do with the back stacks', 'drying won’t save them']] },
+    bears: [['"Drying works"', 'a small fair test found it didn’t rescue the damp sacks'], ['What to do with the back stacks', 'drying them now didn’t rescue them']] },
   d_tansy: { name: 'Tansy’s account', short: 'The week Garrow dried his sacks, the bakers stopped buying flour milled from the back stacks.',
     text: 'Baker Tansy: after Gorran warned them the back stacks smelled of damp, the bakers’ guild stopped buying any flour milled from them. That was the same week the Dockmaster dried some sacks. Complaints fell after that.',
     bears: [['"Complaints halved, so drying works"', 'two things changed that week']] },
@@ -106,11 +106,11 @@ Object.assign(NODES, {
   'm5.board.done': { sp: 'narr', t: 'Your twenty sacks are chalked on the board: two moldy, both from the back stacks.', end: true },
 
   /* Corder Bask */
-  'm5.bask.1': { sp: 'bask', t: 'Corder Bask, grain factor. Inland grain, honest grain. Read my flyer: thirty of the forty households with sour bread ate bread made from Vessari grain. Thirty of forty! Ban it at the Docks and the bread comes right.',
+  'm5.bask.1': { sp: 'bask', t: 'Corder Bask, grain factor. Inland grain, honest grain. Read my flyer: in thirty of the forty households with sour bread, the sour loaf was Vessari grain. Thirty of forty! Ban it at the Docks and the bread comes right.',
     lantern: BASK_LANTERN, fx: () => G.set('metBask'),
     ch: [
       { id: 'base', lan: true, t: 'Thirty of forty, out of how many loaves? How much of Lowmarket’s bread is Vessari grain?', go: 'm5.bask.b',
-        fx: () => G.note('baserate', 'Corder Bask: thirty of forty sour households ate Vessari bread. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'),
+        fx: () => G.note('baserate', 'Corder Bask: thirty of forty sour loaves were Vessari grain. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'),
         why: { tone: 'good', t: 'Thirty of forty means nothing until you know what share you’d expect anyway.' } },
       { id: 'motive', t: 'You sell inland grain. Of course you want Vessari grain banned.', go: 'm5.bask.m',
         fx: () => G.note('attack', 'You told Corder Bask he wanted Vessari grain banned because he sells inland grain. His stake is worth noticing; it doesn’t answer his numbers.'),
@@ -121,7 +121,7 @@ Object.assign(NODES, {
   'm5.bask.m': { sp: 'bask', t: 'And you study at an Academy that burned. Shall we both stop listening?', end: true },
   'm5.bask.hub': { sp: 'bask', t: 'Thirty of forty, student. Read the flyer again.', lantern: BASK_LANTERN,
     ch: [
-      { id: 'base', lan: true, if: () => !df('askedBase'), t: 'Out of how many loaves? How much of Lowmarket’s bread is Vessari grain?', go: 'm5.bask.b', fx: () => { G.set('askedBase'); G.note('baserate', 'Corder Bask: thirty of forty sour households ate Vessari bread. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'); } },
+      { id: 'base', lan: true, if: () => !df('askedBase'), t: 'Out of how many loaves? How much of Lowmarket’s bread is Vessari grain?', go: 'm5.bask.b', fx: () => { G.set('askedBase'); G.note('baserate', 'Corder Bask: thirty of forty sour loaves were Vessari grain. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'); } },
       { id: 'leave', t: 'Good day.', go: null },
     ] },
 
@@ -176,18 +176,18 @@ Object.assign(NODES, {
   'm5.c.2s': { sp: 'you', crowd: true, t: 'I drew twenty sacks by lot from every stack: six front, eight middle, six back. Two were moldy, both from the back. Your twenty all came from the front row, by the door.', next: 'm5.c.2r' },
   'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row is sound and the back is not. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },
 
-  'm5.c.3': { sp: 'bask', crowd: true, t: 'Here is the count that matters. Thirty of the forty households with sour bread ate bread made from Vessari grain. Thirty of forty! Ban Vessari grain at the Docks.',
+  'm5.c.3': { sp: 'bask', crowd: true, t: 'Here is the count that matters. In thirty of the forty households with sour bread, the sour loaf was Vessari grain. Thirty of forty! Ban Vessari grain at the Docks.',
     lantern: BASK_LANTERN,
     ch: [
       { id: 'show', present: true },
-      { id: 'base', lan: true, t: 'Thirty of forty, against what? Most of Lowmarket’s bread is Vessari grain.', go: 'm5.c.4', fx: () => { G.crowd(3); G.note('baserate', 'At the hearing, Corder Bask: thirty of forty sour households ate Vessari bread. You asked what share you’d expect anyway.'); },
+      { id: 'base', lan: true, t: 'Thirty of forty, against what? Most of Lowmarket’s bread is Vessari grain.', go: 'm5.c.4', fx: () => { G.crowd(3); G.note('baserate', 'At the hearing, Corder Bask: thirty of forty sour loaves were Vessari grain. You asked what share you’d expect anyway.'); },
         why: { tone: 'ok', t: 'Exactly the question. The mill’s ledger would answer it for everyone to hear.' } },
       { id: 'motive', t: 'You sell inland grain. You would say that.', go: 'm5.c.4', fx: () => { G.crowd(5); G.trust(-1); },
         why: { tone: 'bad', t: 'The quay laughed. But his stake doesn’t answer his count, and the count is what people will remember.' } },
       { id: 'ban', t: 'Thirty of forty is a lot. Maybe a ban is wise.', go: 'm5.c.4', fx: () => G.crowd(2),
         why: { tone: 'bad', t: 'Thirty of forty sounds like a lot until you ask what share you’d expect. If three loaves in four are Vessari grain, it’s exactly what you’d expect.' } },
     ] },
-  'm5.c.3m': { sp: 'you', crowd: true, t: 'The Tide Mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. Three sour households in four ate it. That’s just what you’d expect if both grains went sour alike.', next: 'm5.c.3r' },
+  'm5.c.3m': { sp: 'you', crowd: true, t: 'The Tide Mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. Three sour loaves in four were Vessari grain. That’s just what you’d expect if both grains went sour alike.', next: 'm5.c.3r' },
   'm5.c.3r': { sp: 'bask', crowd: true, t: '...Thirty is still thirty.', next: 'm5.c.3q' },
   'm5.c.3q': { sp: 'tessaly', crowd: true, t: 'And it is what we would expect either way. Noted.', fx: () => G.set('rateShown'), next: 'm5.c.4' },
 
@@ -200,7 +200,7 @@ Object.assign(NODES, {
       { id: 'grant', t: 'Then the drying worked. Good.', go: 'm5.c.5',
         why: { tone: 'bad', t: 'After isn’t because. If anything else changed that week, the before-and-after can’t tell you which did it.' } },
     ] },
-  'm5.c.4t': { sp: 'you', crowd: true, t: 'We tested it fairly this afternoon. Tansy’s bakers split the damp sacks by lot, dried half, and tasted the loaves blind. Seven of twelve from dried sacks were sour, eight of twelve from undried. Drying didn’t rescue them.', next: 'm5.c.4r' },
+  'm5.c.4t': { sp: 'you', crowd: true, t: 'We tested it fairly this afternoon. Tansy’s bakers split the damp sacks by lot, dried half, and tasted the loaves blind. Seven of twelve from dried sacks were sour, eight of twelve from undried. Drying didn’t rescue them. It’s a small test, twelve a side, but a fair one.', next: 'm5.c.4r' },
   'm5.c.4r': { sp: 'tansy', crowd: true, t: 'It’s true. And the complaints fell the week we stopped buying back-stack flour.', next: 'm5.c.4q' },
   'm5.c.4q': { sp: 'tessaly', crowd: true, t: 'A small test, but a fair one. Noted.', fx: () => G.set('testShown'), next: 'm5.c.5' },
 
@@ -209,13 +209,13 @@ Object.assign(NODES, {
       { id: 'proportion', t: () => M5.recLine(), go: 'm5.c.rule',
         fx: () => { G.set('concl', 'proportion'); G.crowd(6); G.trust(1); G.note('proportion', 'On the quay you recommended what the evidence supported: deal with the back stacks, sample fairly, and no ban on a count that showed no difference.'); },
         why: { tone: 'good', t: 'Each part of what you asked for rests on something you checked, and you didn’t ask for more than that.' } },
-      { id: 'ban', t: 'Ban Vessari grain at the Docks.', go: 'm5.c.rule', fx: () => { G.set('concl', 'ban'); G.crowd(6); G.trust(-1); },
+      { id: 'ban', t: 'Thirty of forty sour loaves were Vessari grain. Ban Vessari grain at the Docks until the Tide Mill can show it’s safe.', go: 'm5.c.rule', fx: () => { G.set('concl', 'ban'); G.crowd(6); G.trust(-1); },
         why: { tone: 'bad', t: 'Thirty of forty is what you’d expect when three loaves in four are Vessari grain. A ban answers a count that shows no difference, and leaves the back stacks on sale.' } },
-      { id: 'burn', t: 'Burn every sack in the granary, to be safe.', go: 'm5.c.rule', fx: () => { G.set('concl', 'burn'); G.crowd(3); },
-        why: { tone: 'bad', t: 'The trouble is in the back stacks. Burning sound grain along with it would leave Lowmarket hungry for no reason.' } },
-      { id: 'dry', t: 'Dry every sack. That will fix it.', go: 'm5.c.rule', fx: () => G.set('concl', 'dry'),
+      { id: 'burn', t: 'Pull the back and middle stacks and burn them, with everything stored beside them. Mold spreads, and Lowmarket can’t take the risk.', go: 'm5.c.rule', fx: () => { G.set('concl', 'burn'); G.crowd(3); },
+        why: { tone: 'bad', t: 'What you found puts the trouble at the back. Burning the middle stacks too, mostly sound grain, would cost Lowmarket food on a fear rather than a finding.' } },
+      { id: 'dry', t: 'The Dockmaster dried the damp sacks and complaints halved. Dry every sack in the granary, back stacks included, and sell them.', go: 'm5.c.rule', fx: () => G.set('concl', 'dry'),
         why: { tone: 'bad', t: 'The complaints fell when the bakers stopped buying back-stack flour. Whether drying rescues damp sacks is exactly what needed a fair test.' } },
-      { id: 'wait', t: 'Nothing’s certain. Change nothing until we know more.', go: 'm5.c.rule', fx: () => G.set('concl', 'wait'),
+      { id: 'wait', t: 'One sample of twenty and one small test aren’t proof of anything. Change nothing until the Docks can check every sack.', go: 'm5.c.rule', fx: () => G.set('concl', 'wait'),
         why: { tone: 'bad', t: 'You know where the trouble is likely to be. Waiting keeps the back stacks on sale while you wait.' } },
     ] },
   'm5.c.rule': { sp: 'tessaly', crowd: true, t: () => M5.rule(), next: 'm5.c.after' },
@@ -237,6 +237,9 @@ Object.assign(PRESENT, {
       d_tally: { tier: 'partial', fx: () => G.crowd(3), say: 'Your tally says all twenty came from stack one, the front row by the door. That’s the newest grain.',
         reply: { sp: 'garrow', t: 'Grain is grain.' },
         why: { tone: 'ok', t: 'It shows the sample came from one place, which is its weak point. It doesn’t show the rest is any different; a fair sample would.' } },
+      d_tansy: { tier: 'partial', fx: () => G.crowd(3), say: 'The bakers stopped buying back-stack flour, and the complaints fell. That says something about the back stacks.',
+        reply: { sp: 'garrow', t: 'It says bakers are a nervous lot.' },
+        why: { tone: 'ok', t: 'It points at the back stacks, but it’s read from complaints, not counted from sacks. A fairly drawn sample would show it.' } },
       d_gorran: { tier: 'partial', fx: () => G.crowd(4), say: 'Gorran says the back stacks lean on a leaking wall, and nobody ever checks the back.',
         reply: { sp: 'garrow', t: 'Gorran says a great many things.' },
         why: { tone: 'ok', t: 'A good reason to doubt the front row speaks for the back, from someone in a position to know. It isn’t a count.' } },
@@ -244,22 +247,21 @@ Object.assign(PRESENT, {
     miss: {
       d_mill: { t: 'The mill ledger says which grain Lowmarket ate, not whether Garrow’s twenty were typical.' },
       d_test: { t: 'The test is about drying, not about which sacks Garrow checked.' },
-      d_tansy: { t: 'The bakers’ change is about complaints, not about Garrow’s sample.' },
     },
   },
   'm5.c.3': {
     pool: D_ORDER, then: 'm5.c.4',
-    claim: 'Corder Bask: thirty of forty sour households ate Vessari bread; so ban Vessari grain.',
+    claim: 'Corder Bask: in thirty of forty sour households the sour loaf was Vessari grain; so ban Vessari grain.',
     retort: { sp: 'bask', t: 'And how does that touch thirty of forty?' },
     ok: {
-      d_mill: { tier: 'strong', go: 'm5.c.3m', fx: () => { G.crowd(8); G.trust(1); G.note('baserate', 'Corder Bask: thirty of forty sour households ate Vessari bread. The Tide Mill’s ledger: three loaves in four were Vessari grain. Thirty of forty is what you’d expect.'); },
+      d_mill: { tier: 'strong', go: 'm5.c.3m', fx: () => { G.crowd(8); G.trust(1); G.note('baserate', 'Corder Bask: in thirty of forty sour households the sour loaf was Vessari grain. The Tide Mill’s ledger: three loaves in four were Vessari grain. Thirty of forty is what you’d expect.'); },
         why: { tone: 'good', t: 'You compared his count with what you’d expect anyway, and it matched.' } },
       d_gorran: { tier: 'partial', fx: () => G.crowd(4), say: 'The back stacks lean on a leaking wall, Vessari and inland grain alike. Damp spoils any grain.',
         reply: { sp: 'bask', t: 'And yet: thirty of forty.' },
         why: { tone: 'ok', t: 'Another explanation, and a good one. It doesn’t answer his count; the mill’s ledger shows the count is what you’d expect anyway.' } },
     },
     miss: {
-      d_tally: { t: 'The tally is about Garrow’s twenty sacks, not about which grain sour households ate.' },
+      d_tally: { t: 'The tally is about Garrow’s twenty sacks, not about which grain the sour loaves were.' },
       d_sample: { t: 'Your sample shows where the mold is, not which grain it was.' },
       d_test: { t: 'The test is about drying, not about Vessari grain.' },
       d_tansy: { t: 'The bakers’ change doesn’t touch Bask’s count.' },
@@ -302,15 +304,15 @@ const M5_LOGIC = {
     opened: 'You draw twenty by lot: six from the front, eight from the middle, six from the back. Two are moldy, both from the back stacks.', goLabel: 'Back to the quay',
     done() { lgDone('sample'); G.set('sampleDone'); G.clue('d_sample'); G.note('sample', 'The sample board: twenty sacks drawn by lot from every stack, in proportion. Two were moldy, both from the back. Six hundred from the front row would have found none.'); } },
   rate: { type: 'rate', title: 'The Tide Mill’s ledger', observed: { n: GRAIN.sour.n, of: GRAIN.sour.of }, base: GRAIN.vessariShare,
-    intro: 'Corder Bask: thirty of the forty households with sour bread ate bread made from Vessari grain. The mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. What does Bask’s count show?',
+    intro: 'Corder Bask: in thirty of the forty households with sour bread, the sour loaf was Vessari grain. The mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. What does Bask’s count show?',
     options: [
-      { id: 'a', t: 'Vessari grain goes sour more often. Most of the sour bread was Vessari.', claim: 'worse', why: 'Three loaves in four were Vessari grain, and three sour households in four ate it. That’s what you’d expect if both grains went sour at the same rate.' },
-      { id: 'b', t: 'No difference shows. It’s the share you’d expect anyway.', claim: 'same', why: 'Yes. Compared with how much of it Lowmarket eats, Vessari grain turns up among the sour households no more often than you’d expect.' },
+      { id: 'a', t: 'Vessari grain goes sour more often. Most of the sour bread was Vessari.', claim: 'worse', why: 'Three loaves in four were Vessari grain, and three sour loaves in four were Vessari grain. That’s what you’d expect if both grains went sour at the same rate.' },
+      { id: 'b', t: 'No difference shows. It’s the share you’d expect anyway.', claim: 'same', why: 'Yes. Compared with how much of it Lowmarket eats, Vessari grain turns up among the sour loaves no more often than you’d expect.' },
       { id: 'c', t: 'Inland grain is worse, for how little of it gets eaten.', claim: 'better', why: 'Ten of forty is one in four, the same as inland grain’s share. No sign either way.' },
-      { id: 'd', t: 'Vessari grain is safe. The count proves nothing against it.', claim: 'safe', why: 'Thirty households did get sour bread made from it. The count shows no difference between the grains, not that either is safe.' },
+      { id: 'd', t: 'Vessari grain is safe. The count proves nothing against it.', claim: 'safe', why: 'Thirty sour loaves were made from it. The count shows no difference between the grains, not that either is safe.' },
     ],
     opened: 'Miller Oda nods, and tucks the ledger under her arm.', goLabel: 'Back to the quay',
-    done() { lgDone('rate'); G.set('rateRead'); G.note('baserate', 'The Tide Mill: three loaves in four were Vessari grain, and three sour households in four ate it. Bask’s count shows no difference between the grains.'); } },
+    done() { lgDone('rate'); G.set('rateRead'); G.note('baserate', 'The Tide Mill: three loaves in four were Vessari grain, and three sour loaves in four were Vessari grain. Bask’s count shows no difference between the grains.'); } },
   fairtest: { type: 'design', title: 'A fair test', needs: ['comparison', 'random', 'blind', 'same'],
     intro: 'Dockmaster Garrow dried some damp sacks, and complaints halved. Does drying the damp sacks make the bread sweet again? Choose every step a fair test needs, and nothing that would spoil it.',
     statements: [
@@ -424,9 +426,9 @@ const M5 = {
   },
   verdict() {
     const exposed = ['sampleShown', 'rateShown', 'testShown'].filter(df).length, c = df('concl');
-    if (c === 'ban' || (!df('rateShown') && exposed < 2)) return { finding: 'banned', line: 'Vessari grain is banned at the Docks' + (c === 'ban' ? '' : ': Corder Bask’s count went unanswered') + '. The back stacks, Vessari and inland grain alike, stay on sale.' };
+    if (c === 'ban' || (!df('rateShown') && exposed < 2)) return { finding: 'banned', line: 'Vessari grain is banned at the Docks' + (c === 'ban' ? '' : ': nothing was shown against Corder Bask’s count') + '. The back stacks, Vessari and inland grain alike, stay on sale.' };
     if (c === 'proportion' && exposed >= 2) return { finding: 'sound', line: 'The back-stack sacks are pulled, the north wall goes on the council’s list, and order nine is replaced: the Docks will draw their twenty by lot from every stack. Vessari grain stays.' };
-    return { finding: 'patched', line: c === 'burn' ? 'The Arbiter won’t burn sound grain. The back-stack sacks are pulled; order nine stands.' : c === 'dry' ? 'Every sack is to be dried, and the back stacks go back on sale.' : c === 'wait' ? 'Nothing changes for now. The back stacks stay on sale.' : 'The back-stack sacks are pulled. Order nine stands.' };
+    return { finding: 'patched', line: c === 'burn' ? 'The Arbiter won’t burn sound grain from the middle stacks. The back-stack sacks are pulled; order nine stands.' : c === 'dry' ? 'Every sack is to be dried, and the back stacks go back on sale.' : c === 'wait' ? 'Nothing changes for now. The back stacks stay on sale.' : 'The back-stack sacks are pulled. Order nine stands.' };
   },
   rule() { const v = M5.verdict(); G.set('finding', v.finding); return v.line; },
   afterSpeaker() { return df('finding') === 'banned' ? 'saya' : 'tansy'; },
@@ -441,12 +443,12 @@ const M5 = {
     if (f === 'sound') { L.push('Lowmarket’s bread is sweet again. Sabine and the dockers counted every sack: 220 of 2,000 moldy, none at the front, 40 in the middle, 180 at the back, Vessari and inland grain alike at about one in nine.'); if (df('sampleDone')) L.push('Your twenty, drawn by lot, had found two.'); }
     else if (f === 'patched') L.push(c === 'dry' ? 'The dried back-stack sacks went back on sale, and the bread soured again within the week.' : c === 'wait' ? 'The back stacks are still on sale. So is the sour bread.' : 'With the back stacks gone, the bread is better. Order nine still checks the nearest stack.');
     else L.push('Vessari grain is gone from the Docks, and bread costs more. The back stacks were still sold. The bread is still sour.');
-    L.push('At the Archive, workmen clearing the north stair found a note tucked behind a loose stone, in Eudora’s hand and dated after the fire: "Ines: I am safe. Tell no one where I am until the Steward has answered for the oil. E."');
+    L.push('Ines Vale found a note pushed under the door of Vale Books, in Eudora’s hand and dated after the fire: "Ines: I am safe. Tell no one where I am until the Steward has answered for the oil. E."');
     return L.join(' ');
   },
   orenClosing() {
     const f = df('finding');
-    const s = f === 'sound' ? 'Two in twenty, and the full count came out one in nine. A fair twenty was enough.' : f === 'banned' ? 'We let a count nobody checked ban a whole people’s grain. Again.' : 'Better than nothing.';
+    const s = f === 'sound' ? (df('sampleDone') ? 'Two in twenty, and the full count came out one in nine. A fair twenty was enough.' : 'The full count came out one in nine, all at the back. Somebody should have counted sooner.') : f === 'banned' ? 'We let a count nobody checked ban a whole people’s grain. Again.' : 'Better than nothing.';
     return s + ' ...And Eudora. Dated after the fire, {name}. She’s alive. She’s alive, and she’s hiding.';
   },
   ending() { return { sound: 'sound', patched: 'patched', banned: 'banned' }[df('finding')] || 'patched'; },

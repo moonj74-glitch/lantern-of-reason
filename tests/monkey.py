@@ -10,6 +10,7 @@ from playwright.sync_api import TimeoutError as PWTimeout
 seed = int(sys.argv[1]); max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 5000; start_m = int(sys.argv[3]) if len(sys.argv) > 3 else 1
 rng = random.Random(seed)
 V = {'problems': [], 'reloads': 0, 'last': None, 'same': 0, 'races': 0}
+HEARING = ['hale', 'tessaly', 'wyn', 'quist', 'tess5', 'wyn6', 'tess7', 'tess8']   # who starts each mission's hearing
 
 STATE_JS = """() => {
   const L = window.__LR; const m = document.querySelector('#modal');
@@ -128,10 +129,7 @@ def step(r, s, steps):
     else:
         ents = r.js('() => window.__LR.ents()'); hidden = r.js('() => window.__LR.hiddenEnts()')
         if s['S']['map'] == 'station' and rng.random() < 0.25: target = 'exit'
-        elif late and 'hale' in ents and rng.random() < 0.5: target = 'hale'
-        elif late and 'tessaly' in ents and rng.random() < 0.5: target = 'tessaly'
-        elif late and 'wyn' in ents and rng.random() < 0.5: target = 'wyn'
-        elif late and 'quist' in ents and rng.random() < 0.5: target = 'quist'
+        elif late and any(h in ents for h in HEARING) and rng.random() < 0.5: target = next(h for h in HEARING if h in ents)
         else:
             pool = ents + hidden; target = rng.choice(pool) if pool else None
         if target:

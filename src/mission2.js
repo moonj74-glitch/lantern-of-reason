@@ -371,7 +371,7 @@ Object.assign(NODES, {
 
   /* ===== The Charter Hearing ===== */
   'm2.c.0': { ckpt: true, sp: 'narr', crowd: true, t: () => 'Sundown. Benches fill the square below the court: guild journeymen in leather aprons, Lowmarket dockhands who walked up the hill, scribes, peddlers. Arbiter Tessaly takes her seat.' +
-      (G.m1('rebuild') === 'academy' ? ' People from the new lecture room sit together near the front.' : '') + (G.m1('fennCorrected') ? ' Fenn is there, arms folded, saving you a nod.' : ''), next: 'm2.c.1' },
+      (G.mh(1, 'rebuild') === 'academy' ? ' People from the new lecture room sit together near the front.' : '') + (G.m1('fennCorrected') ? ' Fenn is there, arms folded, saving you a nod.' : ''), next: 'm2.c.1' },
   'm2.c.1': { sp: 'tessaly', crowd: true, t: 'This court will award the Lowmarket water contract. Two bids. Speak to what each one promises. Master Lisle.', next: 'm2.c.2' },
   'm2.c.2': { sp: 'lisle', crowd: true, t: 'The Guild will give Lowmarket clean water, guaranteed. Sixty days, nine hundred crowns, and forty years of honest work behind that promise.',
     lantern: { words: ['clean water, guaranteed'], note: 'His written bid says "run clear." Clean and clear sound alike; they promise different things.' },
@@ -765,7 +765,7 @@ const M2 = {
   },
   startTrust() { const t = (G.S.history.m1 && G.S.history.m1.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   startPurse() { return 2 + (G.S.bond >= 1 ? 1 : 0); },
-  courtStart() { return 35 + (G.m1('votePassed') ? 5 : 0) + (G.m1('rebuild') === 'academy' ? 5 : 0) + (G.m1('fennCorrected') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0) + (qf('haleThird') ? 4 : 0); },
+  courtStart() { return 35 + (G.m1('votePassed') ? 5 : 0) + (G.mh(1, 'rebuild') === 'academy' ? 5 : 0) + (G.m1('fennCorrected') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0) + (qf('haleThird') ? 4 : 0); },
   progress() { return (G.S.clueOrder.length + (qf('metTessaly') ? 1 : 0) + (qf('metVoss') ? 1 : 0)) / 11; },
   zone() { return null; },
   trigger() {
@@ -891,7 +891,7 @@ const M2 = {
     if (!qf('strawFixed')) again.push('Lisle described Marrow’s bid. Did anyone check it against her own words?');
     if (!qf('m2letter')) again.push('Eudora marked her hiding places with owls.');
     return { title: E[0], sub: E[1], happened: L, again: again.slice(0, 3),
-      next: 'Mission 3, the Temple of Syllogism, comes next: the old logic hall above the Archive, where Eudora’s letter says the records are kept behind doors that open only for sound conclusions. It is not in this build yet. Your save keeps everything you have done.' };
+      next: 'Mission 3, the Temple of Syllogism, comes next: the old logic hall above the Archive, where Eudora’s letter says the records are kept behind doors that open only for sound conclusions.' + (MODS[3] ? '' : ' It is not in this build yet. Your save keeps everything you have done.') };
   },
 };
 MODS[2] = M2;

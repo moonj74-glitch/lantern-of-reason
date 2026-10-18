@@ -1,6 +1,6 @@
 # Argument maps
 
-For each important argument in the game: the claim, its premises, the evidence available in the story, the unstated assumptions, the defensible responses the game rewards, and the limits those responses must respect. Opponents and allies are held to the same standard. Node ids refer to `src/content.js` (Mission 1) and `src/mission2.js` (Mission 2). The evidence-answer tables and ledger data are generated separately in `evidence-and-ledger.md`.
+For each important argument in the game: the claim, its premises, the evidence available in the story, the unstated assumptions, the defensible responses the game rewards, and the limits those responses must respect. Opponents and allies are held to the same standard. Node ids refer to `src/content.js` (Mission 1) and `src/missionN.js` (Missions 2–8). The evidence-answer tables and ledger data are generated separately in `evidence-and-ledger.md`.
 
 ## Mission 1: The Wells
 
@@ -125,3 +125,165 @@ For each important argument in the game: the claim, its premises, the evidence a
 - **Evidence:** Dunn's own order book: "Archive. Steward's seal. Collected by porter."
 - **Patterns:** appeal to popularity; memory versus record.
 - **Limits:** the seal shows which office ordered the oil, not who used it or why. Resolution is reserved for Mission 6.
+
+## Mission 3: Temple of Syllogism
+
+### 21. Sallow: "Everyone in the Archive that night had the chance. Ione was there. So Ione had the chance." (`m3.c.2`)
+- **Valid and sound.** The rewarded move is to grant it. Denying a true premise, or calling it a fallacy, is penalized.
+- **Limits:** having the chance is all it claims.
+
+### 22. Sallow: "Whoever had the chance and a motive set the fire; Ione had both; so Ione set it." (`m3.c.3`)
+- **Form:** valid. **Weak point:** the first premise.
+- **Evidence:** the night register: strong. Sallow himself was signed in that night and had quarreled with Ione for months, so by his own rule he would be guilty too, which shows the premise is false. Ione's account, the oil order and Hesk's account are partial: they raise another explanation without showing the rule false.
+- **Limits:** none of this shows Ione didn't do it. It shows the argument doesn't establish that she did.
+
+### 23. The old door: "All keyholders were masters; Ione was no master; so she held no key." (`m3.c.4`)
+- **Valid, unsound:** the key register lists Ione and the Steward. The night register is partial (signing in isn't holding a key).
+
+### 24. Sallow: "I have read the Archive's records myself; they show Ione's guilt." (`m3.c.5`)
+- **Evidence:** soot on the Record Room threshold, unbroken since the fire: strong (he couldn't have read them). The registers are partial: they show presence, not guilt.
+- **Penalized afterwards:** accusing Sallow of the fire because he lied about reading (a damaged word isn't arson).
+
+### 25. The conclusion (`m3.c.6`)
+- **Rewarded:** "not established," plus where to look (the oil). **Penalized:** "proven innocent" (a failed argument doesn't prove its opposite), "nobody can ever know," and accusing Sallow.
+
+### 26. The doors (`M3_LOGIC`)
+- First: from "all keyholders are masters" and "some signers are keyholders," exactly "some signers are masters" and its conversion follow.
+- Second: "some archivists don't carry fire" doesn't follow without "there is at least one archivist." The game states its convention: "all" carries no existence assumption, and older logic differed.
+- Third: Ines Vale is the one counterexample to "all masters read Old Asteran; this person reads it; so this person is a master."
+- Fourth: only "someone has entered" (not the circular conclusion) makes "all who entered are masters" give "some master entered."
+
+## Mission 4: The Truth Vaults
+
+### 27. Voss: "Had we been warned, there'd be a warning in our files. There is none. So we weren't." (`m4.c.2`)
+- **Form:** modus tollens, valid. **False premise:** the Fire Warden's letter is in the files, with Voss's note "Noted. The order stands."
+- **Penalized:** calling it affirming the consequent (the hall cheers the wrong name).
+
+### 28. Voss: "An order stands only if the council approves it; fourteen was approved; so it was sound." (`m4.c.3`)
+- **Flaws:** approval is necessary, not sufficient; "sound" slides from lawful to safe.
+- **Evidence:** minutes (forty orders approved in one vote, "read by title only"): strong. The warden's letter is partial: one authority set against another.
+
+### 29. Voss: "If the orders work, there's a surplus; there is one; so they work." (`m4.c.4`)
+- **Affirming the consequent.** Year-book: 120 of the 160-crown surplus is the year's Harbor Levy (consistent with Mission 2's 600 over five years), and the orders saved 40 (strong). Delivery accounts (order fourteen saved 18): partial.
+
+### 30. Penhallow: "Oil by the boilers would be dangerous; it wasn't there; so it wasn't dangerous." (`m4.c.5`)
+- **Denying the antecedent.** Warden's letter: strong (a stair carries fire upward and is the only way out). The order's "any dry space": partial.
+
+### 31. The conclusion (`m4.c.6`)
+- **Rewarded:** withdraw order fourteen, review the rest, and have the Treasurer answer for keeping it, while leaving the fire's cause open.
+- **Penalized:**
+  - blaming Voss for the fire (answering for an order isn't setting a fire)
+  - scrapping all forty orders (a hasty generalization from one)
+  - "lawful, so nobody's to blame"
+
+### 32. The Watch and the locks (`M4_LOGIC`)
+- "We are both liars": supposing Corra is truthful is contradictory, so she lies and Cobb is truthful.
+- Lock of If and Or: the cord hangs (disjunctive syllogism); the contrapositive follows; "sealed" doesn't (affirming the consequent).
+- Only If: needed isn't enough.
+- Inner doors: "which would your partner point to?" and "which would you point to?" both work. They're checked over all four cases (truth-teller or liar, either door).
+
+## Mission 5: The Grain Docks
+
+### 33. Garrow: "Twenty sacks checked, all sound; the grain is sound." (`m5.c.2`)
+- **Biased sample:** order nine checks the nearest stack.
+- **Evidence:** a fair sample drawn by lot in proportion (6 front / 8 middle / 6 back) found 2 moldy, both at the back: strong. The tally (all from stack one), Gorran's account (the back leans on a leaking wall) and the bakers dropping back-stack flour are partial.
+- **Penalized:** "check a thousand" (size doesn't fix where the sample was drawn).
+- **Limits:** a sample of twenty is an estimate; the text says another draw might find one or four.
+
+### 34. Bask: "In thirty of forty sour households the sour loaf was Vessari grain; ban it." (`m5.c.3`)
+- **Base rate, in matching units:** three loaves in four were Vessari grain, and three sour loaves in four were Vessari grain, which is exactly what you'd expect (Tide Mill ledger: strong). Gorran's damp wall is partial: a good alternative explanation that doesn't answer the count.
+- **Penalized:** the motive jab (he sells inland grain), even though the quay laughs.
+- **Limits:** no difference shown isn't "safe."
+
+### 35. Garrow: "Complaints halved after we dried the sacks; drying works." (`m5.c.4`)
+- **Post hoc, and a confound:** the bakers stopped buying back-stack flour the same week (partial).
+- **Fair test:** split by lot, baked alike, judged blind; 7 of 12 sour against 8 of 12, so no clear difference (strong). It's reported as a small test that can't rule out a small effect, and the game says drying may still help keep new grain dry.
+
+### 36. Recommendation (`m5.c.5`)
+- **Rewarded:** pull the back stacks, fix the wall, sample by lot, no ban.
+- **Penalized:** the ban; burning sound grain; "dry everything"; waiting.
+
+### 37. Puzzles (`M5_LOGIC`)
+- Fair sampling is judged by whether each part is drawn in proportion to its size; both by-lot methods are fair.
+- The ledger reading compares 30/40 with 0.75.
+- The fair test must supply a comparison, lots, blinding and equal treatment, with no flawed step.
+
+## Mission 6: The Academy Fire
+
+### 38. Mabry: "My log shows the oil was moved days before, and every lamp was out." (`m6.c.2`)
+- **Source reliability:** the ink runs over the scorch, so the log was written after the fire (strong). Eudora's account (she signed in at the ninth bell to move the oil, and all twelve jars were still there) is also strong.
+- **Partial:** the Warden's report, the night register, the lantern.
+- **Penalized:** "it's written down, so it's settled."
+
+### 39. Sallow: "The Clamor were at the gate that night; they burned it." (`m6.c.3`)
+- **Evidence:** the Night Watch log (crowd gone by the eighth bell, smoke at the tenth), kept by a man with no love for the Clamor: strong.
+- **Partial:** the glass blown outward (Sallow shifts to "they used the door"), and Hale's own roll (his record, which needs an independent check).
+- **Miss:** Eudora's certainty (fear isn't evidence).
+
+### 40. Mabry: "The archivist's lamp set it alight; mine were all out." (`m6.c.4`)
+- **Evidence:** the Steward's own lantern among the jars at the foot of the stair (strong: it answers "whose lamp"). The register and Eudora's account are partial: Ione signed out at the ninth and Eudora found smoke near the tenth, so Ione wasn't last, but that doesn't show what started it.
+
+### 41. Eudora: "A Clamor torch through that window. I am sure of it." (`m6.eudora.*`)
+- **Rewarded:**
+  - asking what would change her mind
+  - separating what she saw from what she concluded (lantern)
+  - showing her the glass and the Watch log together, which leads her to revise and say so publicly
+- **Penalized:** deferring because she was there. A blunt accusation of prejudice is flagged as being about her rather than the evidence.
+- **Fairness:** she is a careful thinker who was frightened. She revises, and models it.
+
+### 42. Conclusion and boards (`m6.c.5`, `M6_LOGIC`)
+- **Rewarded conclusion:** the fire began at the foot of the north stair, where the oil was stored against a warning. The Steward's lantern was there and his log was rewritten; nothing supports a Clamor torch. Accident or deliberate can't yet be told apart.
+- **Penalized:** arson by Mabry (no evidence of intent), "the Clamor," "an accident, nobody's to blame" (the storage and the rewritten log are someone's doing), and "we'll never know."
+- **Ione's board:** two reasons count as independent only when no two share an origin.
+- **The Warden's board:** both the lantern accident and a deliberate fire fit every observation.
+
+## Mission 7: The Common House
+
+### 43. Sallow: "The library is the city's memory; the drains are Lowmarket's affair; let Lowmarket pay." (`m7.c.2`)
+- **Grant the first half and separate the second.** Sabine on the hearth tax (Lowmarket's 900 hearths pay into the same purse): strong. The purse and the survey are partial.
+
+### 44. Hale's case for the drains, and the steelman (`m7.c.3`, `m7.c.3s`)
+- **Rewarded:** stating it at its strongest: an expert survey, lives against a year's delay, and years of broken promises. Hale: "Better than I made it."
+- **Penalized:** the straw man ("every crown for Lowmarket"), and the weak man ("he never liked the Academy").
+- **The answer (`m7.c.3b`):** both claims are true; which matters more is a value choice made in the open.
+
+### 45. Penhallow: "Borrow against next year and do everything." (`m7.c.4`)
+- **Hidden cost:** next year's purse is the same 1,200, so borrowing 700 at ten in the hundred leaves next year starting 770 down (published accounts: strong).
+
+### 46. Accountability and the recommendation (`m7.c.5`, `m7.c.6`)
+- **Accountability:** monthly public accounts and an Auditor answerable to the House.
+- **Defensible recommendations** (all fit the purse and pay in full):
+  - drains, wall and fire stores (the library waits)
+  - library and wall, with a reserve (the drains wait at a stated risk, which comes due in the epilogue)
+  - drains, wall and a start on the most fragile books
+- **Penalized:** "drains and library both" (1,350 from 1,200), and an even split that finishes nothing.
+- **The House carries a plan** only if the player stated Hale's case and the gallery is at 50 or more; otherwise "behind closed doors."
+- **Oren:** a promise made before weighing costs more when broken than an honest "I'm not sure."
+
+## Mission 8: The Last Council
+
+### 47. Hale's strongest criticism (`m8.c.2`)
+- **True, as Hale now states it:** year after year Lowmarket's repairs were put off, and the last time the money went to the Academy's library (the waterworks log). Ione's petition to open the Archive was refused.
+- **Rewarded:** granting it with the evidence yourself. **Penalized:** denial, and "Lowmarket never asked."
+
+### 48. "So the Academy should never be rebuilt." (`m8.c.3`)
+- **Doesn't follow:** a fault is a reason to change, not only to end. Eudora and Wyn's written plan, a Lowmarket door, is the third option (strong).
+- Showing the log or the petition here is a quiet miss (no penalty), because they support what was already granted.
+
+### 49. "Every master thinks like Sallow." (`m8.c.4`)
+- **Hasty generalization.** Counterexamples: Wyn, who refused twice to find against anyone without evidence, and Eudora's public correction.
+
+### 50. "Learning is a luxury for the hill." (`m8.c.5`)
+- **Lowmarket's own record this year** (Sabine): what checking things carefully did for it. The text depends on earlier outcomes.
+
+### 51. The Last Lesson (`M8_LOGIC`)
+- **From Hale's own premises** ("if shut, then serves only the hill"; "if only the hill, then not with Lowmarket's money"):
+  - follows: "if shut, then not with Lowmarket's money," and its contrapositive
+  - doesn't follow: "never rebuild"
+  - doesn't follow: "if open, then rebuild" (denying the antecedent)
+
+### 52. The recommendation and the vote (`m8.c.6`, `M8.verdict`)
+- **Rewarded:** rebuild with a Lowmarket door, and no money from Lowmarket's waterworks.
+- **Accepted as a value choice:** not rebuilding (it costs what the Academy could have been).
+- **Penalized:** "as it was," and "wait."
+- **Hale joins** if his criticism was granted and either Mission 7's steelman happened or the hill is with you (60 or more).

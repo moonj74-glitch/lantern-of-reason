@@ -82,7 +82,7 @@ with sync_playwright() as pw:
             ('new notes all earned, and only-if extended', all(k in S['notes'] for k in ['forms', 'consequent', 'antecedent', 'cases', 'onlyif'])),
             ('lantern caught the surplus argument', S0['flags'].get('heardSurplus') and any('somewhere else' in x for x in S0['notes'].get('consequent', []))),
             ('the cistern door stays shut', 'm4.cistern' in r.log()),
-            ('Eudora’s Treasury letter in the journal, earlier pages kept', 'two days before the fire' in pages.lower() and 'never delivered' in pages.lower()),
+            ('Eudora’s Treasury letter in the journal, earlier pages kept', 'the day before the fire' in pages.lower() and 'never delivered' in pages.lower()),
             ('order nine found (Mission 5 lead)', S0['flags'].get('order9')),
             ('finding: withdrawn, ending Read Aloud', S['flags'].get('finding') == 'withdrawn' and S['ending'] == 'withdrawn' and 'Read Aloud' in end),
             ('every Treasury argument answered', all(S['flags'].get(k) for k in ['warnedShown', 'approvalShown', 'surplusShown', 'dangerShown'])),

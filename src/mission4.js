@@ -23,8 +23,8 @@ Object.assign(CLUES, {
   v_minutes: { name: 'The council minutes', short: 'Economy orders one to forty approved in a single vote, "read by title only."',
     text: 'Minutes of the council session last spring: "Economy orders one to forty, presented by the Treasurer. Approved in a single vote, read by title only."',
     bears: [['"Approved, so sound"', 'approved without being read']] },
-  v_yearbook: { name: 'The Treasury year-book', short: 'Surplus 640 crowns: 600 moved in from the Harbor Levy; all forty economy orders together saved 40.',
-    text: 'The Treasury’s year-book for the year just closed: "Surplus: 640 crowns. Of which: 600 transferred from the Harbor Levy account to the general purse; savings from economy orders one to forty, 40."',
+  v_yearbook: { name: 'The Treasury year-book', short: 'Surplus 160 crowns: 120 of it this year’s Harbor Levy, moved into the general purse; all forty economy orders together saved 40.',
+    text: 'The Treasury’s year-book for the year just closed: "Surplus: 160 crowns. Of which: 120, the year’s Harbor Levy, transferred to the general purse; savings from economy orders one to forty, 40."',
     bears: [['"The orders produced the surplus"', 'most of it came from the levy']] },
   v_delivery: { name: 'The underclerk’s delivery accounts', short: 'Order fourteen cut winter deliveries from six to one, saving 18 crowns a year.',
     text: 'Underclerk Penhallow’s accounts: order fourteen cut winter deliveries of oil, coal and candles from six to one, saving 18 crowns a year.',
@@ -115,25 +115,25 @@ Object.assign(NODES, {
   'm4.cobb.1': { sp: 'cobb', t: 'Ask my sister. The Watch speaks one at a time.', end: true },
   'm4.corra.after': { sp: 'corra', t: 'The vaults are empty. Nothing in there worth reading.', next: 'm4.corra.o' },
   'm4.corra.o': { sp: 'oren', t: 'She’s the liar. So the vaults aren’t empty.', end: true },
-  'm4.cobb.after': { sp: 'cobb', t: 'The vaults are full of paper. Mind the two doors at the back: my sister and I trade places at every bell.', end: true },
+  'm4.cobb.after': { sp: 'cobb', t: 'The vaults are full of paper. Mind the two doors at the back. The clerks there wear hoods, and they won’t tell you their names.', end: true },
 
   /* locks and doors */
   'm4.lock1': { sp: 'lock', t: '"The Lock of If and Or." Brass dials under an inscription: choose every conclusion that must follow.', fx: () => G.openLogic('lockIf'), end: true },
   'm4.lock2': { sp: 'lock', t: '"The Lock of Only If." Choose every conclusion that must follow.', fx: () => G.openLogic('lockOnly'), end: true },
-  'm4.inner': { sp: 'narr', t: 'Two plain doors, side by side. Carved between them: "One leads to the orders. One leads to the old cistern, and the cistern is full. Ask the Watch one question." Corra and Cobb have followed you down the corridor. They trade places at every bell; you can’t tell which is which.', fx: () => G.openLogic('inner'), end: true },
+  'm4.inner': { sp: 'narr', t: 'Two plain doors, side by side. Carved between them: "One leads to the orders. One leads to the old cistern, and the cistern is full. Ask the Watch one question." Two hooded clerks of the Watch stand by the doors, one sworn each way. They won’t give their names, and you can’t tell which is which.', fx: () => G.openLogic('inner'), end: true },
   'm4.cistern': { sp: 'narr', t: 'Behind this door you can hear water moving. Not this one.', end: true },
 
   /* records */
   'm4.warden': { sp: 'register', t: 'FROM FIRE WARDEN ASHA BREDE, TO THE TREASURY: "Lamp oil must not be stored in any building that holds paper, least of all in a stair. A stair carries fire upward, and it is often the only way out." In the margin: "Noted. The order stands. V."', fx: () => G.clue('v_warden'), end: true },
   'm4.index': { sp: 'register', t: 'THE TREASURY FILE INDEX. Under "miscellaneous," the month order fourteen went out: "Brede, A., Fire Warden. One letter."', fx: () => G.clue('v_index'), end: true },
   'm4.minutes': { sp: 'register', t: 'COUNCIL MINUTES, last spring: "Economy orders one to forty, presented by the Treasurer. Approved in a single vote, read by title only."', fx: () => G.clue('v_minutes'), end: true },
-  'm4.year': { sp: 'register', t: 'THE TREASURY YEAR-BOOK, year just closed. "Surplus: 640 crowns. Of which: 600 transferred from the Harbor Levy account to the general purse; savings from economy orders one to forty, 40."', fx: () => G.clue('v_yearbook'), next: 'm4.year2' },
-  'm4.year2': { sp: 'oren', t: 'Six hundred from the Harbor Levy. The money Lowmarket’s waterworks never got. And all forty orders saved forty crowns.', end: true },
+  'm4.year': { sp: 'register', t: 'THE TREASURY YEAR-BOOK, year just closed. "Surplus: 160 crowns. Of which: 120, the year’s Harbor Levy, transferred to the general purse; savings from economy orders one to forty, 40."', fx: () => G.clue('v_yearbook'), next: 'm4.year2' },
+  'm4.year2': { sp: 'oren', t: () => 'A hundred and twenty from the Harbor Levy, the waterworks money' + (G.mh(2, 'levyShown') ? ', before the Market Court sent it back where it belonged' : ' Lowmarket never got') + '. And all forty orders together saved forty crowns.', end: true },
   'm4.order14': { sp: 'register', t: 'ECONOMY ORDER FOURTEEN. "To save on winter deliveries, each office shall store its winter supplies of lamp oil, coal and candles on site, in any dry space." Drafted: Penhallow, underclerk. Directed: Voss, Treasurer. Approved by the council in session.', fx: () => G.clue('v_order14'), end: true },
   'm4.order9': { sp: 'register', t: 'ECONOMY ORDER NINE. "Grain inspection at the Lowmarket Docks: one sack in a hundred, drawn from the nearest stack, to save on inspectors’ wages."', fx: () => G.set('order9'), next: 'm4.order9b' },
   'm4.order9b': { sp: 'oren', t: 'The nearest stack. What about the sacks at the back?', end: true },
   'm4.eudora': { sp: 'note', t: '"To the Treasury. Someone has stacked twelve jars of oil in my Archive’s north stair, on your order fourteen. I have asked the Steward to move them. With the Clamor’s people shouting at our gate every night, oil in a stair is an invitation. Eudora."', fx: () => G.set('vpageE'), next: 'm4.eudora2' },
-  'm4.eudora2': { sp: 'oren', t: 'She knew about the oil. Two days before the fire. And she still thought the danger was the Clamor.', end: true },
+  'm4.eudora2': { sp: 'oren', t: 'She knew about the oil. The day before the fire. And she still thought the danger was the Clamor.', end: true },
   'm4.exit': { sp: 'oren', t: 'Not while the Audit still has to sit.', end: true },
   'm4.oren.order': { sp: 'oren', t: '"Noted. The order stands." He was warned, and he kept it.', end: true },
 
@@ -165,7 +165,7 @@ Object.assign(NODES, {
   'm4.c.3m': { sp: 'you', crowd: true, t: 'The minutes for that session: forty economy orders approved in one vote, "read by title only." The council approved order fourteen without reading it. Approval made it lawful. It said nothing about whether it was safe.', next: 'm4.c.3r' },
   'm4.c.3r': { sp: 'quist', crowd: true, t: 'Approval is required. It is not a safety inspection. Noted.', fx: () => G.set('approvalShown'), next: 'm4.c.4' },
 
-  'm4.c.4': { sp: 'voss', crowd: true, t: 'And the orders work. If they work, the Treasury shows a surplus. This year it shows six hundred and forty crowns, the first in a decade. They work, and they should stand.',
+  'm4.c.4': { sp: 'voss', crowd: true, t: 'And the orders work. If they work, the Treasury shows a surplus. This year it shows a hundred and sixty crowns, the first in a decade. They work, and they should stand.',
     ch: [
       { id: 'show', present: true },
       { id: 'consequent', t: 'A surplus is what you’d see if they worked. It’s also what you’d see if money came from somewhere else.', go: 'm4.c.5', fx: () => { G.crowd(3); G.note('consequent', 'At the Audit, Treasurer Voss: if the orders work, there’s a surplus; there is one; so they work. A surplus could have another source.'); },
@@ -173,9 +173,9 @@ Object.assign(NODES, {
       { id: 'praise', t: 'Then the orders earned their keep.', go: 'm4.c.5', fx: () => G.crowd(2),
         why: { tone: 'bad', t: 'If they worked, there would be a surplus; a surplus doesn’t show they worked. Money can come from more than one place.' } },
     ] },
-  'm4.c.4y': { sp: 'you', crowd: true, t: 'Your own year-book: six hundred of the six hundred and forty came from the Harbor Levy, moved into the general purse. All forty economy orders together saved forty crowns.', next: 'm4.c.4r' },
+  'm4.c.4y': { sp: 'you', crowd: true, t: 'Your own year-book: a hundred and twenty of the hundred and sixty is the year’s Harbor Levy, moved into the general purse. All forty economy orders together saved forty crowns.', next: 'm4.c.4r' },
   'm4.c.4r': { sp: 'voss', crowd: true, t: '...The orders saved money. Forty crowns is money.', next: 'm4.c.4q' },
-  'm4.c.4q': { sp: 'quist', crowd: true, t: 'It is. It is not six hundred and forty.', fx: () => G.set('surplusShown'), next: 'm4.c.5' },
+  'm4.c.4q': { sp: 'quist', crowd: true, t: 'It is. It is not a hundred and sixty.', fx: () => G.set('surplusShown'), next: 'm4.c.5' },
 
   'm4.c.5': { sp: 'penhallow', crowd: true, t: 'If I may. If the oil had been stored in a cellar, by the boilers, it would have been dangerous. I said so when I drafted it. It wasn’t by the boilers. So it wasn’t dangerous.',
     ch: [
@@ -185,7 +185,7 @@ Object.assign(NODES, {
       { id: 'accept', t: 'That’s fair. The boilers would have been worse.', go: 'm4.c.6',
         why: { tone: 'bad', t: 'Maybe the boilers would have been worse. That doesn’t make the stair safe. "If P then Q; not P; so not Q" doesn’t follow.' } },
     ] },
-  'm4.c.5w': { sp: 'you', crowd: true, t: 'The Fire Warden’s letter: no oil in any building that holds paper, least of all in a stair, because a stair carries fire upward and is often the only way out. The oil wasn’t by the boilers. It was in the Archive’s only stair.', next: 'm4.c.5r' },
+  'm4.c.5w': { sp: 'you', crowd: true, t: 'The Fire Warden’s letter: no oil in any building that holds paper, least of all in a stair, because a stair carries fire upward and is often the only way out. The oil wasn’t by the boilers. It was in the Archive’s north stair.', next: 'm4.c.5r' },
   'm4.c.5r': { sp: 'penhallow', crowd: true, t: '...I didn’t know there was a letter.', fx: () => G.set('dangerShown'), next: 'm4.c.6' },
 
   'm4.c.6': { key: true, sp: 'quist', crowd: true, t: 'The Audit has heard the Treasury. What does the student conclude?',
@@ -193,11 +193,11 @@ Object.assign(NODES, {
       { id: 'proportion', t: () => M4.conclusionLine(), go: 'm4.c.rule',
         fx: () => { G.set('concl', 'proportion'); G.crowd(6); G.trust(1); G.note('proportion', 'At the Audit you asked for what the records supported: withdraw order fourteen, review the rest for safety, and have the Treasurer answer for it. You left the cause of the fire open.'); },
         why: { tone: 'good', t: 'You asked for what the records support, and named what they don’t settle. A bad order is a fault; it isn’t yet the cause of a fire.' } },
-      { id: 'arson', t: 'Treasurer Voss is to blame for the Archive fire.', go: 'm4.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(5); G.trust(-1); },
+      { id: 'arson', t: () => M4.bits() + 'He kept an order he was warned against, and the Archive burned. Treasurer Voss is to blame for the Archive fire.', go: 'm4.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(5); G.trust(-1); },
         why: { tone: 'bad', t: 'You showed he kept an order after a warning. Whether the oil started the fire, and how, is still open. Answering for an order isn’t the same as setting a fire.' } },
-      { id: 'all', t: 'Every economy order should be scrapped.', go: 'm4.c.rule', fx: () => { G.set('concl', 'all'); G.crowd(5); },
+      { id: 'all', t: () => M4.bits() + 'If one order was this careless, they all were. Scrap every economy order, today.', go: 'm4.c.rule', fx: () => { G.set('concl', 'all'); G.crowd(5); },
         why: { tone: 'bad', t: 'You examined one order of forty. It failed a safety check; the others haven’t had one. Review them all, yes. Condemning all forty on one example is a hasty generalization.' } },
-      { id: 'legal', t: 'The order was lawful. Nobody is to blame.', go: 'm4.c.rule', fx: () => { G.set('concl', 'legal'); G.trust(-1); },
+      { id: 'legal', t: 'The council approved order fourteen in session, and the Treasury followed the rules for it. The order was lawful, so nobody is to blame for what happened.', go: 'm4.c.rule', fx: () => { G.set('concl', 'legal'); G.trust(-1); },
         why: { tone: 'bad', t: 'Lawful only means it was properly approved. The question was whether it was safe, and who kept it after being told it wasn’t.' } },
     ] },
   'm4.c.rule': { sp: 'quist', crowd: true, t: () => M4.rule(), next: 'm4.c.after' },
@@ -250,7 +250,7 @@ Object.assign(PRESENT, {
     claim: 'Treasurer Voss: if the orders work, the Treasury shows a surplus; it shows one; so they work.',
     retort: { sp: 'voss', t: 'That says nothing about the surplus.' },
     ok: {
-      v_yearbook: { tier: 'strong', go: 'm4.c.4y', fx: () => { G.crowd(8); G.trust(1); G.note('consequent', 'At the Audit: if the orders work, there’s a surplus; there is one; so they work. The Treasury’s own year-book showed 600 of the 640 crowns came from the Harbor Levy.'); },
+      v_yearbook: { tier: 'strong', go: 'm4.c.4y', fx: () => { G.crowd(8); G.trust(1); G.note('consequent', 'At the Audit: if the orders work, there’s a surplus; there is one; so they work. The Treasury’s own year-book showed 120 of the 160 crowns came from the Harbor Levy.'); },
         why: { tone: 'good', t: 'His "if" ran from orders to surplus. You showed where the surplus actually came from.' } },
       v_delivery: { tier: 'partial', fx: () => G.crowd(3), say: 'Order fourteen saved eighteen crowns a year. The underclerk’s own accounts.',
         reply: { sp: 'voss', t: 'One order of forty. The surplus is the whole.' },
@@ -268,7 +268,7 @@ Object.assign(PRESENT, {
     claim: 'Underclerk Penhallow: oil by the boilers would be dangerous; it wasn’t by the boilers; so it wasn’t dangerous.',
     retort: { sp: 'penhallow', t: 'I... don’t see what that has to do with danger.' },
     ok: {
-      v_warden: { tier: 'strong', go: 'm4.c.5w', fx: () => { G.crowd(8); G.trust(1); G.note('antecedent', 'Underclerk Penhallow: oil by the boilers would be dangerous; it wasn’t there; so it wasn’t dangerous. The Fire Warden’s letter named another danger: a stair, the only way out.'); },
+      v_warden: { tier: 'strong', go: 'm4.c.5w', fx: () => { G.crowd(8); G.trust(1); G.note('antecedent', 'Underclerk Penhallow: oil by the boilers would be dangerous; it wasn’t there; so it wasn’t dangerous. The Fire Warden’s letter named another danger: a stair, which carries fire upward and is often the only way out.'); },
         why: { tone: 'good', t: 'He showed one dangerous place. You showed another, from a warden who said so before any of it happened.' } },
       v_order14: { tier: 'partial', fx: () => G.crowd(3), say: 'Your order said "any dry space." It never ruled out paper, or a stair.',
         reply: { sp: 'penhallow', t: 'A dry space is safe from damp, at least.' },
@@ -313,18 +313,18 @@ const M4_LOGIC = {
     statements: [
       { id: 'a', t: 'If the vault is open, both keys were turned.', f: vI(vS('O'), vS('K')), why: 'Follows: that is what "only if" says. Turning both keys is needed, so an open vault means it happened.' },
       { id: 'b', t: 'If both keys are turned, the vault opens.', f: vI(vS('K'), vS('O')), why: 'Doesn’t follow: needed isn’t enough. Both keys might be turned and the vault stay shut, if it needs something else too.' },
-      { id: 'c', t: 'If both keys aren’t turned, the vault stays shut.', f: vI(vN(vS('K')), vN(vS('O'))), why: 'Follows: without what’s needed, it can’t open.' },
-      { id: 'd', t: 'If the vault stays shut, both keys weren’t turned.', f: vI(vN(vS('O')), vN(vS('K'))), why: 'Doesn’t follow: it could stay shut with both keys turned, for some other reason.' },
+      { id: 'c', t: 'If the keys aren’t both turned, the vault stays shut.', f: vI(vN(vS('K')), vN(vS('O'))), why: 'Follows: without what’s needed, it can’t open.' },
+      { id: 'd', t: 'If the vault stays shut, the keys weren’t both turned.', f: vI(vN(vS('O')), vN(vS('K'))), why: 'Doesn’t follow: it could stay shut with both keys turned, for some other reason.' },
     ],
     done() { lgDone('lockOnly'); G.note('onlyif', 'The Lock of Only If: "opens only if both keys are turned" makes the keys needed, not enough. Turned keys don’t guarantee an open vault.'); } },
   inner: { type: 'question', title: 'The Inner Doors', oneEach: true,
-    intro: 'One door leads to the orders, the other to the flooded cistern. One clerk tells the truth and one lies, and you can’t tell which is which. You may ask one clerk one question. Choose every question that would tell you the right door, whichever clerk you ask.',
+    intro: 'One door leads to the orders, the other to the flooded cistern. Of the two hooded clerks, one tells the truth and one lies, and you can’t tell which is which. You may ask one clerk one question. Choose every question that would tell you the right door, whichever clerk you ask.',
     statements: [
       { id: 'a', t: '"Is the west door the way to the orders?"', q: 'isW', why: 'Doesn’t work: the truth-teller says yes when it is, the liar says yes when it isn’t. A yes could mean either.' },
       { id: 'b', t: '"Are you the one who tells the truth?"', q: 'amTrue', why: 'Doesn’t work: both say yes. The liar has to.' },
       { id: 'c', t: '"If I asked your partner which door leads to the orders, which would they point to?"', q: 'otherPoints', why: 'Works: either way, you hear the wrong door. The truth-teller truly reports the liar’s wrong answer; the liar falsely reports the truth-teller’s right one. Take the other door.' },
       { id: 'd', t: '"If I asked you which door leads to the orders, which would you point to?"', q: 'youPoint', why: 'Works: the truth-teller points right. The liar would point wrong, and lies about that, so points right too. Go where they point.' },
-      { id: 'e', t: '"Does your partner tell the truth?"', q: 'otherTrue', why: 'Doesn’t work for the doors: it tells you who is who, and you’ve used your one question.' },
+      { id: 'e', t: '"Does your partner tell the truth?"', q: 'otherTrue', why: 'Doesn’t work: both say no. The truth-teller’s partner lies, and the liar falsely says the same. You learn nothing about the doors.' },
     ],
     yes: 'Works', no: 'Doesn’t work', checkLabel: 'Ask', solvedLine: 'Exactly the questions that work, whoever you ask.', tooFew: 'Every question you chose works. Another one does too.',
     opened: 'You ask. Whichever clerk you asked, the answer sends you to the east door. It opens on shelves of the Treasury’s orders.', goLabel: 'Into the Order Vault',
@@ -337,7 +337,7 @@ const M4 = {
   introLast: 'Go down to the vaults',
   get intro() {
     return [
-      G.mh(3, 'finding') === 'open' ? 'The Inquiry asked the Treasury to answer for council economy order fourteen. The council’s Audit Committee agreed to look, in the Treasury’s own vaults under the council hall.'
+      G.mh(3, 'finding') === 'open' ? 'The Inquiry asked the Treasury to answer for the council order that put the oil in the Archive’s stair. The council’s Audit Committee agreed to look, in the Treasury’s own vaults under the council hall.'
         : 'Ione wrote to the council herself: twelve jars of oil had been stored in the Archive’s stair on a council order. The council’s Audit Committee agreed to look, in the Treasury’s own vaults under the council hall.',
       'Treasurer Voss keeps the vaults. Their doors are older than the council: locks that open only for sound reasoning, and two clerks of the Liar’s Watch, one sworn to speak truly and one sworn to speak falsely.',
       'Auditor Maren Quist will hear the Treasury at the evening bell. You have until then to find the order, and what it cost.',
@@ -405,7 +405,7 @@ const M4 = {
     if (!lgOpen('watch')) return 'The Watch guards the inner door. Talk to Corra, on the left. Then suppose each answer in turn, and see which one survives.';
     if (!lgOpen('lockIf')) return 'The left vault’s lock is the Lock of If and Or. Choose what must follow, and nothing that only might.';
     if (!lgOpen('lockOnly')) return 'The right vault: the Lock of Only If. Is "only if" a condition that’s needed, or one that’s enough?';
-    if (!lgOpen('inner')) return 'Two plain doors at the back, and one question. Which questions give a useful answer whether you ask the truth-teller or the liar?';
+    if (!lgOpen('inner')) return 'Two plain doors at the back, two hooded clerks, and one question. Which questions give a useful answer whether you ask the truth-teller or the liar?';
     if (!(vh('v_warden') && vh('v_minutes') && vh('v_yearbook') && vh('v_order14'))) return 'Read everything in the vaults: the letters, the minutes, the year-book, and order fourteen itself.';
     if (!vh('v_delivery')) return 'The underclerk by the east wall drafted the orders. Ask him what fourteen saved.';
     return 'I think we’re ready. Tell Auditor Quist when you want the Audit to sit.';
@@ -422,14 +422,20 @@ const M4 = {
   },
   pages(fl = vf) {
     const out = [];
-    if (fl('vpageE')) out.push({ lbl: 'In the Treasury’s files, two days before the fire', t: 'To the Treasury. Someone has stacked twelve jars of oil in my Archive’s north stair, on your order fourteen. I have asked the Steward to move them. With the Clamor’s people shouting at our gate every night, oil in a stair is an invitation. Eudora.' });
+    if (fl('vpageE')) out.push({ lbl: 'In the Treasury’s files, the day before the fire', t: 'To the Treasury. Someone has stacked twelve jars of oil in my Archive’s north stair, on your order fourteen. I have asked the Steward to move them. With the Clamor’s people shouting at our gate every night, oil in a stair is an invitation. Eudora.' });
     return out;
+  },
+  bits() {
+    const b = [];
+    if (vh('v_warden')) b.push('the Treasury was warned before order fourteen went out');
+    if (vh('v_minutes')) b.push('the council approved it unread');
+    return b.length ? listJoin(b).replace(/^./, (c) => c.toUpperCase()) + '. ' : '';
   },
   conclusionLine() {
     const bits = [];
     if (vh('v_warden')) bits.push('the Treasury was warned before order fourteen went out, and kept it');
     if (vh('v_minutes')) bits.push('the council approved it unread');
-    if (vh('v_yearbook')) bits.push('the surplus came from the Harbor Levy, not the orders');
+    if (vh('v_yearbook')) bits.push('most of the surplus came from the Harbor Levy, not the orders');
     return (bits.length ? listJoin(bits).replace(/^./, (c) => c.toUpperCase()) + '. ' : 'The Treasury hasn’t shown order fourteen was safe. ') +
       'Withdraw order fourteen and review the other orders for safety' + (vh('v_warden') ? ', and let the Treasurer answer for keeping it after the warning' : '') +
       '. Whether the oil started the fire is a question this Audit can’t settle.';
@@ -437,7 +443,7 @@ const M4 = {
   verdict() {
     const exposed = ['warnedShown', 'approvalShown', 'surplusShown', 'dangerShown'].filter(vf).length;
     const c = vf('concl');
-    if (exposed === 0) return { finding: 'stands', line: 'The Treasury’s arguments stand unanswered. The economy orders stand, order fourteen with them.' };
+    if (exposed === 0) return { finding: 'stands', line: 'The Treasury’s arguments were questioned, but nothing was shown against them. The economy orders stand, order fourteen with them.' };
     if (c === 'proportion' && exposed >= 3 && vh('v_warden')) return { finding: 'withdrawn', line: 'Order fourteen is withdrawn. Every economy order goes back to the council for a safety review, and the Treasurer will answer to the full council for keeping order fourteen after the Fire Warden’s warning.' };
     return { finding: 'quiet', line: 'Order fourteen is withdrawn. The other orders stand' + (c === 'arson' ? '. The Audit notes that a bad order is not a set fire, and makes no finding about the fire.' : c === 'all' ? '. The Audit won’t scrap forty orders on the evidence of one.' : '.') };
   },
@@ -455,7 +461,7 @@ const M4 = {
     else if (f === 'quiet') L.push('Order fourteen is gone, quietly. Order nine still stands: the Grain Docks check one sack in a hundred, from the front of the nearest stack.');
     else L.push('The economy orders stand. Down in Lowmarket, people say the bread has gone sour.');
     if (vf('sabineTalked')) L.push('Sabine has started a new page in her ledger: bread.');
-    if (vf('vpageE')) L.push('Eudora’s letter to the Treasury sits in your journal. She knew about the oil two days before the fire.');
+    if (vf('vpageE')) L.push('Eudora’s letter to the Treasury sits in your journal. She knew about the oil the day before the fire.');
     return L.join(' ');
   },
   orenClosing() {
@@ -470,7 +476,7 @@ const M4 = {
   endInfo() {
     const E = { withdrawn: ['Read Aloud', 'Order fourteen is withdrawn, and the other orders go back to be read.'],
       quiet: ['Quietly Withdrawn', 'One order is gone. Nobody has asked why it was kept.'],
-      stands: ['The Orders Stand', 'The Treasury’s arguments went unanswered.'] }[M4.ending()];
+      stands: ['The Orders Stand', 'Nothing was shown against the Treasury’s arguments.'] }[M4.ending()];
     const L = [];
     L.push('The Audit’s finding: ' + M4.verdict().line);
     L.push('You concluded: ' + ({ proportion: 'withdraw the order, review the rest, and leave the fire’s cause open', arson: 'Voss was to blame for the fire', all: 'scrap every economy order', legal: 'the order was lawful, so nobody was to blame' }[vf('concl')] || 'nothing') + '.');
