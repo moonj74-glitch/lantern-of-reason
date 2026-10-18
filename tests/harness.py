@@ -3,7 +3,9 @@ import json, time, pathlib, sys
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-URL = (ROOT / 'dist/lantern-of-reason/index.html').as_uri()
+import os
+# LR_BUILD points a long run at a frozen copy of the build, so a rebuild mid-run can't change what is being tested
+URL = pathlib.Path(os.environ['LR_BUILD']).resolve().as_uri() if os.environ.get('LR_BUILD') else (ROOT / 'dist/lantern-of-reason/index.html').as_uri()
 SHOTS = ROOT / 'tests/shots'; SHOTS.mkdir(exist_ok=True)
 
 
@@ -159,6 +161,48 @@ class Run:
             if expect is None or expect in newlog:
                 return newlog
         raise AssertionError(f'{self.name}: never reached node {expect} at {ent}; log tail {self.log()[-6:]}')
+
+    def logic(self, pid, picks, wrong=None):
+        """At an open door/lock/board puzzle: optionally a wrong attempt first, then the right one; close it. Returns the wrong-attempt message."""
+        cls = self.js("() => document.querySelector('#modal').className")
+        assert 'logic' in cls, f'{self.name}: puzzle {pid} not open ({cls})'
+        multi = self.js(f"() => window.__LR.multi('{pid}')")
+        msg = ''
+        if multi:
+            if wrong:
+                for o in wrong: self.click(f'.opts .choice[data-o="{o}"]')
+                self.click('#lgCheck'); self.page.wait_for_timeout(80); msg = self.page.inner_text('#modalBody .pmsg')
+                for o in wrong: self.click(f'.opts .choice[data-o="{o}"]')
+            for o in picks: self.click(f'.opts .choice[data-o="{o}"]')
+            self.click('#lgCheck')
+        else:
+            if wrong:
+                self.click(f'.opts .choice[data-o="{wrong[0]}"]'); self.page.wait_for_timeout(80); msg = self.page.inner_text('#modalBody .pmsg')
+            self.click(f'.opts .choice[data-o="{picks[0]}"]')
+        self.page.wait_for_timeout(120)
+        self.click('#lgDone'); self.page.wait_for_timeout(250); self.settle()
+        return msg
+
+    def end_state(self):
+        self.page.wait_for_timeout(900)
+        S = self.js('() => window.__LR.S')
+        end = self.page.inner_text('#endBody') if self.js('() => window.__LR.screen') == 'end' else ''
+        return S, end
+
+    def court_until(self, stop_node, plan, timeout=60):
+        """Walk into the hearing already started by the plan and play until stop_node is on screen (for mid-hearing reloads)."""
+        self.plan = plan
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            s = self.dstate()
+            if s['open'] and s['id'] == stop_node: return True
+            if s['open'] and s['typing']: self.click('#dlgText')
+            elif s['open'] and s['ch']:
+                v = self.plan[s['id']]; c = v.pop(0) if isinstance(v, list) else v; self.choose(c, s['id'])
+            elif s['open'] and s['next']: self.click('#dlgNext')
+            elif not s['open'] and not self.js('() => window.__LR.walking()'): self.click('#talkBtn')
+            self.page.wait_for_timeout(60)
+        return False
 
     def S(self, expr):
         return self.js(f'() => {{ const S = window.__LR.S; return {expr}; }}')

@@ -1123,6 +1123,9 @@ function drawBuilding(g, b) {
   if (b.kind === 'guild') { roof = '#7a5a2e'; wall = '#d8c49a'; door = '#4a3520'; }
   if (b.kind === 'books') { roof = '#6b4a72'; wall = '#eadfc8'; door = '#5a3a2a'; }
   if (b.kind === 'customs') { roof = '#5d6670'; wall = '#cfc7b6'; door = '#3d444c'; }
+  if (b.kind === 'granary') { roof = '#8a6a3a'; wall = '#d8c8a0'; door = '#5a4026'; }
+  if (b.kind === 'mill') { roof = '#5a6a4a'; wall = '#e0d4b8'; door = '#4a3a26'; }
+  if (b.kind === 'bakers') { roof = '#a8553a'; wall = '#f0e2c4'; door = '#6a3a22'; }
   const roofH = h - T;
   g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(px + 4, py + h, w, 5);
   g.fillStyle = wall; g.fillRect(px, py + roofH, w, T);
@@ -1690,7 +1693,7 @@ window.__LR = {
   walkTo(id) { const e = allEnts().find((x) => x.id === id); if (!e) return false; return walkToTile(0, 0, e); },
   walking() { return !!path; }, near() { const t = nearestTarget(); return t ? t.id : null; },
   pos() { return [Math.floor(S.x / T), Math.floor((S.y - 4) / T), S.map]; },
-  walkTile(x, y) { return walkToTile(x, y, null); }, lantern() { return lantern; }, mod() { return MOD(); },
+  walkTile(x, y) { return walkToTile(x, y, null); }, lantern() { return lantern; }, mod() { return MOD(); }, multi(id) { return LOGIC.multi(MOD().logic[id]); },
   evidence() { return G.evidence(); },
   ents() { return allEnts().filter((e) => e.map === S.map && !e.nointer && entExists(e) && !(e.hidden && revealed(e) < 0.5)).map((e) => e.id); },
   hiddenEnts() { return allEnts().filter((e) => e.map === S.map && e.hidden && entExists(e)).map((e) => e.id); },

@@ -107,7 +107,11 @@ const KK = {
   },
 };
 /* whether an item in a door/lock puzzle is right, by type; the engine and tests/check_content.js both use this */
-LOGIC.multi = (P) => P.type === 'follows' || P.type === 'question';
+LOGIC.multi = (P) => ['follows', 'question', 'sample', 'design'].includes(P.type);
+/* sample: a way of choosing is fair when every part of the whole is drawn in proportion to its size */
+LOGIC.fairDraw = (pop, draw) => { const tp = Object.values(pop).reduce((a, b) => a + b, 0), td = Object.values(draw).reduce((a, b) => a + b, 0); return Object.keys(pop).every((k) => Math.abs((draw[k] || 0) / td - pop[k] / tp) < 0.01); };
+/* rate: compare an observed share with the share you'd expect anyway (the base rate) */
+LOGIC.rateClaim = (P) => { const d = P.observed.n / P.observed.of - P.base; return Math.abs(d) <= 0.05 ? 'same' : d > 0 ? 'worse' : 'better'; };
 LOGIC.items = (P) => P.statements || P.cards || P.options;
 LOGIC.right = (P, it) => {
   const sys = P.sys === 'prop' ? PROP : LOGIC, fs = (L) => L.map((x) => x.f);
@@ -116,6 +120,9 @@ LOGIC.right = (P, it) => {
   if (P.type === 'missing') return !it.circular && sys.valid(P.terms, fs(P.premises).concat([it.f]), P.conclusion.f);
   if (P.type === 'who') return KK.consistent(P, it.assign);
   if (P.type === 'question') return KK.works(it.q);
+  if (P.type === 'sample') return LOGIC.fairDraw(P.population, it.draw);
+  if (P.type === 'rate') return it.claim === LOGIC.rateClaim(P);
+  if (P.type === 'design') return !it.flaw && (it.adds || []).length > 0;
   throw new Error('unknown puzzle type ' + P.type);
 };
 

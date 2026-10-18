@@ -5,8 +5,8 @@ const src = ['content.js'].concat(MFILES).map((f) => fs.readFileSync('src/' + f,
 const eng = fs.readFileSync('src/engine.js', 'utf8');
 global.window = {};
 global.G = { has: () => false, f: () => false, evidence: () => 'thin', picked: () => false, hasNote: () => false, m1: () => false, m1picked: () => false, mh: () => false, S: { history: {}, lg: {} }, purse: () => 0 };
-eval(src + '\n;global.__C = { NODES, PRESENT, CLUES, CLUE_ORDER, NOTES, NOTE_ORDER, LEDGER, MODS, LOGIC, PROP, KK };' + (src.includes('const MISSIONS') ? 'global.__C.MISSIONS = MISSIONS;' : ''));
-const { NODES, PRESENT, CLUES, CLUE_ORDER, NOTES, NOTE_ORDER, LEDGER, MODS, LOGIC, PROP, KK } = global.__C;
+eval(src + '\n;global.__C = { NODES, PRESENT, CLUES, CLUE_ORDER, NOTES, NOTE_ORDER, LEDGER, MODS, LOGIC, PROP, KK, GRAIN: typeof GRAIN !== "undefined" ? GRAIN : undefined };' + (src.includes('const MISSIONS') ? 'global.__C.MISSIONS = MISSIONS;' : ''));
+const { NODES, PRESENT, CLUES, CLUE_ORDER, NOTES, NOTE_ORDER, LEDGER, MODS, LOGIC, PROP, KK } = global.__C; const GRAIN_ = global.__C.GRAIN;
 const problems = [];
 const ids = new Set(Object.keys(NODES));
 const dyn = new Set(['dock.idle', 'oren.rev', 'm2.wb', 'm2.bid', 'm3.lg']); // built at runtime, or a journal place-name prefix
@@ -63,7 +63,8 @@ for (const M of Object.values(MODS)) for (const [id, P] of Object.entries(M.logi
   const items = LOGIC.items(P), ok = items.map((it) => LOGIC.right(P, it)), fs_ = (L) => L.map((x) => x.f);
   const sys = P.sys === 'prop' ? PROP : null;
   if (P.premises) { const consistent = sys ? PROP.sat(P.terms, fs_(P.premises)) : LOGIC.worlds(P.terms, LOGIC.consts(fs_(P.premises))).some((w) => fs_(P.premises).every((x) => LOGIC.holds(x, w, P.terms))); if (!consistent) problems.push(id + ': premises can never all be true'); }
-  const yesRe = { follows: /^Follows/, question: /^Works/ }[P.type] || /^Yes/;
+  const yesRe = { follows: /^Follows/, question: /^Works/, sample: /^Fair/, design: /^Needed/ }[P.type] || /^Yes/;
+  if (P.type === 'design') { const got = new Set(items.filter((it, i) => ok[i]).flatMap((it) => it.adds)); for (const n of P.needs) if (!got.has(n)) problems.push(id + ': the right steps never supply ' + n); }
   items.forEach((it, i) => { if (ok[i] !== yesRe.test(it.why)) problems.push(`${id} ${it.id}: evaluator says ${ok[i] ? 'right' : 'wrong'}, the text says otherwise`); });
   if (LOGIC.multi(P)) { if (!ok.some(Boolean) || ok.every(Boolean)) problems.push(id + ': needs both right and wrong items'); }
   else if (ok.filter(Boolean).length !== 1) problems.push(id + ': must have exactly one right answer, has ' + ok.filter(Boolean).length);
@@ -72,6 +73,17 @@ for (const M of Object.values(MODS)) for (const [id, P] of Object.entries(M.logi
   if (P.type === 'missing') { if ((sys || LOGIC).valid(P.terms, fs_(P.premises), P.conclusion.f)) problems.push(id + ': already valid without a missing premise'); for (const o of P.options) if (o.circular && JSON.stringify(o.f) !== JSON.stringify(P.conclusion.f)) problems.push(`${id} ${o.id}: marked circular but isn't the conclusion`); }
   if (P.type === 'who' && KK.solutions(P).length !== 1) problems.push(id + ': the speakers’ statements must fix exactly one answer, they fix ' + KK.solutions(P).length);
   if (P.note ? !NOTES[P.note[0]] : typeof P.done !== 'function') problems.push(id + ': bad note');
+}
+// Mission 5 numbers: the granary, the sour count, the sample and the week-later count must agree with the script
+if (typeof GRAIN_ !== 'undefined') {
+  const st = GRAIN_.stacks, sacks = st.front.sacks + st.middle.sacks + st.back.sacks, moldy = st.front.moldy + st.middle.moldy + st.back.moldy;
+  if (sacks !== 2000 || moldy !== 220 || st.front.moldy !== 0 || st.middle.moldy !== 40 || st.back.moldy !== 180) problems.push('granary numbers changed: update the week-later text');
+  if (Math.abs(moldy / sacks - 1 / 9) > 0.005) problems.push('granary moldy rate is not about one in nine');
+  if (GRAIN_.sour.n / GRAIN_.sour.of !== GRAIN_.vessariShare) problems.push('the sour count should match the Vessari share exactly');
+  if (!LOGIC.fairDraw({ front: st.front.sacks, middle: st.middle.sacks, back: st.back.sacks }, { front: GRAIN_.sample.front, middle: GRAIN_.sample.middle, back: GRAIN_.sample.back })) problems.push('the fair sample is not proportional');
+  if (GRAIN_.sample.moldy !== GRAIN_.sample.moldyBack || GRAIN_.sample.front + GRAIN_.sample.middle + GRAIN_.sample.back !== 20) problems.push('sample text: twenty sacks, both moldy from the back');
+  const exp = GRAIN_.sample.back * st.back.moldy / st.back.sacks + GRAIN_.sample.middle * st.middle.moldy / st.middle.sacks; if (Math.abs(exp - GRAIN_.sample.moldy) > 1) problems.push('sample result far from what the granary would give: expected ' + exp);
+  const w = MODS[5].weekLater.toString(); if (!/220 of 2,000/.test(w) || !/40 in the middle, 180 at the back/.test(w)) problems.push('week-later count text does not match GRAIN');
 }
 // each mission's clues: present in its own PRESENT pools only
 for (const M of Object.values(MODS)) for (const cl of M.clueOrder || []) if (!CLUES[cl]) problems.push('mission ' + M.n + ' unknown clue ' + cl);
