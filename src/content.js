@@ -107,7 +107,7 @@ const KK = {
   },
 };
 /* whether an item in a door/lock puzzle is right, by type; the engine and tests/check_content.js both use this */
-LOGIC.multi = (P) => ['follows', 'question', 'sample', 'design'].includes(P.type);
+LOGIC.multi = (P) => ['follows', 'question', 'sample', 'design', 'sources', 'fits'].includes(P.type);
 /* sample: a way of choosing is fair when every part of the whole is drawn in proportion to its size */
 LOGIC.fairDraw = (pop, draw) => { const tp = Object.values(pop).reduce((a, b) => a + b, 0), td = Object.values(draw).reduce((a, b) => a + b, 0); return Object.keys(pop).every((k) => Math.abs((draw[k] || 0) / td - pop[k] / tp) < 0.01); };
 /* rate: compare an observed share with the share you'd expect anyway (the base rate) */
@@ -123,6 +123,10 @@ LOGIC.right = (P, it) => {
   if (P.type === 'sample') return LOGIC.fairDraw(P.population, it.draw);
   if (P.type === 'rate') return it.claim === LOGIC.rateClaim(P);
   if (P.type === 'design') return !it.flaw && (it.adds || []).length > 0;
+  /* sources: two reasons count as independent only when no two of them share an origin */
+  if (P.type === 'sources') return it.origins.length >= 2 && new Set(it.origins).size === it.origins.length;
+  /* fits: an account stands while nothing observed contradicts it */
+  if (P.type === 'fits') return !(it.contradicts || []).length;
   throw new Error('unknown puzzle type ' + P.type);
 };
 

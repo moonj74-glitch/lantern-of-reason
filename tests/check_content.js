@@ -63,7 +63,8 @@ for (const M of Object.values(MODS)) for (const [id, P] of Object.entries(M.logi
   const items = LOGIC.items(P), ok = items.map((it) => LOGIC.right(P, it)), fs_ = (L) => L.map((x) => x.f);
   const sys = P.sys === 'prop' ? PROP : null;
   if (P.premises) { const consistent = sys ? PROP.sat(P.terms, fs_(P.premises)) : LOGIC.worlds(P.terms, LOGIC.consts(fs_(P.premises))).some((w) => fs_(P.premises).every((x) => LOGIC.holds(x, w, P.terms))); if (!consistent) problems.push(id + ': premises can never all be true'); }
-  const yesRe = { follows: /^Follows/, question: /^Works/, sample: /^Fair/, design: /^Needed/ }[P.type] || /^Yes/;
+  const yesRe = { follows: /^Follows/, question: /^Works/, sample: /^Fair/, design: /^Needed/, sources: /^Independent/, fits: /^Fits/ }[P.type] || /^Yes/;
+  if (P.type === 'fits') for (const it of items) for (const o of it.contradicts) if (!P.observations[o]) problems.push(id + ' ' + it.id + ': contradicts unknown observation ' + o);
   if (P.type === 'design') { const got = new Set(items.filter((it, i) => ok[i]).flatMap((it) => it.adds)); for (const n of P.needs) if (!got.has(n)) problems.push(id + ': the right steps never supply ' + n); }
   items.forEach((it, i) => { if (ok[i] !== yesRe.test(it.why)) problems.push(`${id} ${it.id}: evaluator says ${ok[i] ? 'right' : 'wrong'}, the text says otherwise`); });
   if (LOGIC.multi(P)) { if (!ok.some(Boolean) || ok.every(Boolean)) problems.push(id + ': needs both right and wrong items'); }
