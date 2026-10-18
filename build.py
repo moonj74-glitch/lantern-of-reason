@@ -2,7 +2,7 @@ import pathlib, re
 src = pathlib.Path('src')
 html = (src/'index.html').read_text()
 css = (src/'style.css').read_text()
-js = '\n'.join((src/f).read_text() for f in ['content.js', 'mission2.js', 'engine.js'])
+js = '\n'.join((src/f).read_text() for f in ['content.js', 'mission2.js', 'mission3.js', 'engine.js'])
 assert '</script' not in js.lower()
 html = html.replace('/*CSS*/', css, 1).replace('/*JS*/', js, 1)
 out = pathlib.Path('dist/lantern-of-reason'); out.mkdir(parents=True, exist_ok=True)

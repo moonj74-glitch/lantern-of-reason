@@ -1,4 +1,5 @@
-"""Randomized playtester. Usage: python3 tests/monkey.py SEED [max_steps]
+"""Randomized playtester. Usage: python3 tests/monkey.py SEED [max_steps] [start_mission]
+With start_mission > 1 it jumps there after the opening, with a random record of earlier missions.
 Plays with random choices, random wandering, menus, puzzles, and random reloads.
 Fails on: page errors, console warnings/errors (e.g. a missing dialogue node), out-of-range values,
 a dialogue that can't be advanced, or never reaching the end screen."""
@@ -6,7 +7,7 @@ import sys, random, time, json; sys.path.insert(0, 'tests')
 from harness import *
 from playwright.sync_api import TimeoutError as PWTimeout
 
-seed = int(sys.argv[1]); max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 5000
+seed = int(sys.argv[1]); max_steps = int(sys.argv[2]) if len(sys.argv) > 2 else 5000; start_m = int(sys.argv[3]) if len(sys.argv) > 3 else 1
 rng = random.Random(seed)
 V = {'problems': [], 'reloads': 0, 'last': None, 'same': 0, 'races': 0}
 
@@ -30,8 +31,17 @@ def step(r, s, steps):
     V['same'] = V['same'] + 1 if sig == V['last'] else 0; V['last'] = sig
     if V['same'] > 40 and s['dlg']:
         pr.append(f'dialogue stuck at {s["D"]} choices={s["ch"]} next={s["next"]}'); return 'stop'
-    if s['screen'] == 'end' and r.page.locator('#endNext').count() and rng.random() < 0.75 and V.get('m2', 0) == 0:
-        V['m2'] = 1; r.click('#endNext'); r.page.wait_for_timeout(300); return   # carry on into Mission 2
+    if s['screen'] == 'end' and r.page.locator('#endNext').count() and rng.random() < 0.75 and V.get('next', 0) < 2:
+        V['next'] = V.get('next', 0) + 1; r.click('#endNext'); r.page.wait_for_timeout(300); return   # carry on into the next mission
+    if start_m > 1 and not V.get('jumped') and s['screen'] == 'world' and not s['dlg'] and not s['modal'] and s['S']:
+        V['jumped'] = 1
+        pick = lambda *xs: rng.choice(xs)
+        hist = {'m1': {'flags': {'proposal': pick('act', 'precaution', 'cautious', 'overclaim', 'overreach', 'wait'), 'votePassed': pick(True, False), 'rebuild': pick('repair', 'board', 'academy'),
+                                 'invoice': pick(True, False), 'page': pick(True, False), 'halePromised': pick(True, False)}, 'clues': [], 'ending': pick('clear', 'careful', 'long', 'divided'), 'trust': rng.randrange(0, 11), 'picked': {}},
+                'm2': {'flags': {'ruling': pick('guild', 'crew', 'filters', 'crewLib'), 'thirdShown': pick(True, False), 'm2letter': pick(True, False), 'oilLead': pick(True, False)},
+                       'clues': [], 'ending': pick('kept', 'costly', 'vague', 'stopgap'), 'trust': rng.randrange(0, 11), 'picked': {}}}
+        hist = {k: v for k, v in hist.items() if int(k[1:]) < start_m}
+        r.js("(a) => window.__LR.begin(a.n, a.hist, {})", {'n': start_m, 'hist': hist}); r.page.wait_for_timeout(500); return
     if s['screen'] == 'end':
         # a finished game must survive a reload
         r.page.reload(); r.page.wait_for_timeout(400); V['reloads'] += 1
@@ -65,6 +75,12 @@ def step(r, s, steps):
             r.click('#openLedgerBtn'); r.page.wait_for_timeout(60); return
         if 'puzzle' in m:
             if r.page.locator('#goIn').count(): r.click('#goIn')
+            elif r.page.locator('#lgDone').count(): r.click('#lgDone')
+            elif 'logic' in m:
+                o = r.page.locator('.opts .choice:not([disabled])'); x = rng.random()
+                if x < 0.1: r.click('#modalClose')
+                elif r.page.locator('#lgCheck').count() and x < 0.4: r.click('#lgCheck')
+                elif o.count(): o.nth(rng.randrange(o.count())).click(timeout=1500)
             elif r.page.locator('#wbDone').count(): r.click('#wbDone')
             elif 'workbench' in m:
                 o = r.page.locator('.opts .choice:not([disabled])')
@@ -112,6 +128,7 @@ def step(r, s, steps):
         if s['S']['map'] == 'station' and rng.random() < 0.25: target = 'exit'
         elif late and 'hale' in ents and rng.random() < 0.5: target = 'hale'
         elif late and 'tessaly' in ents and rng.random() < 0.5: target = 'tessaly'
+        elif late and 'wyn' in ents and rng.random() < 0.5: target = 'wyn'
         else:
             pool = ents + hidden; target = rng.choice(pool) if pool else None
         if target:
@@ -147,7 +164,7 @@ with sync_playwright() as pw:
     other = [w for w in warns if 'missing node' not in w]
     checks = [('reached the ending', end), ('no missing dialogue nodes', not missing), ('no console warnings/errors', not other), ('no invariant problems', not V['problems'])]
     fl = (S or {}).get('flags', {})
-    print(f'seed {seed} device {dev} steps {steps} reloads {V["reloads"]} click-races {V["races"]} {time.time()-t0:.0f}s mission={S and S.get("mission")} ending={S and S.get("ending")} m1ending={S and (S.get("history") or {}).get("m1", {}).get("ending")} proposal={fl.get("proposal")} rec={fl.get("rec")} ruling={fl.get("ruling")} clues={S and len(S["clueOrder"])}')
+    print(f'seed {seed} device {dev} steps {steps} reloads {V["reloads"]} click-races {V["races"]} {time.time()-t0:.0f}s mission={S and S.get("mission")} ending={S and S.get("ending")} m1ending={S and (S.get("history") or {}).get("m1", {}).get("ending")} proposal={fl.get("proposal")} rec={fl.get("rec")} ruling={fl.get("ruling")} finding={fl.get("finding")} doors={len([1 for v in ((S or {}).get("lg") or {}).values() if v])} clues={S and len(S["clueOrder"])}')
     for p in V['problems'] + missing[:5] + other[:5]: print('   ', p[:300])
     ok = report(r, checks)
     r.close()

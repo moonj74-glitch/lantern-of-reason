@@ -802,10 +802,10 @@ const M2 = {
     if (qf('oilLead') || qhas('q_oil') || qf('owlsQ')) L.push([qhas('q_oil') && qf('m2letter'), 'Optional: the Academy fire.']);
     return L;
   },
-  pages() {
+  pages(fl = qf) {
     const out = [];
-    if (qf('inesPage')) out.push({ lbl: 'From Ines Vale’s letters', t: 'A definition is a promise about how you will use a word. Hold people to their definitions, and hold yourself to yours.' });
-    if (qf('m2letter')) out.push({ lbl: 'Behind a stone at Vale Books, never delivered', t: 'Ines, if anything happens to me, don’t let them settle it by who was there, or by who everyone suspects. The records are in the Temple, behind the doors that open only for sound conclusions. My student knows the way, or will. E.' });
+    if (fl('inesPage')) out.push({ lbl: 'From Ines Vale’s letters', t: 'A definition is a promise about how you will use a word. Hold people to their definitions, and hold yourself to yours.' });
+    if (fl('m2letter')) out.push({ lbl: 'Behind a stone at Vale Books, never delivered', t: 'Ines, if anything happens to me, don’t let them settle it by who was there, or by who everyone suspects. The records are in the Temple, behind the doors that open only for sound conclusions. My student knows the way, or will. E.' });
     return out;
   },
   /* the court's ruling: it can go against your recommendation */

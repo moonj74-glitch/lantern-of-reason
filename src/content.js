@@ -21,6 +21,47 @@ const SPEAKERS = {
   note:    { n: "Eudora's notebook", c: '#f3dfa8' },
 };
 
+/* ---------- Exact categorical logic (used by the Temple's doors and by tests/check_content.js) ----------
+   A world says which regions of the terms' Venn diagram are occupied, and which region each named individual is in.
+   Statements: {all:[A,B]} {no:[A,B]} {some:[A,B]} {somenot:[A,B]} {is:[c,A]} {isnot:[c,A]} {exists:[A]}.
+   Universal statements carry no existence assumption; existence must be stated (exists / some / is). */
+const LOGIC = {
+  worlds(terms, consts) {
+    const k = terms.length, R = 1 << k, out = [];
+    for (let occ = 0; occ < (1 << R); occ++) {
+      const regs = []; for (let r = 0; r < R; r++) if (occ & (1 << r)) regs.push(r);
+      const assign = (i, acc) => { if (i === consts.length) { out.push({ occ, at: Object.assign({}, acc) }); return; } for (const r of regs) { acc[consts[i]] = r; assign(i + 1, acc); } };
+      if (!consts.length || regs.length) assign(0, {});
+    }
+    return out;
+  },
+  holds(st, w, terms) {
+    const bit = (t) => 1 << terms.indexOf(t); const R = 1 << terms.length;
+    const any = (pred) => { for (let r = 0; r < R; r++) if ((w.occ & (1 << r)) && pred(r)) return true; return false; };
+    const inT = (r, t) => !!(r & bit(t));
+    if (st.all) return !any((r) => inT(r, st.all[0]) && !inT(r, st.all[1]));
+    if (st.no) return !any((r) => inT(r, st.no[0]) && inT(r, st.no[1]));
+    if (st.some) return any((r) => inT(r, st.some[0]) && inT(r, st.some[1]));
+    if (st.somenot) return any((r) => inT(r, st.somenot[0]) && !inT(r, st.somenot[1]));
+    if (st.exists) return any((r) => inT(r, st.exists[0]));
+    if (st.is) return inT(w.at[st.is[0]], st.is[1]);
+    if (st.isnot) return !inT(w.at[st.isnot[0]], st.isnot[1]);
+    throw new Error('bad statement');
+  },
+  consts(sts) { const c = new Set(); for (const s of sts) { if (s.is) c.add(s.is[0]); if (s.isnot) c.add(s.isnot[0]); } return [...c]; },
+  /* true when every world that makes all premises true makes the conclusion true */
+  valid(terms, premises, conclusion) {
+    const W = LOGIC.worlds(terms, LOGIC.consts(premises.concat([conclusion])));
+    return W.every((w) => !premises.every((p) => LOGIC.holds(p, w, terms)) || LOGIC.holds(conclusion, w, terms));
+  },
+  /* an individual (its terms) is a counterexample to "all A are B; x is B; so x is A"-style forms when, placed in a world, premises hold and the conclusion fails */
+  counter(terms, premises, conclusion, constName, memberOf) {
+    let r = 0; for (const t of memberOf) r |= 1 << terms.indexOf(t);
+    const W = LOGIC.worlds(terms, LOGIC.consts(premises.concat([conclusion]))).filter((w) => w.at[constName] === r);
+    return W.some((w) => premises.every((p) => LOGIC.holds(p, w, terms)) && !LOGIC.holds(conclusion, w, terms));
+  },
+};
+
 /* Missions after the first register themselves here: MODS[n] = { n, map, start, clueOrder, ents, court, hint(), ... } (see mission2.js). */
 const MODS = {};
 
