@@ -87,9 +87,12 @@ Object.assign(NODES, {
   /* Master Sallow */
   'm3.sallow.1': { sp: 'sallow', t: 'The student advocate. I’ll save you the trouble: the argument against Ione is airtight. Everyone in the Archive that night had the chance. She was there. She had a grievance. I have read the Archive’s records myself.',
     fx: () => G.set('metSallow'), next: 'm3.sallow.hub' },
-  'm3.sallow.hub': { sp: 'sallow', t: 'Well?',
+  'm3.sallow.hub': { sp: 'sallow', t: 'My case is airtight. Well?',
+    lantern: { words: ['airtight'], note: '"Airtight" could mean the steps hold, so the conclusion follows if the premises are true. Or it could mean the premises are true. Those are different claims.' },
     ch: [
-      { id: 'airtight', t: 'Airtight meaning valid, or meaning true?', go: 'm3.sallow.a', if: () => !tf('sallowAir') },
+      { id: 'airtight', lan: true, t: 'Airtight meaning valid, or meaning true?', go: 'm3.sallow.a', if: () => !tf('sallowAir'),
+        fx: () => G.note('valid', 'Master Sallow called his case "airtight." You asked whether he meant valid (the steps hold) or true (the premises are). They’re separate questions.'),
+        why: { tone: 'good', t: 'That’s the question Wyn asks of every argument. A case can hold together and still rest on something false.' } },
       { id: 'records', t: 'When did you read the records?', go: 'm3.sallow.r', if: () => !tf('sallowRecords') },
       { id: 'leave', t: 'We’ll see at the Inquiry.', go: null },
     ] },

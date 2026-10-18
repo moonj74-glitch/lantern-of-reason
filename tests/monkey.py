@@ -111,6 +111,8 @@ def step(r, s, steps):
         if s['lan'] and rng.random() < 0.3: r.click('#lanternBtnD'); return
         if rng.random() < 0.02: r.click('#menuBtn'); return   # open settings mid-conversation
         enabled = [c['id'] for c in s['ch'] if not c['dis']]
+        if s['D'] and str(s['D'].get('id', '')).endswith('.confirm') and 'no' in enabled and steps < max_steps * 0.4 and rng.random() < 0.85:
+            r.click('#dlgChoices button[data-cid="no"]'); r.page.wait_for_timeout(30); return   # explore before the hearing starts
         if enabled:
             r.click(f'#dlgChoices button[data-cid="{rng.choice(enabled)}"]'); r.page.wait_for_timeout(30); return
         if s['ch']: pr.append(f'all choices disabled at {s["D"]}'); return 'stop'
@@ -129,6 +131,7 @@ def step(r, s, steps):
         elif late and 'hale' in ents and rng.random() < 0.5: target = 'hale'
         elif late and 'tessaly' in ents and rng.random() < 0.5: target = 'tessaly'
         elif late and 'wyn' in ents and rng.random() < 0.5: target = 'wyn'
+        elif late and 'quist' in ents and rng.random() < 0.5: target = 'quist'
         else:
             pool = ents + hidden; target = rng.choice(pool) if pool else None
         if target:

@@ -1269,7 +1269,7 @@ function drawEnt(g, e, t) {
     case 'tdoor': {
       if (e.isOpen()) { g.fillStyle = '#2a231d'; g.fillRect(px + 2, py, 28, T); g.fillStyle = '#6b4f34'; g.fillRect(px, py, 3, T); g.fillRect(px + 29, py, 3, T); break; }
       g.fillStyle = '#5a3f28'; g.fillRect(px + 1, py - 2, 30, T + 2); g.strokeStyle = '#3a2818'; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(px + 1 + i * 7.5, py - 2); g.lineTo(px + 1 + i * 7.5, py + T); g.stroke(); }
-      g.fillStyle = '#e0b45a'; g.font = 'bold 11px Georgia'; g.textAlign = 'center'; g.fillText(['I', 'II', 'III', 'IV'][+e.id.slice(-1) - 1], px + 16, py + 14);
+      const lab = e.label || ['I', 'II', 'III', 'IV'][+e.id.slice(-1) - 1] || ''; g.fillStyle = '#e0b45a'; g.font = 'bold ' + (lab.length > 2 ? 8 : 11) + 'px Georgia'; g.textAlign = 'center'; g.fillText(lab, px + 16, py + 14);
       g.fillStyle = '#c9a24a'; g.beginPath(); g.arc(px + 24, py + 22, 2, 0, 7); g.fill(); break; }
     case 'dust': {
       const a = revealed(e); if (a <= 0) break; g.globalAlpha = a * .85; g.fillStyle = 'rgba(214,204,180,.55)'; g.fillRect(px + 2, py + 4, 28, 24);
@@ -1381,7 +1381,7 @@ function setScreen(s) {
   document.body.classList.toggle('inworld', s === 'world');
 }
 function showTitle() {
-  setScreen('title');
+  setScreen('title'); titleSub();
   const sv = loadSave();
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').textContent = sv ? (sv.done ? 'See your ending' : 'Continue as ' + sv.name) : 'Continue';
@@ -1523,52 +1523,46 @@ function openWorkbench(id) {
   render();
 }
 
-/* Eudora's doors: categorical logic graded exactly by LOGIC (content.js), never by a hand-written key */
+/* logic doors and locks: graded exactly by LOGIC / PROP / KK (content.js), never by a hand-written key */
 function openLogic(id) {
-  const P = MOD().logic[id]; S.lgTry = S.lgTry || {}; let picked = new Set(); let msg = null; let solved = false; const tried = [];
-  const fs = (L) => L.map((x) => x.f);
-  const correctSet = () => new Set(P.statements.filter((st) => LOGIC.valid(P.terms, fs(P.premises), st.f)).map((st) => st.id));
-  const argHtml = () => '<div class="premises">' + P.premises.map((p, i) => '<p><b>' + (i + 1) + '.</b> ' + esc(p.t) + '</p>').join('') +
+  const P = MOD().logic[id]; S.lgTry = S.lgTry || {}; const picked = new Set(); let msg = null; let solved = false; const tried = [];
+  const items = LOGIC.items(P), multi = LOGIC.multi(P), yes = P.yes || 'Follows', no = P.no || 'Doesn’t follow';
+  const argHtml = () => (P.premises ? '<div class="premises">' + P.premises.map((p, i) => '<p><b>' + (i + 1) + '.</b> ' + esc(p.t) + '</p>').join('') +
     (P.type === 'missing' ? '<p class="gap"><b>' + (P.premises.length + 1) + '.</b> <i>?</i></p>' : '') +
-    (P.conclusion ? '<p class="concl"><b>So:</b> ' + esc(P.conclusion.t.replace(/^So,? /, '')) + '</p>' : '') + '</div>';
+    (P.conclusion ? '<p class="concl"><b>So:</b> ' + esc(P.conclusion.t.replace(/^So,? /, '')) + '</p>' : '') + '</div>' : '') +
+    (P.said ? '<div class="premises">' + P.said.map((x) => '<p><b>' + esc(x.who || x.by) + ':</b> “' + esc(x.t) + '”</p>').join('') + '</div>' : '');
   const success = (why, summary) => {
     solved = true; P.done(); SFX.door(); saveSoon();
-    openModal('<h2>' + esc(P.title) + '</h2>' + argHtml() + '<p class="pmsg good">' + esc(why) + '</p>' + (summary || '') + '<p class="sub">The door swings open.</p><button class="btn primary" id="lgDone">Go through</button>', 'puzzle logic');
+    openModal('<h2>' + esc(P.title) + '</h2>' + argHtml() + '<p class="pmsg good">' + esc(why) + '</p>' + (summary || '') + '<p class="sub">' + esc(P.opened || 'The door swings open.') + '</p><button class="btn primary" id="lgDone">' + esc(P.goLabel || 'Go through') + '</button>', 'puzzle logic');
     $('#lgDone').onclick = closeModal; if (!isTouch) $('#lgDone').focus({ preventScroll: true });
   };
-  const wrongMsg = (said, t) => { msg = { ok: false, t }; SFX.wrong(); S.lgTry[id] = (S.lgTry[id] || 0) + 1; logReflection('m3.lg', said, { tone: 'bad', t }); };
+  const wrongMsg = (said, t) => { msg = { ok: false, t }; SFX.wrong(); S.lgTry[id] = (S.lgTry[id] || 0) + 1; logReflection(MOD().prefix + 'lg', said, { tone: 'bad', t }); };
+  const label = (it) => it.t;
   const render = () => {
     if (solved) return;
-    let body = '';
-    if (P.type === 'follows') body = '<div class="opts">' + P.statements.map((st) => '<button class="choice tog' + (picked.has(st.id) ? ' on' : '') + '" aria-pressed="' + picked.has(st.id) + '" data-o="' + st.id + '"><span class="ct">' + esc(st.t) + '</span></button>').join('') + '</div><button class="btn primary" id="lgCheck">Try the door</button>';
-    else if (P.type === 'counter') body = '<div class="opts">' + P.cards.map((c) => '<button class="choice clue" data-o="' + c.id + '"' + (tried.includes(c.id) ? ' disabled' : '') + '><b>' + esc(c.t) + '</b><span>' + esc(c.d) + '</span></button>').join('') + '</div>';
-    else body = '<div class="opts">' + P.options.map((o) => '<button class="choice" data-o="' + o.id + '"' + (tried.includes(o.id) ? ' disabled' : '') + '><span class="ct">' + esc(o.t) + '</span></button>').join('') + '</div>';
-    openModal('<h2>' + esc(P.title) + '</h2><p class="sub">' + esc(P.intro) + '</p>' + argHtml() + body + (msg ? '<p class="pmsg ' + (msg.ok ? 'good' : 'bad') + '" role="status">' + esc(msg.t) + '</p>' : ''), 'puzzle logic');
+    let body;
+    if (multi) body = '<div class="opts">' + items.map((it) => '<button class="choice tog' + (picked.has(it.id) ? ' on' : '') + '" aria-pressed="' + picked.has(it.id) + '" data-o="' + it.id + '"><span class="ct">' + esc(label(it)) + '</span></button>').join('') + '</div><button class="btn primary" id="lgCheck">' + esc(P.checkLabel || 'Try the door') + '</button>';
+    else body = '<div class="opts">' + items.map((it) => '<button class="choice' + (it.d ? ' clue' : '') + '" data-o="' + it.id + '"' + (tried.includes(it.id) ? ' disabled' : '') + '>' + (it.d ? '<b>' + esc(it.t) + '</b><span>' + esc(it.d) + '</span>' : '<span class="ct">' + esc(it.t) + '</span>') + '</button>').join('') + '</div>';
+    openModal('<h2>' + esc(P.title) + '</h2><p class="sub">' + esc(P.intro) + '</p>' + argHtml() + (P.ask ? '<p class="lask">' + esc(P.ask) + '</p>' : '') + body + (msg ? '<p class="pmsg ' + (msg.ok ? 'good' : 'bad') + '" role="status">' + esc(msg.t) + '</p>' : ''), 'puzzle logic');
     document.querySelectorAll('#modalBody .opts .choice').forEach((b) => b.onclick = () => {
-      const k = b.dataset.o;
-      if (P.type === 'follows') { if (picked.has(k)) picked.delete(k); else picked.add(k); b.classList.toggle('on', picked.has(k)); b.setAttribute('aria-pressed', String(picked.has(k))); const pm = $('#modalBody .pmsg'); if (pm) pm.remove(); msg = null; return; }
-      if (P.type === 'counter') {
-        const c = P.cards.find((x) => x.id === k);
-        if (LOGIC.counter(P.terms, fs(P.premises), P.conclusion.f, P.name, c.in)) { logReflection('m3.lg', c.t, { tone: 'good', t: c.why }); return success(c.why); }
-        tried.push(k); wrongMsg(c.t, c.why); return render();
-      }
-      const o = P.options.find((x) => x.id === k);
-      if (!o.circular && LOGIC.valid(P.terms, fs(P.premises).concat([o.f]), P.conclusion.f)) { logReflection('m3.lg', o.t, { tone: 'good', t: o.why }); return success(o.why); }
-      tried.push(k); wrongMsg(o.t, o.why); render();
+      const k = b.dataset.o, it = items.find((x) => x.id === k);
+      if (multi) { if (picked.has(k)) picked.delete(k); else picked.add(k); b.classList.toggle('on', picked.has(k)); b.setAttribute('aria-pressed', String(picked.has(k))); const pm = $('#modalBody .pmsg'); if (pm) pm.remove(); msg = null; return; }
+      if (LOGIC.right(P, it)) { logReflection(MOD().prefix + 'lg', it.t, { tone: 'good', t: it.why }); return success(it.why); }
+      tried.push(k); wrongMsg(it.t, it.why); render();
     });
     const ck = $('#lgCheck');
     if (ck) ck.onclick = () => {
-      const want = correctSet();
-      const extra = P.statements.find((st) => picked.has(st.id) && !want.has(st.id));
-      const missing = P.statements.some((st) => want.has(st.id) && !picked.has(st.id));
+      const want = new Set(items.filter((it) => LOGIC.right(P, it)).map((it) => it.id));
+      const extra = items.find((it) => picked.has(it.id) && !want.has(it.id));
+      const missing = items.some((it) => want.has(it.id) && !picked.has(it.id));
       if (!extra && !missing) {
-        const sum = '<ul class="lgsum">' + P.statements.map((st) => '<li>' + (want.has(st.id) ? '<b>Follows:</b> ' : '<b>Doesn’t follow:</b> ') + esc(st.t) + '<br><span>' + esc(st.why) + '</span></li>').join('') + '</ul>';
-        logReflection('m3.lg', P.title, { tone: 'good', t: 'You chose exactly what follows: ' + P.statements.filter((st) => want.has(st.id)).map((st) => '“' + st.t + '”').join(' and ') + '.' });
-        return success('Exactly what follows, and nothing more.', sum);
+        const sum = '<ul class="lgsum">' + items.map((it) => '<li><b>' + esc(want.has(it.id) ? yes : no) + ':</b> ' + esc(it.t) + '<br><span>' + esc(it.why) + '</span></li>').join('') + '</ul>';
+        logReflection(MOD().prefix + 'lg', P.title, { tone: 'good', t: 'You chose exactly these: ' + items.filter((it) => want.has(it.id)).map((it) => '“' + it.t + '”').join(' and ') + '.' });
+        return success(P.solvedLine || 'Exactly what follows, and nothing more.', sum);
       }
       if (extra) wrongMsg(extra.t, extra.why);
-      else if (!picked.size) { msg = { ok: false, t: 'Choose the conclusions you think must follow first.' }; }
-      else wrongMsg('Too few chosen at ' + P.title, 'Everything you chose does follow, but something else must follow too. Read the premises together again.');
+      else if (!picked.size) { msg = { ok: false, t: 'Choose the ones you think are right first.' }; }
+      else wrongMsg('Too few chosen at ' + P.title, P.tooFew || 'Everything you chose does follow, but something else must follow too. Read the premises together again.');
       render();
     };
   };
@@ -1608,6 +1602,10 @@ function copyText(t) {
 }
 
 /* ---------------- wiring ---------------- */
+function titleSub() {
+  const n = Object.keys(MODS).length + 1, el = document.querySelector('.tsub'); if (!el) return;
+  el.textContent = n >= 8 ? 'A campaign in eight missions' : 'A campaign in eight missions \u00b7 Missions 1\u2013' + n + ' playable';
+}
 function wire() {
   window.addEventListener('keydown', (e) => {
     ac();

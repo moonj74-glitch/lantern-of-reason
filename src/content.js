@@ -62,6 +62,63 @@ const LOGIC = {
   },
 };
 
+/* ---------- Exact propositional logic (the Truth Vaults' locks) ----------
+   Formulas: {v:'P'} {not:F} {and:[F,G]} {or:[F,G]} (inclusive) {if:[F,G]} {iff:[F,G]}. Valid = true in every row of the truth table where the premises are. */
+const PROP = {
+  val(F, e) {
+    if (F.v) return !!e[F.v];
+    if (F.not) return !PROP.val(F.not, e);
+    if (F.and) return PROP.val(F.and[0], e) && PROP.val(F.and[1], e);
+    if (F.or) return PROP.val(F.or[0], e) || PROP.val(F.or[1], e);
+    if (F.if) return !PROP.val(F.if[0], e) || PROP.val(F.if[1], e);
+    if (F.iff) return PROP.val(F.iff[0], e) === PROP.val(F.iff[1], e);
+    throw new Error('bad formula');
+  },
+  rows(atoms) { const out = []; for (let m = 0; m < (1 << atoms.length); m++) { const e = {}; atoms.forEach((a, i) => { e[a] = !!(m & (1 << i)); }); out.push(e); } return out; },
+  valid(atoms, premises, concl) { return PROP.rows(atoms).every((e) => !premises.every((p) => PROP.val(p, e)) || PROP.val(concl, e)); },
+  sat(atoms, fs) { return PROP.rows(atoms).some((e) => fs.every((p) => PROP.val(p, e))); },
+};
+/* ---------- Truth-tellers and liars (the Liar's Watch), solved by trying every case ----------
+   A truth-teller's answer is the true answer; a liar's is the opposite one (yes/no, or the other of two doors). */
+const KK = {
+  /* who: which assignment of truth-teller (true) / liar (false) is consistent with what was said */
+  consistent(P, assign) {
+    if (P.oneEach && assign.filter(Boolean).length !== 1) return false;
+    return P.said.every((sd) => PROP.val(sd.f, Object.fromEntries(P.people.map((n, i) => [n, assign[i]]))) === assign[P.people.indexOf(sd.by)]);
+  },
+  solutions(P) { return PROP.rows(P.people).map((e) => P.people.map((n) => e[n])).filter((a) => KK.consistent(P, a)); },
+  /* question: asked one clerk (truth-teller or liar, unknown), two doors (W/E), one leads on. Does the answer always tell you which? */
+  answer(q, askedTrue, door) {
+    const other = (d) => (d === 'W' ? 'E' : 'W'), point = (truthful) => (truthful ? door : other(door));
+    let truth, kind = 'yn';
+    if (q === 'isW') truth = door === 'W';
+    else if (q === 'amTrue') truth = askedTrue;
+    else if (q === 'otherTrue') truth = !askedTrue;
+    else if (q === 'otherPoints') { truth = point(!askedTrue); kind = 'door'; }
+    else if (q === 'youPoint') { truth = point(askedTrue); kind = 'door'; }
+    else throw new Error('bad question');
+    if (askedTrue) return truth;
+    return kind === 'door' ? other(truth) : !truth;
+  },
+  works(q) {
+    const seen = {};
+    for (const t of [true, false]) for (const d of ['W', 'E']) { const a = String(KK.answer(q, t, d)); if (seen[a] && seen[a] !== d) return false; seen[a] = d; }
+    return true;
+  },
+};
+/* whether an item in a door/lock puzzle is right, by type; the engine and tests/check_content.js both use this */
+LOGIC.multi = (P) => P.type === 'follows' || P.type === 'question';
+LOGIC.items = (P) => P.statements || P.cards || P.options;
+LOGIC.right = (P, it) => {
+  const sys = P.sys === 'prop' ? PROP : LOGIC, fs = (L) => L.map((x) => x.f);
+  if (P.type === 'follows') return sys.valid(P.terms, fs(P.premises), it.f);
+  if (P.type === 'counter') return LOGIC.counter(P.terms, fs(P.premises), P.conclusion.f, P.name, it.in);
+  if (P.type === 'missing') return !it.circular && sys.valid(P.terms, fs(P.premises).concat([it.f]), P.conclusion.f);
+  if (P.type === 'who') return KK.consistent(P, it.assign);
+  if (P.type === 'question') return KK.works(it.q);
+  throw new Error('unknown puzzle type ' + P.type);
+};
+
 /* Missions after the first register themselves here: MODS[n] = { n, map, start, clueOrder, ents, court, hint(), ... } (see mission2.js). */
 const MODS = {};
 

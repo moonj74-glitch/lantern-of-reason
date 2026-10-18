@@ -67,7 +67,7 @@ with sync_playwright() as pw:
         r = Run('Q3A', pw=pw)
         boot(r, hist(M2_DONE, 8), {'bond': 2})
         trust0 = r.S('S.trust')
-        r.plan = {'m3.wyn.hub': ['records', 'leave'], 'm3.ione.hub': ['night', 'quarrel', 'leave'], 'm3.sallow.hub': ['airtight', 'records', 'leave'],
+        r.plan = {'m3.wyn.hub': ['records', 'leave'], 'm3.ione.hub': ['night', 'quarrel', 'leave'], 'm3.sallow.hub': ['LAN:airtight', 'records', 'leave'],
                   'm3.hesk.hub': ['rules', 'week', 'leave']}
         r.visit('wyn', 'm3.wyn.r'); r.visit('ione', 'm3.ione.q'); r.visit('sallow', 'm3.sallow.r'); r.visit('hesk', 'm3.hesk.w')
         locked = r.js("() => window.__LR.walkTile(3, 3)")
@@ -96,7 +96,7 @@ with sync_playwright() as pw:
             ('Hesk’s account unlocked by the Mission 2 oil lead', S0['clues'].get('t_hesk')),
             ('finding: open, ending A Door Left Open', S['flags'].get('finding') == 'open' and S['ending'] == 'open' and 'A Door Left Open' in end),
             ('premise, keys and Sallow all exposed', S['flags'].get('premiseBroken') and S['flags'].get('keysShown') and S['flags'].get('sallowCaught')),
-            ('honest about Mission 4', 'not in this build yet' in end and 'Go on to Mission 4' not in end),
+            ('offers Mission 4', 'Go on to Mission 4' in end),
             ('Missions 1 and 2 kept in the record', S['history']['m2']['ending'] == 'kept' and S['history']['m1']['ending'] == 'clear' and S['mission'] == 3),
             ('trust carried in and grew', trust0 >= 4 and S['trust'] > trust0),
             ('hall convinced', S['crowd'] >= 70),
