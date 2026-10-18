@@ -33,8 +33,8 @@ Build tested: `dist/lantern-of-reason/index.html`, sha256 `ca7af8186093a74d2df85
 **Tester fix (test change, not a game change):** with a start mission above 1, the tester used to start a new game 5% of the time on the title screen, which threw away the jump (seeds 53–56). It now always continues the save in that mode. Seeds 58–60 ran after the fix, on the same frozen build.
 
 **Seed 56:** not reproduced. Three reruns on the same frozen build:
-- The first, with 6,000 steps, was cut off by a test-driver crash (EPIPE). Incomplete.
-- The second (twice) was cut off by container restarts. Incomplete. Its progress lines show the original path restarting a new game around step 600, finishing Mission 1, and moving steadily through Mission 2 to step 1,500 (dialogue, position and story flags all changing).
+- The first (fixed tester, 6,000 steps) was cut off by a test-driver crash (EPIPE). Incomplete.
+- The second, run twice (fixed tester, and the original tester retracing the failing path), was cut off both times by container restarts. Incomplete. The retrace’s progress lines show the original path restarting a new game around step 600, finishing Mission 1, and moving steadily through Mission 2 to step 1,500 (dialogue, position and story flags all changing).
 - The third retrace of the original path passed: it took a slightly different path (the runs vary with timing) and reached Mission 1's ending at step 1,023.
 
 The most likely cause of the original failure is the tester, not the game. Mission 2's hearing opens only after both bids on the court board have been read. The game's hint system sends players there second, but the tester picks targets at random, and after its restart it had about 1,400 steps left in Mission 2. Not proven: a rare stall in Mission 2 can't be ruled out from these runs, though no page errors, missing nodes, stuck dialogue or out-of-range values were recorded in any of them.
