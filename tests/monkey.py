@@ -52,7 +52,7 @@ def step(r, s, steps):
         else: pr.append('finished game lost its ending after reload')
         return 'stop'
     if s['screen'] == 'title':
-        if s['cont'] and rng.random() < 0.95: r.click('#continueBtn')
+        if s['cont'] and (start_m > 1 or rng.random() < 0.95): r.click('#continueBtn')   # a run aimed at a later mission keeps its save
         else:
             r.click('#newBtn'); r.page.wait_for_timeout(100)
             r.page.fill('#nameIn', rng.choice(['Ari', 'Zoë', "O'Neil", 'Ana-María', 'X'])); r.click('#nameGo')
@@ -155,7 +155,9 @@ with sync_playwright() as pw:
     while steps < max_steps:
         steps += 1
         try:
-            if step(r, r.js(STATE_JS), steps) == 'stop': break
+            st0 = r.js(STATE_JS)
+            if steps % 500 == 0: print(f'step {steps}: screen={st0["screen"]} mission={r.js("() => window.__LR.S && window.__LR.S.mission")} D={st0["D"]} map={(st0["S"] or {}).get("map")} hearing={(st0["S"] or {}).get("hearing")}', flush=True)
+            if step(r, st0, steps) == 'stop': break
         except PWTimeout:
             V['races'] += 1
             if V['races'] > 80: V['problems'].append('too many click timeouts'); break

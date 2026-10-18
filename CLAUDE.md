@@ -138,7 +138,7 @@ Every argument, rewarded answer and feedback line must claim only what the in-st
 Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt what's right, push back where it's wrong, then implement the approved scope and rerun the tests. Deliver the game zip, the source zip and a handoff for GPT (what's implemented, what remains, claims checked and against which sources, tests that actually ran with seeds, unresolved findings, next mission, and the argument/evidence mappings and ledger data). Keep replies short and in plain language. Treat timed-out test runs as incomplete. Change a test's expectation only when the intended reasoning rule changed, and say so.
 ## Releases
 
-**v0.5.0 (2026-10-18), build checked by the suite below.** Test results are recorded in `notes/test-results-v0.5.0.md` at packaging.
+**v0.5.0 (2026-10-18)**, build sha256 `ca7af818…`. The content check and all 47 scripted tests pass, including the full eight-mission campaign run and the accessibility checks. Randomized seeds 51–55 and 57–60 pass. Seed 56 failed once (no ending within 2,500 steps), was not reproduced, and is probably the tester never reading Mission 2's two bids; see `notes/test-results-v0.5.0.md`. GPT has not yet reviewed it.
 
 ## Next steps
 
