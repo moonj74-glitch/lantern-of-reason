@@ -107,7 +107,7 @@ const KK = {
   },
 };
 /* whether an item in a door/lock puzzle is right, by type; the engine and tests/check_content.js both use this */
-LOGIC.multi = (P) => ['follows', 'question', 'sample', 'design', 'sources', 'fits'].includes(P.type);
+LOGIC.multi = (P) => ['follows', 'question', 'sample', 'design', 'sources', 'fits', 'budget'].includes(P.type);
 /* sample: a way of choosing is fair when every part of the whole is drawn in proportion to its size */
 LOGIC.fairDraw = (pop, draw) => { const tp = Object.values(pop).reduce((a, b) => a + b, 0), td = Object.values(draw).reduce((a, b) => a + b, 0); return Object.keys(pop).every((k) => Math.abs((draw[k] || 0) / td - pop[k] / tp) < 0.01); };
 /* rate: compare an observed share with the share you'd expect anyway (the base rate) */
@@ -127,6 +127,8 @@ LOGIC.right = (P, it) => {
   if (P.type === 'sources') return it.origins.length >= 2 && new Set(it.origins).size === it.origins.length;
   /* fits: an account stands while nothing observed contradicts it */
   if (P.type === 'fits') return !(it.contradicts || []).length;
+  /* budget: a package fits when it stays inside the purse and pays in full for everything it starts */
+  if (P.type === 'budget') { const a = it.alloc, sum = Object.values(a).reduce((x, y) => x + y, 0); return sum <= P.purse && Object.keys(a).every((k) => a[k] >= P.costs[k]); }
   throw new Error('unknown puzzle type ' + P.type);
 };
 
