@@ -197,6 +197,7 @@ class Run:
             s = self.dstate()
             if s['open'] and s['id'] == stop_node: return True
             if s['open'] and s['typing']: self.click('#dlgText')
+            elif s['open'] and '_cont' in [c['cid'] for c in s['ch']]: self.click('#dlgChoices button[data-cid="_cont"]')
             elif s['open'] and s['ch']:
                 v = self.plan[s['id']]; c = v.pop(0) if isinstance(v, list) else v; self.choose(c, s['id'])
             elif s['open'] and s['next']: self.click('#dlgNext')

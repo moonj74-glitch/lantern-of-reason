@@ -56,7 +56,7 @@ with sync_playwright() as pw:
             ('finding: answered, ending As Far As It Goes', S['flags'].get('finding') == 'answered' and S['ending'] == 'answered' and 'As Far As It Goes' in end),
             ('no arson finding, Ione cleared', 'no finding of arson' in end and 'clears Ione entirely' in end),
             ('Mission 7 set up', 'Common House' in end),
-            ('honest about Mission 7', 'not in this build yet' in end and 'Go on to Mission 7' not in end),
+            ('offers Mission 7', 'Go on to Mission 7' in end),
             ('trust and bond grew', S['trust'] > trust0 and S['bond'] > bond0),
             ('courtyard convinced', S['crowd'] >= 75),
         ]

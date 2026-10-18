@@ -51,7 +51,7 @@ with sync_playwright() as pw:
             ('finding: sound, ending An Honest Count', S['flags'].get('finding') == 'sound' and S['ending'] == 'sound' and 'An Honest Count' in end),
             ('the full count matches the script', '220 of 2,000' in end and 'had found two' in end),
             ('Mission 6 set up: Eudora alive', 'dated after the fire' in end.lower()),
-            ('honest about Mission 6', 'not in this build yet' in end and 'Go on to Mission 6' not in end),
+            ('offers Mission 6', 'Go on to Mission 6' in end),
             ('earlier missions kept', S['history']['m4']['ending'] == 'withdrawn' and S['mission'] == 5),
             ('trust carried in and grew', trust0 >= 5 and S['trust'] > trust0),
         ]

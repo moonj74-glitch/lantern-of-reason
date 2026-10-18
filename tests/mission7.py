@@ -50,7 +50,7 @@ with sync_playwright() as pw:
             ('finding: health, ending What It Costs', S['flags'].get('finding') == 'health' and 'What It Costs' in end),
             ('Oren feels it, but less for being told', S['bond'] == bond0 - 1),
             ('Mission 8 set up', 'Last Council' in end),
-            ('honest about Mission 8', 'not in this build yet' in end and 'Go on to Mission 8' not in end),
+            ('offers Mission 8', 'Go on to Mission 8' in end),
             ('trust grew', S['trust'] > trust0),
         ]
         print('trust', trust0, '->', S['trust'], 'bond', bond0, '->', S['bond'], 'crowd', S['crowd'])

@@ -86,7 +86,7 @@ with sync_playwright() as pw:
             ('order nine found (Mission 5 lead)', S0['flags'].get('order9')),
             ('finding: withdrawn, ending Read Aloud', S['flags'].get('finding') == 'withdrawn' and S['ending'] == 'withdrawn' and 'Read Aloud' in end),
             ('every Treasury argument answered', all(S['flags'].get(k) for k in ['warnedShown', 'approvalShown', 'surplusShown', 'dangerShown'])),
-            ('honest about Mission 5', 'not in this build yet' in end and 'Go on to Mission 5' not in end),
+            ('offers Mission 5', 'Go on to Mission 5' in end),
             ('Missions 1–3 kept in the record', S['history']['m3']['ending'] == 'open' and S['history']['m1']['ending'] == 'clear' and S['mission'] == 4),
             ('trust carried in and grew', trust0 >= 5 and S['trust'] > trust0),
             ('vault convinced', S['crowd'] >= 70),
