@@ -1,10 +1,12 @@
-"""Mission 2 playthroughs. Usage: python3 tests/mission2.py A|B|C|T|H
+"""Mission 2 playthroughs. Usage: python3 tests/mission2.py A|B|C|T|H|P
 A: thorough best route (every clue, workbench, both purchases, the fire threads) -> Promises in Writing
 B: weak reasoning, fair portrait denied, unfunded bid -> the court overrules you -> Sand and Hope
 C: Tamsin's crew without the levy; the library pays -> The Library Waits (Oren's cost)
 T: the real hand-off from Mission 1's end screen, reloads before and during Mission 2, a mid-hearing resume
-H: Hale admitted his error in Mission 1; a fair portrait owned; partial and crowd-pleasing evidence at the hearing"""
-import sys; sys.path.insert(0, 'tests')
+H: Hale admitted his error in Mission 1; a fair portrait owned; partial and crowd-pleasing evidence at the hearing
+P: the hearing's prerequisite, both bids read: with neither, with each one alone (guild first in one game, Marrow first in another),
+   with a reload between the two, and then both. Tessaly won't open the hearing and Oren keeps pointing at the board until both are read."""
+import sys, json; sys.path.insert(0, 'tests')
 from harness import *
 
 def boot(r, m1, extra):
@@ -25,6 +27,31 @@ def court_end(r):
     S = r.js('() => window.__LR.S')
     end = r.page.inner_text('#endBody') if r.js('() => window.__LR.screen') == 'end' else ''
     return S, end
+
+def court_state(r):
+    """Talk to Tessaly and note whether the hearing can be opened; back out without opening it."""
+    r.js("() => window.__LR.walkTo('tessaly')")
+    for _ in range(60):
+        r.page.wait_for_timeout(100)
+        if r.dstate()['open'] or not r.js('() => window.__LR.walking()'): break
+    r.page.wait_for_timeout(250)
+    if not r.dstate()['open']: r.click('#talkBtn'); r.page.wait_for_timeout(250)
+    seen = set()
+    for _ in range(40):
+        st = r.dstate()
+        if not st['open']: break
+        if st['typing']: r.click('#dlgText'); continue
+        cids = [c['cid'] for c in st['ch']]
+        if st['id'] == 'm2.tess.hub': seen.update(cids); r.click('#dlgChoices button[data-cid="leave"]'); continue
+        if cids: r.click(f'#dlgChoices button[data-cid="{cids[0] if cids[0] not in ("ready", "go") else "leave"}"]'); continue
+        r.click('#dlgNext'); r.page.wait_for_timeout(30)
+    r.settle()
+    return {'ready': 'ready' in seen, 'notyet': 'notyet' in seen, 'hint': r.js('() => window.__LR.hintTarget().at'),
+            'bids': r.js("() => [!!window.__LR.S.clues.q_lislebid, !!window.__LR.S.clues.q_marrowbid]"), 'hearing': r.js('() => !!window.__LR.S.hearing')}
+
+def read_bid(r, which_bid):
+    r.plan = {'m2.board': [which_bid, 'leave'] if which_bid else ['leave'], 'm2.bidL': 'back', 'm2.bidM': 'back'}
+    r.visit('courtboard', 'm2.bidL' if which_bid == 'guild' else 'm2.bidM' if which_bid == 'marrow' else 'm2.board')
 
 which = sys.argv[1]
 with sync_playwright() as pw:
@@ -151,7 +178,7 @@ with sync_playwright() as pw:
         c_mid = r.S('S.crowd')
         r.page.wait_for_timeout(600); r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(900)
         resumed = r.dstate()['id']; c_res = r.S('S.crowd')
-        checks = [('finished Mission 1 offers its ending', label == 'See your ending' and 'Go on to Mission 2' not in label),
+        checks = [('finished Mission 1 offers its ending, naming the mission', label.startswith('See your ending') and 'Mission 1' in label and 'Go on to Mission 2' not in label),
                   ('Mission 1 end screen leads on', 'Careful Watch' in endtxt),
                   ('Mission 2 intro plays', 'Ten days after the hearing' in intro),
                   ('Mission 2 starts with Mission 1 archived and notes kept', st == [2, 'quarter', 'careful', 1]),
@@ -178,6 +205,30 @@ with sync_playwright() as pw:
                   ('filters chosen and granted', S['flags'].get('ruling') == 'filters' and not S['flags'].get('overruled')),
                   ('ending Sand and Hope', S['ending'] == 'stopgap')]
         print('crowd', S['crowd'], 'trust', S['trust'])
+    elif which == 'P':
+        res = {}
+        for first, second in (('guild', 'marrow'), ('marrow', 'guild')):
+            r = Run('QP-' + first, pw=pw)
+            boot(r, {'proposal': 'act', 'votePassed': True}, {})
+            r.plan = {'m2.tess.1': None}
+            st0 = court_state(r)                      # neither bid
+            read_bid(r, first); st1 = court_state(r)  # one bid
+            r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(900); r.settle()
+            st2 = court_state(r)                      # still one bid after a reload
+            n_log = len(r.log()); read_bid(r, second); oren = 'm2.oren.bids' in r.log()[n_log:] or 'm2.oren.bids' in r.log()
+            st3 = court_state(r)                      # both
+            res[first] = (st0, st1, st2, st3, oren)
+            if first == 'guild': r_keep = r
+            else: r.close()
+        r = r_keep
+        g, m_ = res['guild'], res['marrow']
+        print(json.dumps(res)[:900])
+        checks = []
+        for k, (st0, st1, st2, st3, oren) in res.items():
+            checks += [(f'[{k} first] neither bid: no hearing, Oren points at the board', not st0['ready'] and st0['notyet'] and st0['hint'] == 'courtboard' and st0['bids'] == [False, False]),
+                       (f'[{k} first] one bid: still no hearing, still the board', not st1['ready'] and st1['hint'] == 'courtboard' and sum(st1['bids']) == 1),
+                       (f'[{k} first] reload between bids keeps the one bid, still no hearing', not st2['ready'] and st2['bids'] == st1['bids']),
+                       (f'[{k} first] both bids: Tessaly offers the hearing, Oren moves on, nothing opened yet', st3['ready'] and st3['hint'] != 'courtboard' and st3['bids'] == [True, True] and oren and not st3['hearing'])]
     ok = report(r, checks)
     r.close()
     sys.exit(0 if ok else 1)

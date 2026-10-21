@@ -9,7 +9,7 @@ def next_mission(r, n):
     assert f'Go on to Mission {n}' in end, f'no hand-off to Mission {n}'
     # a finished mission survives a reload before moving on
     r.page.reload(); r.page.wait_for_timeout(500)
-    assert r.page.inner_text('#continueBtn') == 'See your ending', 'finished mission lost its ending after reload'
+    assert r.page.inner_text('#continueBtn').startswith('See your ending'), 'finished mission lost its ending after reload'
     r.click('#continueBtn'); r.page.wait_for_timeout(400)
     r.click('#endNext'); r.page.wait_for_timeout(300)
     r.click('#introSkip'); r.page.wait_for_timeout(700)
@@ -140,7 +140,7 @@ with sync_playwright() as pw:
         ('final ending: The Lantern Passed On, Hale joins', S['ending'] == 'open' and 'The Lantern Passed On' in final and 'Hale votes with it' in final),
         ('campaign record: seven of seven', 'Across the campaign, all seven earlier missions' in final),
         ('campaign complete, no further hand-off', 'The campaign is complete' in final and 'Go on to Mission' not in final),
-        ('the finished campaign survives a reload', label == 'See your ending' and 'The Lantern Passed On' in again),
+        ('the finished campaign survives a reload', label.startswith('See your ending') and 'Mission 8' in label and 'The Lantern Passed On' in again),
         ('title screen names the whole campaign', sub.strip() == 'A campaign in eight missions'),
         ('notebook carried the whole way', len(S['notes']) >= 40 and all(k in S['notes'] for k in ['trace', 'define', 'valid', 'forms', 'sample', 'reliable', 'steelman', 'hasty'])),
         ('Oren stayed with you', S['bond'] >= 1),

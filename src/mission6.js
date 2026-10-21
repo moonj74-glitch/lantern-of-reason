@@ -249,7 +249,7 @@ Object.assign(PRESENT, {
       f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); G.set('eudoraNamed'); },
         why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly, and she is here to be questioned.' },
         /* if she hasn't agreed to speak, you are relaying a missing woman's word: it can't be questioned, so it only chips at the log */
-        alt: { when: () => !ff('eudoraTestifies'), tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); },
+        alt: { when: () => !ff('eudoraTestifies'), tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); G.set('logDoubted'); },
           say: 'Master Eudora is alive. She told me she signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair.',
           reply: { sp: 'mabry', t: 'A missing woman’s word, carried by her student.' },
           why: { tone: 'ok', t: 'It contradicts the log, but she isn’t here to be questioned, so the Inquiry can only note it. When the log was written would settle it.' } } },
@@ -444,7 +444,7 @@ const M6 = {
   },
   verdict() {
     const exposed = ['logShown', 'clamorShown', 'lanternShown'].filter(ff).length, c = ff('concl');
-    if (c === 'clamor' || (!ff('clamorShown') && exposed === 0)) return { finding: 'clamor', line: 'The Inquiry finds the fire "most probably set by persons of the Civic Renewal." Steward Mabry’s log is accepted as written.' };
+    if (c === 'clamor' || (!ff('clamorShown') && exposed === 0 && !ff('logDoubted'))) return { finding: 'clamor', line: 'The Inquiry finds the fire "most probably set by persons of the Civic Renewal." Steward Mabry’s log is accepted as written.' };
     if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning.' + (ff('lanternShown') ? ' The Steward’s lantern was found there.' : '') + (ff('inkShown') ? ' His log was rewritten after the fire.' : ' His log does not agree with the evidence.') + ' Steward Mabry is dismissed, and will answer to the council' + (ff('inkShown') ? ' for the log' : '') + '. The Inquiry makes no finding of arson against anyone. It finds no evidence against Ione' + (G.mh(3, 'finding') === 'blamed' ? ', and restores her to her post.' : '.') + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
     return { finding: 'unresolved', line: c === 'arson' ? 'The Inquiry will not find arson without evidence of it. The Steward is suspended while the council looks at his log. The fire’s cause is left open.' : c === 'accident' ? 'The Inquiry records an accident, and leaves the question of the log to the council.' : 'The Inquiry closes without a finding. The Steward keeps his post for now.' };
   },

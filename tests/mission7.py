@@ -63,7 +63,7 @@ with sync_playwright() as pw:
         S, end = r.end_state(); log = r.log()
         checks = [('the straw man is called out', 'm7.c.3x' in log and 'straw' in S['notes']),
                   ('finding: unkept, ending Promises Unkept', S['flags'].get('finding') == 'unkept' and 'Promises Unkept' in end),
-                  ('the borrowing shows up in the outcome', 'owes the guilds a hundred and sixty-five' in end),
+                  ('the borrowing shows up in the outcome', 'must repay a hundred and sixty-five' in end),
                   ('the library was funded, so Oren pays no cost', S['bond'] >= 0),
                   ('replay hints offered', 'If you play again' in end and 'version he’d sign' in end)]
         print('trust', S['trust'], 'crowd', S['crowd'])
@@ -114,7 +114,7 @@ with sync_playwright() as pw:
         c_mid = r.S('S.crowd')
         r.page.wait_for_timeout(600); r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(900)
         resumed = r.dstate()['id']; c_res = r.S('S.crowd')
-        checks = [('finished Mission 6 offers its ending', label == 'See your ending'),
+        checks = [('finished Mission 6 offers its ending, naming the mission', label.startswith('See your ending') and 'Mission 6' in label),
                   ('Mission 6 end screen offers Mission 7', 'As Far As It Goes' in endtxt and 'Go on to Mission 7' in endtxt),
                   ('Mission 7 intro plays', 'Common House' in intro),
                   ('Mission 7 starts with Missions 1–6 archived', st == [7, 'commonhouse', 'answered', 'sound']),

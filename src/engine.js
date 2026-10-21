@@ -1831,6 +1831,7 @@ window.__LR = {
   /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
   hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
   hintMark() { return hintMark; },
+  askOren() { if (!busy() && f('introDone') && !S.hearing) interact({ id: 'oren', name: 'Oren', oren: true }); },
   unreachable() {
     const sx = Math.floor(S.x / T), sy = Math.floor((S.y - 4) / T); const out = [];
     for (const e of allEnts()) {

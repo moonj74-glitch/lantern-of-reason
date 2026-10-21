@@ -99,7 +99,7 @@ with sync_playwright() as pw:
     checks.append(('ending reached', r.js('() => window.__LR.screen') == 'end'))
     end1 = r.page.inner_text('#endBody')
     label, _ = reload_resume(r)
-    checks.append(('finished game offers See your ending', label == 'See your ending' and r.js('() => window.__LR.screen') == 'end'))
+    checks.append(('finished game offers See your ending', label.startswith('See your ending') and 'Mission 1' in label and r.js('() => window.__LR.screen') == 'end'))
     checks.append(('promise outcome in summary', 'read aloud at the lecture room' in end1))
     checks.append(('water not called clean', 'clean water again' not in end1))
     ok = report(r, checks)

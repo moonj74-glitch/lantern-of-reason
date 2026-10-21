@@ -1,6 +1,7 @@
 """Randomized playtester. Usage: python3 tests/monkey.py SEED [max_steps] [start_mission]
 With start_mission > 1 it jumps there after the opening, with a random record of earlier missions.
-Plays with random choices, random wandering, menus, puzzles, and random reloads.
+Plays with random choices, random wandering, menus, puzzles, and random reloads. From v0.6.0 it sometimes follows
+Oren's hint (what a player who asks Oren would do), more often late in a run, and records its path to tests/shots/monkey-SEED.trace.json.
 Fails on: page errors, console warnings/errors (e.g. a missing dialogue node), out-of-range values,
 a dialogue that can't be advanced, or never reaching the end screen."""
 import sys, random, time, json; sys.path.insert(0, 'tests')
@@ -24,6 +25,7 @@ STATE_JS = """() => {
 
 def step(r, s, steps):
     pr = V['problems']
+    V.setdefault('trace', []).append([steps, s['screen'], (s['D'] or {}).get('id'), [s['S']['map'], s['S']['x'] // 32, s['S']['y'] // 32] if s['S'] else None])
     if s['S']:
         v = s['S']
         if not (0 <= v['trust'] <= 10 and 0 <= v['crowd'] <= 100 and 0 <= v['hcrowd'] <= 100):
@@ -46,7 +48,7 @@ def step(r, s, steps):
     if s['screen'] == 'end':
         # a finished game must survive a reload
         r.page.reload(); r.page.wait_for_timeout(400); V['reloads'] += 1
-        if r.page.is_visible('#continueBtn') and r.page.inner_text('#continueBtn') == 'See your ending':
+        if r.page.is_visible('#continueBtn') and r.page.inner_text('#continueBtn').startswith('See your ending'):
             r.click('#continueBtn'); r.page.wait_for_timeout(300)
             if r.js('() => window.__LR.screen') != 'end': pr.append('See your ending did not show the end screen')
         else: pr.append('finished game lost its ending after reload')
@@ -130,6 +132,8 @@ def step(r, s, steps):
         ents = r.js('() => window.__LR.ents()'); hidden = r.js('() => window.__LR.hiddenEnts()')
         if s['S']['map'] == 'station' and rng.random() < 0.25: target = 'exit'
         elif late and any(h in ents for h in HEARING) and rng.random() < 0.5: target = next(h for h in HEARING if h in ents)
+        elif rng.random() < (0.45 if late else 0.2) and (r.js('() => window.__LR.hintTarget ? window.__LR.hintTarget().at : null') in ents):
+            target = r.js('() => window.__LR.hintTarget().at')   # do what Oren suggests
         else:
             pool = ents + hidden; target = rng.choice(pool) if pool else None
         if target:
@@ -169,6 +173,7 @@ with sync_playwright() as pw:
     fl = (S or {}).get('flags', {})
     print(f'seed {seed} device {dev} steps {steps} reloads {V["reloads"]} click-races {V["races"]} {time.time()-t0:.0f}s mission={S and S.get("mission")} ending={S and S.get("ending")} m1ending={S and (S.get("history") or {}).get("m1", {}).get("ending")} proposal={fl.get("proposal")} rec={fl.get("rec")} ruling={fl.get("ruling")} finding={fl.get("finding")} doors={len([1 for v in ((S or {}).get("lg") or {}).values() if v])} clues={S and len(S["clueOrder"])}')
     for p in V['problems'] + missing[:5] + other[:5]: print('   ', p[:300])
+    (SHOTS / f'monkey-{seed}.trace.json').write_text(json.dumps({'seed': seed, 'device': dev, 'steps': V.get('trace', [])}))
     ok = report(r, checks)
     r.close()
     sys.exit(0 if ok else 1)

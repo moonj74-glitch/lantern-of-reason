@@ -106,7 +106,7 @@ with sync_playwright() as pw:
         c_mid = r.S('S.crowd')
         r.page.wait_for_timeout(600); r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(900)
         resumed = r.dstate()['id']; c_res = r.S('S.crowd')
-        checks = [('finished Mission 4 offers its ending', label == 'See your ending'),
+        checks = [('finished Mission 4 offers its ending, naming the mission', label.startswith('See your ending') and 'Mission 4' in label),
                   ('Mission 4 end screen offers Mission 5', 'Read Aloud' in endtxt and 'Go on to Mission 5' in endtxt),
                   ('Mission 5 intro follows the Audit’s finding', 'review of the economy orders began with order nine' in intro),
                   ('Mission 5 starts with Missions 1–4 archived', st == [5, 'docks', 'withdrawn', 'open']),

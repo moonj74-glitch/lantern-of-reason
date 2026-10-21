@@ -97,7 +97,8 @@ mark.lw { background: rgba(255,210,120,.28); color: #fff3c4; border-bottom: 2px 
 #dlgNote { background: rgba(255,210,120,.08); border: 1px dashed rgba(255,210,120,.5); border-radius: 10px; padding: 8px 10px; font-size: calc(var(--fs) * .85); color: #f3dfa8; margin: 6px 0; line-height: 1.45; }
 #dlgChoices { display: flex; flex-direction: column; gap: 7px; margin-top: 8px; }
 .choice { text-align: left; background: #2c231a; border: 1px solid #4d3e2c; border-radius: 10px; padding: 10px 12px; font-size: calc(var(--fs) * .92); line-height: 1.4; color: var(--ink); display: block; width: 100%; }
-.choice:hover:not([disabled]), .choice:focus-visible { border-color: var(--gold); background: #33281d; outline: none; }
+.choice:hover:not([disabled]) { border-color: var(--gold); background: #33281d; outline: none; }
+.choice:focus-visible { border-color: var(--gold); background: #33281d; outline: none; }
 .choice .tag { display: inline-block; font-family: var(--sans); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #1d1712; background: var(--gold); border-radius: 5px; padding: 1px 6px; margin-right: 8px; vertical-align: 2px; }
 .choice.lan { border-color: #ffd98a; box-shadow: 0 0 12px rgba(255,210,120,.25); }
 .choice.lan .tag { background: #ffd98a; }
@@ -306,6 +307,20 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .happened.record li span { color: var(--ink2); }
 .replaynote { margin-top: 18px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Safari before 14.1 has neither flexbox gap nor inset (both arrived together), so this block only applies there: margins stand in for the gaps */
+@supports not (inset: 0) {
+  #dlgChoices > * + *, .opts > * + *, .tbtns > * + * { margin-top: 8px; }
+  .q > * + * { margin-top: 8px; }
+  .choice.clue > * + * { margin-top: 2px; }
+  .valve > * + * { margin-top: 4px; }
+  .hr > * + *, .trust > * + *, .ml > * + *, .ibtns > * + *, .valves > * + *, .choice.present > * + * { margin-left: 8px; }
+  #acts > * + * { margin-left: 12px; }
+  #trustLamps > * + *, .ltoks > * { margin-left: 3px; }
+  #introDots > * + * { margin-left: 6px; }
+  .tabs > *, .row.btns > * { margin: 0 6px 6px 0; }
+  .lrow > * + * { margin-left: 8px; }
+  .stats > * { margin: 0 8px 8px 0; }
+}
 </style>
 </head>
 <body>
@@ -4132,7 +4147,7 @@ Object.assign(PRESENT, {
       f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); G.set('eudoraNamed'); },
         why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly, and she is here to be questioned.' },
         /* if she hasn't agreed to speak, you are relaying a missing woman's word: it can't be questioned, so it only chips at the log */
-        alt: { when: () => !ff('eudoraTestifies'), tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); },
+        alt: { when: () => !ff('eudoraTestifies'), tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); G.set('logDoubted'); },
           say: 'Master Eudora is alive. She told me she signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair.',
           reply: { sp: 'mabry', t: 'A missing woman’s word, carried by her student.' },
           why: { tone: 'ok', t: 'It contradicts the log, but she isn’t here to be questioned, so the Inquiry can only note it. When the log was written would settle it.' } } },
@@ -4327,7 +4342,7 @@ const M6 = {
   },
   verdict() {
     const exposed = ['logShown', 'clamorShown', 'lanternShown'].filter(ff).length, c = ff('concl');
-    if (c === 'clamor' || (!ff('clamorShown') && exposed === 0)) return { finding: 'clamor', line: 'The Inquiry finds the fire "most probably set by persons of the Civic Renewal." Steward Mabry’s log is accepted as written.' };
+    if (c === 'clamor' || (!ff('clamorShown') && exposed === 0 && !ff('logDoubted'))) return { finding: 'clamor', line: 'The Inquiry finds the fire "most probably set by persons of the Civic Renewal." Steward Mabry’s log is accepted as written.' };
     if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning.' + (ff('lanternShown') ? ' The Steward’s lantern was found there.' : '') + (ff('inkShown') ? ' His log was rewritten after the fire.' : ' His log does not agree with the evidence.') + ' Steward Mabry is dismissed, and will answer to the council' + (ff('inkShown') ? ' for the log' : '') + '. The Inquiry makes no finding of arson against anyone. It finds no evidence against Ione' + (G.mh(3, 'finding') === 'blamed' ? ', and restores her to her post.' : '.') + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
     return { finding: 'unresolved', line: c === 'arson' ? 'The Inquiry will not find arson without evidence of it. The Steward is suspended while the council looks at his log. The fire’s cause is left open.' : c === 'accident' ? 'The Inquiry records an accident, and leaves the question of the log to the council.' : 'The Inquiry closes without a finding. The Steward keeps his post for now.' };
   },
@@ -6983,6 +6998,7 @@ window.__LR = {
   /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
   hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
   hintMark() { return hintMark; },
+  askOren() { if (!busy() && f('introDone') && !S.hearing) interact({ id: 'oren', name: 'Oren', oren: true }); },
   unreachable() {
     const sx = Math.floor(S.x / T), sy = Math.floor((S.y - 4) / T); const out = [];
     for (const e of allEnts()) {
