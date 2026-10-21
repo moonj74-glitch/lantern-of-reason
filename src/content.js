@@ -819,7 +819,7 @@ const NODES = {
   'epi.failed2': { sp: 'oren', t: 'Expelling them didn’t stop it. And we couldn’t make anyone see that coming.',
     ch: [
       { id: 'own', t: 'Expelling them didn’t stop the sickness, and Sabine’s new count points toward the Harbor water. Let’s take that back to the square: boil the water, and ask again to close the Harbor Pump. I didn’t make the case well enough the first time.', go: 'epi.oren', fx: () => G.set('epiHonest'),
-        why: { tone: 'good', t: 'You said exactly what the week showed: Hale’s promise failed. That doesn’t prove what did cause it, so you went back to the evidence and the next step, and owned your part without pretending you’d won.' } },
+        why: { tone: 'good', t: 'You said exactly what the week showed: Hale said the sickness would leave with the Vessari, and it didn’t. That doesn’t prove what did cause it, so you went back to the evidence and the next step, and owned your part without pretending you’d won.' } },
       { id: 'blame', t: 'They wouldn’t listen to reason.', go: 'epi.oren',
         why: { tone: 'bad', t: 'Some of them wouldn’t. But the hearing was also lost on choices you made. Blaming the audience teaches you nothing for the next one.' } },
     ] },
@@ -1085,6 +1085,13 @@ function synthPresent() { for (const [nid, P] of Object.entries(PRESENT)) {
     NODES[base] = { sp: 'you', crowd: true, t: o.say, next: o.reply ? base + '.r' : after };
     if (o.reply) NODES[base + '.r'] = { sp: o.reply.sp, crowd: true, t: o.reply.t, next: after };
     o.go = base;
+  }
+  for (const [cl, o] of Object.entries(P.ok)) {
+    const a = o.alt; if (!a || a.go || !a.say) continue;
+    const base = 'p.' + nid + '.' + cl + '.alt', after = a.then || P.then;
+    NODES[base] = { sp: 'you', crowd: true, t: a.say, next: a.reply ? base + '.r' : after };
+    if (a.reply) NODES[base + '.r'] = { sp: a.reply.sp, crowd: true, t: a.reply.t, next: after };
+    a.go = base;
   }
 } }
 synthPresent();

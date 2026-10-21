@@ -56,7 +56,7 @@ Object.assign(NODES, {
   'm3.intro.2': { sp: 'oren', t: 'Four doors on the north wall, one for each lesson. Hesk keeps them. Proctor Wyn runs the Inquiry at the long table, and Ione is on the bench by the west wall.', fx: () => G.set('introDone'), end: true },
 
   /* Proctor Wyn */
-  'm3.wyn.1': { sp: 'wyn', t: 'You’re Ione’s student-advocate. Good; she should have one. This Inquiry asks one thing: is there good reason to hold Ione responsible for the Archive fire?', fx: () => G.set('metWyn'), next: 'm3.wyn.2' },
+  'm3.wyn.1': { sp: 'wyn', t: 'You’re Ione’s student-advocate. Good; she should have one. I’m Wyn, a master of this Academy; the council made me its Proctor for this Inquiry. It asks one thing: is there good reason to hold Ione responsible for the Archive fire?', fx: () => G.set('metWyn'), next: 'm3.wyn.2' },
   'm3.wyn.2': { sp: 'wyn', t: 'I judge every argument on two questions. Does it hold together, so that if its premises were true its conclusion would have to be? And are its premises true? A clever argument can fail the second. An honest one can fail the first.', next: 'm3.wyn.hub' },
   'm3.wyn.hub': { sp: 'wyn', t: 'The Inquiry sits when you’re ready.',
     ch: [
@@ -125,7 +125,7 @@ Object.assign(NODES, {
   /* the Record Room */
   'm3.dust': { sp: 'narr', t: 'Under the lantern, the soot that drifted in after the fire lies smooth on the threshold, broken only by your own footprints. Nobody has been in this room since the fire.', fx: () => G.clue('t_dust'), end: true },
   'm3.keys': { sp: 'register', t: 'THE ARCHIVE KEY REGISTER. Keyholders: Master Eudora. Master Sallow. Master Brannock. Master Ilse. Ione, archivist. Mabry, Steward.', fx: () => G.clue('t_keys'), next: 'm3.keys2' },
-  'm3.keys2': { sp: 'oren', t: 'Ione had a key. So did the Steward, and he’s no master. The door in the ruins said all keyholders were masters. It was wrong.', end: true },
+  'm3.keys2': { sp: 'oren', t: () => 'Ione had a key. So did the Steward, and he’s no master. ' + (G.m1('doorOpen') ? 'The door in the ruins said all keyholders were masters. It was wrong.' : 'People say all keyholders were masters. They weren’t.'), end: true },
   'm3.night': { sp: 'register', t: 'THE NIGHT REGISTER, the night of the fire. Ione: in at the sixth bell, out at the ninth. Master Sallow: in at the seventh, out at the eighth. Steward Mabry: in at the eighth. No time out. Master Eudora: in at the ninth. No time out.', fx: () => G.clue('t_night'), end: true },
   'm3.order': { sp: 'register', t: 'THE STEWARD’S COPY, OIL ORDER. "Twelve jars lamp oil. Winter storage, north stair. Under council economy order fourteen: winter supplies to be stored on site." Sealed, Mabry, Steward.', fx: () => G.clue('t_order'), next: 'm3.order2' },
   'm3.order2': { sp: 'oren', t: 'Economy order fourteen. The council told the Archive to store its oil inside, to save on deliveries. In a building full of paper.', end: true },
@@ -151,7 +151,7 @@ Object.assign(NODES, {
       { id: 'motive', t: 'Wanting Lowmarket to read books isn’t a motive for burning them.', go: 'm3.c.4', fx: () => G.crowd(5),
         why: { tone: 'ok', t: 'A fair point about her motive, and the hall liked it. But even a real motive wouldn’t close the gap: chance plus motive still doesn’t mean she did it.' } },
     ] },
-  'm3.c.3n': { sp: 'you', crowd: true, t: () => 'The night register shows four people signed into the Archive that night: Ione, Steward Mabry, Master Eudora, and you, Master Sallow. And by your own account you quarreled with Ione for months. If chance and a quarrel were enough, your rule would convict you too. And it assumes someone set the fire at all.', next: 'm3.c.3r' },
+  'm3.c.3n': { sp: 'you', crowd: true, t: () => 'The night register shows four people signed into the Archive that night: Ione, Steward Mabry, Master Eudora, and you, Master Sallow. And you were one of the masters she quarreled with for months. If chance and a quarrel were enough, your rule would convict you too. And your rule leaves no room for an accident.', next: 'm3.c.3r' },
   'm3.c.3r': { sp: 'sallow', crowd: true, t: '...That is absurd.', next: 'm3.c.3w' },
   'm3.c.3w': { sp: 'wyn', crowd: true, t: 'It is. That is the student’s point about your rule. Go on.', next: 'm3.c.4' },
 
@@ -213,12 +213,14 @@ Object.assign(PRESENT, {
       t_order: { tier: 'partial', fx: () => G.crowd(4), say: 'Twelve jars of lamp oil were stored in the north stair on a council economy order, under the Steward’s seal. A fire can start without anyone wanting one.',
         reply: { sp: 'sallow', t: 'Oil doesn’t light itself.' },
         why: { tone: 'ok', t: 'A real alternative explanation, on paper. It doesn’t yet show his chance-plus-motive rule is false; the night register, with Sallow’s own quarrel, would.' } },
+      t_keys: { tier: 'partial', fx: () => G.crowd(2), say: 'Six people held keys to the Archive, Master Sallow, you among them. Ione wasn’t the only one who could get in.',
+        reply: { sp: 'sallow', t: 'A key isn’t a visit. She was there that night.' },
+        why: { tone: 'ok', t: 'It widens who could get in, and it includes Sallow. But his rule is about who was there that night, and a key doesn’t show that. The night register does, and it would convict him too.' } },
       t_hesk: { tier: 'partial', fx: () => G.crowd(3), say: 'Hesk carried twelve jars of lamp oil up the north stair that week, on the Steward’s instructions. A fire can start without anyone wanting one.',
         reply: { sp: 'sallow', t: 'A porter’s memory. Oil doesn’t light itself.' },
         why: { tone: 'ok', t: 'An alternative explanation from someone in a position to know. It doesn’t yet show his rule is false.' } },
     },
     miss: {
-      t_keys: { t: 'Who held keys doesn’t touch his rule about chance and motive.' },
       t_dust: { t: 'The soot shows nobody has read the records since the fire. It doesn’t touch his rule about chance and motive.' },
     },
   },
@@ -294,7 +296,7 @@ const M3_LOGIC = {
       { id: 'sallow', t: 'Master Sallow', d: 'A master. Reads Old Asteran.', in: ['M', 'R'], why: 'He fits the premises, but the conclusion is true of him too. A counterexample needs the conclusion to be false.' },
       { id: 'ines', t: 'Ines Vale', d: 'A bookseller. Reads Old Asteran. Not a master.', in: ['R'], why: 'Yes: she reads Old Asteran and is no master. Both premises can be true while the conclusion is false, so the form is invalid, whoever it’s used on.' },
       { id: 'oren', t: 'Oren', d: 'A student. Can’t read Old Asteran yet. Not a master.', in: [], why: 'He doesn’t fit the second premise, so he can’t show anything about this argument.' },
-      { id: 'brannock', t: 'Master Brannock', d: 'A master who never learned Old Asteran.', in: ['M'], why: 'If he exists, the first premise is false. A counterexample must keep every premise true.' },
+      { id: 'brannock', t: 'Master Brannock', d: 'A master who never learned Old Asteran.', in: ['M'], why: 'He makes the first premise false, so he can’t test this form. A counterexample must keep every premise true.' },
     ],
     note: ['counter', 'The Third Door: "all masters read Old Asteran; this person reads it; so this person is a master." Ines Vale reads it and is no master, so the form doesn’t guarantee its conclusion.'] },
   door4: { type: 'missing', title: 'The Fourth Door: What Exists', terms: ['E', 'M'],
@@ -316,12 +318,12 @@ for (const [id, P] of Object.entries(M3_LOGIC)) P.done = () => {
 const M3 = {
   n: 3, prefix: 'm3.', map: 'temple', start: { x: 11, y: 13, dir: 'u' }, daylight: false, purse: false,
   introLast: 'Climb to the Temple',
-  intro: [
+  get intro() { return [
     'Three weeks after the Charter Hearing, the council opens an Inquiry into the Academy fire.',
     'Master Sallow, the Academy’s master of rhetoric, has named his culprit: Ione the archivist, who was in the Archive that night.',
-    'Eudora’s letter said the records are in the Temple, the old logic hall above the Archive, behind doors that open only for sound conclusions.',
+    (G.mh(2, 'm2letter') ? 'Eudora’s letter said the records are in the Temple,' : 'Ione says the Archive’s records were moved up to the Temple,') + ' the old logic hall above the Archive, behind doors that open only for sound conclusions.',
     'The Inquiry sits in the Temple’s great hall at the evening bell. Ione has asked for you.',
-  ],
+  ]; },
   court: { pos: [11, 11], oren: [10, 11], label: 'The Inquiry, at the evening bell', meter: 'The hall with you', lights: [[3, 8], [19, 8], [3, 13], [19, 13], [11, 7]] },
   crowdSpots: [[6, 13], [7, 13], [8, 14], [9, 13], [13, 13], [14, 14], [15, 13], [16, 13], [12, 14], [10, 14]],
   courtPos: { wyn: [11, 8], sallow: [9, 9], ione: [13, 9], hesk: [17, 11] },
@@ -373,7 +375,7 @@ const M3 = {
   progress() { return 0; },
   zone() { return null; },
   trigger() {
-    if (th('t_keys') && th('t_night') && th('t_order') && !tf('orenRecords')) { G.set('orenRecords'); return 'm3.oren.records'; }
+    if (th('t_keys') && th('t_night') && th('t_order') && !tf('orenRecords')) return 'm3.oren.records';
     return null;
   },
   hint() {
@@ -413,13 +415,7 @@ const M3 = {
     return b.length ? listJoin(b).replace(/^./, (c) => c.toUpperCase()) + '. ' : '';
   },
   conclusionLine() {
-    const bits = [];
-    if (th('t_night')) bits.push('four people signed in that night');
-    if (th('t_keys')) bits.push('masters weren’t the only keyholders');
-    if (th('t_order')) bits.push('twelve jars of oil were stored in the north stair under the Steward’s seal, on a council economy order');
-    else if (th('t_hesk')) bits.push('twelve jars of oil were carried up to the north stair on the Steward’s instructions');
-    else if (th('t_ione')) bits.push('Ione saw oil stacked in the north stair that night');
-    return 'The case against Ione isn’t established.' + (bits.length ? ' ' + listJoin(bits).replace(/^./, (c) => c.toUpperCase()) + '.' : '') + ((th('t_order') || th('t_hesk') || th('t_ione')) ? ' The Inquiry should look at that oil, and at who stored it there.' : ' The Inquiry should keep looking.');
+    return M3.bits() + 'That doesn’t establish the case against Ione. ' + ((th('t_order') || th('t_hesk') || th('t_ione')) ? 'The Inquiry should ask who stored that oil there, and why.' : 'The Inquiry should keep looking.');
   },
   /* the Inquiry's finding: it can go against Ione if the case against her was never answered */
   rule() { const v = M3.verdict(); G.set('finding', v.finding); return v.line; },
@@ -428,7 +424,7 @@ const M3 = {
     const oil = th('t_order') || th('t_hesk');
     const c = tf('concl');
     let finding, line;
-    if (exposed === 0) { finding = 'blamed'; line = 'Master Sallow’s arguments were questioned, but nothing was shown against them. The Inquiry finds Ione responsible for the neglect that let the fire spread, and dismisses her from the Archive.'; }
+    if (exposed === 0) { finding = 'blamed'; line = 'Master Sallow’s arguments were questioned, but nothing was shown against them. The Inquiry finds good reason to hold Ione responsible for the fire, and dismisses her from the Archive.'; }
     else if (c === 'proportion' && oil && exposed >= 2) { finding = 'open'; line = 'The case against Ione is not established. The Inquiry finds that twelve jars of oil were stored in the Archive’s north stair ' + (th('t_order') ? 'under council economy order fourteen, and asks the Steward and the Treasury to answer for that order.' : 'on the Steward’s instructions, and asks the Steward to explain why.'); }
     else { finding = 'notest'; line = 'The case against Ione is not established, and she keeps her post. The Inquiry closes' + (c === 'sallow' ? ', and notes that accusations against Master Sallow are no better supported than the ones against her.' : c === 'innocent' ? '. It does not find her innocent; it finds the case unproven.' : '.'); }
     return { finding, line };
@@ -446,7 +442,7 @@ const M3 = {
     else if (f === 'notest') L.push('Ione is back at work, cataloguing what the fire left. The Inquiry is closed; nobody has asked about the oil in the north stair.');
     else L.push('Ione has left the Archive. The Civic Renewal pins a notice to the Temple door: "The Academy blamed its own servant." Hale is not entirely wrong.');
     if (tf('sallowCaught')) L.push('Master Sallow has given up his seat on the Inquiry. He tells anyone who asks that he "spoke loosely."');
-    if (tf('tpage3')) L.push('Eudora’s note about the Clamor sits in your journal. She was sure. So far the records show ' + (th('t_order') ? 'oil stored in a stair on a council order' : 'four people signed in that night') + ', and nothing about the Clamor.');
+    if (tf('tpage3')) L.push('Eudora’s note about the Clamor sits in your journal. She was sure. ' + (th('t_order') ? 'So far the records show oil stored in a stair on a council order, and nothing about the Clamor.' : th('t_night') ? 'So far the records show four people signed in that night, and nothing about the Clamor.' : 'Nothing you’ve found so far points to the Clamor.'));
     return L.join(' ');
   },
   orenClosing() {
@@ -476,5 +472,5 @@ const M3 = {
       next: MODS[4] ? 'Mission 4, the Truth Vaults: the council’s old orders are somewhere beneath the council hall.' : 'Mission 4, the Truth Vaults, comes next: the council’s old orders are somewhere beneath the council hall. It is not in this build yet. Your save keeps everything you have done.' };
   },
 };
-NODES['m3.oren.records'] = { sp: 'oren', t: 'Six keyholders, four signed in, and twelve jars of oil in the stair on a council order. That’s not the story Sallow is telling.', end: true };
+NODES['m3.oren.records'] = { sp: 'oren', fx: () => G.set('orenRecords'), t: 'Six keyholders, four signed in, and twelve jars of oil in the stair on a council order. That’s not the story Sallow is telling.', end: true };
 MODS[3] = M3;

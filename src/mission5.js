@@ -110,7 +110,7 @@ Object.assign(NODES, {
     lantern: BASK_LANTERN, fx: () => G.set('metBask'),
     ch: [
       { id: 'base', lan: true, t: 'Thirty of forty, out of how many loaves? How much of Lowmarket’s bread is Vessari grain?', go: 'm5.bask.b',
-        fx: () => G.note('baserate', 'Corder Bask: thirty of forty sour loaves were Vessari grain. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'),
+        fx: () => { G.set('askedBase'); G.note('baserate', 'Corder Bask: thirty of forty sour loaves were Vessari grain. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'); },
         why: { tone: 'good', t: 'Thirty of forty means nothing until you know what share you’d expect anyway.' } },
       { id: 'motive', t: 'You sell inland grain. Of course you want Vessari grain banned.', go: 'm5.bask.m',
         fx: () => G.note('attack', 'You told Corder Bask he wanted Vessari grain banned because he sells inland grain. His stake is worth noticing; it doesn’t answer his numbers.'),
@@ -156,7 +156,7 @@ Object.assign(NODES, {
   'm5.gorran.d': { sp: 'gorran', t: 'North wall’s leaked since the spring storms. The back stacks lean right on it. Smells of damp in there. Nobody checks the back. Order nine says the nearest stack, so that’s what they check.',
     fx: () => { G.clue('d_gorran'); G.note('testimony', 'Gorran hauls the sacks himself. He was in a position to know the back stacks lean on a leaking wall, and that nobody checks them.'); }, next: 'm5.gorran.hub' },
   'm5.sabine.1': { sp: 'sabine', t: 'Forty households with sour bread, by my count. Bask got his numbers from me. Then he did his own arithmetic with them.', end: true },
-  'm5.saya.1': { sp: 'saya', t: 'Bask’s flyer says our grain rots. Our grain and his sit in the same stacks, against the same wet wall. Check it, student. You did last time.', end: true },
+  'm5.saya.1': { sp: 'saya', t: () => (G.S.history.m1 && !G.m1('votePassed') ? 'The council sent my crew away, then found it still wanted Vessari grain. So here we are again. ' : '') + 'Bask’s flyer says our grain rots. Our grain and his sit in the same stacks, against the same wet wall. Check it, student. You did last time.', end: true },
   'm5.seep': { sp: 'narr', t: 'Under the lantern, a dark tide-mark runs along the granary’s north-east corner, where the back stacks lean against the wall.', fx: () => G.set('sawDamp'), next: 'm5.seep2' },
   'm5.seep2': { sp: 'oren', t: 'Damp, right where the back stacks are. And order nine only checks the front.', end: true },
   'm5.exit': { sp: 'oren', t: 'Not before the hearing.', end: true },
@@ -174,7 +174,7 @@ Object.assign(NODES, {
     ] },
   'm5.c.2w': { sp: 'garrow', crowd: true, t: 'The nearest stack, as order nine requires.', next: 'm5.c.3' },
   'm5.c.2s': { sp: 'you', crowd: true, t: 'I drew twenty sacks by lot from every stack: six front, eight middle, six back. Two were moldy, both from the back. Your twenty all came from the front row, by the door.', next: 'm5.c.2r' },
-  'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row is sound and the back is not. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },
+  'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row looks sound, and the trouble you found is at the back. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },
 
   'm5.c.3': { sp: 'bask', crowd: true, t: 'Here is the count that matters. In thirty of the forty households with sour bread, the sour loaf was Vessari grain. Thirty of forty! Ban Vessari grain at the Docks.',
     lantern: BASK_LANTERN,
@@ -189,7 +189,7 @@ Object.assign(NODES, {
     ] },
   'm5.c.3m': { sp: 'you', crowd: true, t: 'The Tide Mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. Three sour loaves in four were Vessari grain. That’s just what you’d expect if both grains went sour alike.', next: 'm5.c.3r' },
   'm5.c.3r': { sp: 'bask', crowd: true, t: '...Thirty is still thirty.', next: 'm5.c.3q' },
-  'm5.c.3q': { sp: 'tessaly', crowd: true, t: 'And it is what we would expect either way. Noted.', fx: () => G.set('rateShown'), next: 'm5.c.4' },
+  'm5.c.3q': { sp: 'tessaly', crowd: true, t: 'Just what we would expect if the grain made no difference. Noted.', fx: () => G.set('rateShown'), next: 'm5.c.4' },
 
   'm5.c.4': { sp: 'garrow', crowd: true, t: 'Whatever was wrong, it’s fixed. We dried the damp sacks last week, and complaints have halved since. Drying works.',
     lantern: { words: ['complaints have halved since'], note: 'Complaints fell after the drying. Did anything else change that week?' },
@@ -417,17 +417,18 @@ const M5 = {
     const back = dh('d_sample') || dh('d_gorran');
     if (!back && !dh('d_mill') && !dh('d_test')) return 'Check the grain properly before anything else: a sample drawn by lot from every stack, not the nearest. And ban nothing on a count nobody has checked.';
     const L = [];
-    if (back) L.push('Pull the back-stack sacks' + (dh('d_gorran') ? ' and fix the north wall' : ''));
-    if (df('sampleDone')) L.push('replace order nine with twenty sacks drawn by lot from every stack');
+    if (back) L.push('pull the back stacks');
+    if (dh('d_gorran')) L.push('mend the north wall');
+    if (df('sampleDone')) L.push('sample by lot from every stack');
     let s = L.length ? listJoin(L).replace(/^./, (c) => c.toUpperCase()) + '.' : '';
-    if (dh('d_mill')) s += ' Don’t ban Vessari grain: the sour count is what you’d expect from how much of it we eat.';
-    if (dh('d_test')) s += ' Drying didn’t rescue the damp sacks in a fair test, though it may still help keep new grain dry.';
+    if (dh('d_mill')) s += ' No ban: the sour count is what you’d expect from how much of it we eat.';
+    if (dh('d_test')) s += ' Drying didn’t rescue damp sacks in a fair test.';
     return s.trim();
   },
   verdict() {
     const exposed = ['sampleShown', 'rateShown', 'testShown'].filter(df).length, c = df('concl');
     if (c === 'ban' || (!df('rateShown') && exposed < 2)) return { finding: 'banned', line: 'Vessari grain is banned at the Docks' + (c === 'ban' ? '' : ': nothing was shown against Corder Bask’s count') + '. The back stacks, Vessari and inland grain alike, stay on sale.' };
-    if (c === 'proportion' && exposed >= 2) return { finding: 'sound', line: 'The back-stack sacks are pulled, the north wall goes on the council’s list, and order nine is replaced: the Docks will draw their twenty by lot from every stack. Vessari grain stays.' };
+    if (c === 'proportion' && exposed >= 2) { const L = ['the back-stack sacks are pulled']; if (dh('d_gorran')) L.push('the north wall goes on the council’s list'); if (df('sampleDone')) L.push('order nine is replaced: the Docks will draw their twenty by lot from every stack'); return { finding: 'sound', line: listJoin(L).replace(/^./, (x) => x.toUpperCase()) + '. Vessari grain stays.' }; }
     return { finding: 'patched', line: c === 'burn' ? 'The Arbiter won’t burn sound grain from the middle stacks. The back-stack sacks are pulled; order nine stands.' : c === 'dry' ? 'Every sack is to be dried, and the back stacks go back on sale.' : c === 'wait' ? 'Nothing changes for now. The back stacks stay on sale.' : 'The back-stack sacks are pulled. Order nine stands.' };
   },
   rule() { const v = M5.verdict(); G.set('finding', v.finding); return v.line; },
@@ -448,7 +449,7 @@ const M5 = {
   },
   orenClosing() {
     const f = df('finding');
-    const s = f === 'sound' ? (df('sampleDone') ? 'Two in twenty, and the full count came out one in nine. A fair twenty was enough.' : 'The full count came out one in nine, all at the back. Somebody should have counted sooner.') : f === 'banned' ? 'We let a count nobody checked ban a whole people’s grain. Again.' : 'Better than nothing.';
+    const s = f === 'sound' ? (df('sampleDone') ? 'Two in twenty, and the full count came out one in nine. A fair twenty came close.' : 'The full count came out one in nine, mostly at the back. Somebody should have counted sooner.') : f === 'banned' ? 'We let a count nobody checked ban a whole people’s grain.' + (G.S.history.m1 && !G.m1('votePassed') ? ' Again.' : '') : 'Better than nothing.';
     return s + ' ...And Eudora. Dated after the fire, {name}. She’s alive. She’s alive, and she’s hiding.';
   },
   ending() { return { sound: 'sound', patched: 'patched', banned: 'banned' }[df('finding')] || 'patched'; },

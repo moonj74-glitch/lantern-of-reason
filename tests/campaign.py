@@ -93,7 +93,7 @@ def m5(r):
 
 def m6(r):
     r.plan = {'m6.wyn.hub': ['leave', 'ready'], 'm6.wyn.confirm': 'go', 'm6.mabry.hub': ['when', 'leave'], 'm6.log': 'LAN:ink', 'm6.warden.hub': ['report', 'found', 'board'],
-              'm6.hale.1': 'check', 'm6.ione.hub': ['sources'], 'm6.ines.q': 'no', 'm6.eudora.hub': ['change', 'evidence', 'testify', 'leave'],
+              'm6.hale.1': 'check', 'm6.ione.hub': ['sources'], 'm6.ines.q': 'none', 'm6.eudora.hub': ['change', 'evidence', 'testify', 'leave'],
               'm6.c.2': 'EV:f_ink', 'm6.c.3': 'EV:f_watch', 'm6.c.4': 'EV:f_lantern', 'm6.c.5': 'proportion'}
     r.visit('wyn6', 'm6.wyn.hub'); r.visit('mabry', 'm6.mabry.w'); r.visit('mlog', 'm6.log.ink')
     r.visit('warden', 'm6.warden.b'); r.logic('fits', ['c', 'd']); r.visit('tull', 'm6.tull.1'); r.visit('hale6', 'm6.hale.c')
@@ -138,7 +138,7 @@ with sync_playwright() as pw:
         ('all eight missions played through real hand-offs', len(times) == 8 and S['mission'] == 8),
         ('every earlier ending recorded as played', all(H.get(k, {}).get('ending') == v for k, v in want.items())),
         ('final ending: The Lantern Passed On, Hale joins', S['ending'] == 'open' and 'The Lantern Passed On' in final and 'Hale votes with it' in final),
-        ('campaign record: seven of seven', 'Across the campaign, 7 of seven' in final),
+        ('campaign record: seven of seven', 'Across the campaign, all seven earlier missions' in final),
         ('campaign complete, no further hand-off', 'The campaign is complete' in final and 'Go on to Mission' not in final),
         ('the finished campaign survives a reload', label == 'See your ending' and 'The Lantern Passed On' in again),
         ('title screen names the whole campaign', sub.strip() == 'A campaign in eight missions'),

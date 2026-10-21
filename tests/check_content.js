@@ -33,12 +33,23 @@ for (const [id, P] of Object.entries(PRESENT)) {
     if (inOk && !['strong', 'partial'].includes(inOk.tier)) problems.push(`clue ${cl} at ${id} has no tier`);
     if (inOk && (!inOk.go || !NODES[inOk.go])) problems.push(`clue ${cl} at ${id} goes nowhere`);
     if (inOk && !inOk.why) problems.push(`clue ${cl} at ${id} has no why`);
+    const al = inOk && inOk.alt; // an alternate tier that applies in some states (e.g. a witness who isn't there to be questioned)
+    if (al && (typeof al.when !== 'function' || !['strong', 'partial'].includes(al.tier) || !al.go || !NODES[al.go] || !al.why)) problems.push(`clue ${cl} at ${id}: alternate needs when, tier, go and why`);
     tiers[id] = tiers[id] || { strong: [], partial: [], miss: [], unreachable: [] };
     tiers[id][inOk ? inOk.tier : inMiss ? 'miss' : 'unreachable'].push(cl);
   }
   for (const cl of Object.keys(P.ok).concat(Object.keys(P.miss || {}))) if (!CLUES[cl]) problems.push('unknown clue ' + cl + ' at ' + id);
 }
 for (const k of NOTE_ORDER) if (!NOTES[k]) problems.push('note order missing ' + k);
+// the engine's table of ending titles (campaign record, replay menu) must match each mission's own end screen
+{ const blk = eng.slice(eng.indexOf('const ENDING_TITLES = {'), eng.indexOf('};', eng.indexOf('const ENDING_TITLES = {')));
+  for (const m of blk.matchAll(/^\s+(\d): \{([^\n]*)\},?$/gm)) {
+    const n = +m[1]; if (n < 2) continue;
+    const src_ = MODS[n].endInfo.toString();
+    for (const t of m[2].matchAll(/(\w+): '([^']+)'/g)) if (!src_.includes("['" + t[2] + "'")) problems.push(`ENDING_TITLES ${n}.${t[1]} "${t[2]}" not on Mission ${n}'s end screen`);
+    const keys = [...m[2].matchAll(/(\w+): '/g)].map((x) => x[1]); const want = [...src_.matchAll(/(\w+): \['/g)].map((x) => x[1]);
+    if (keys.sort().join() !== want.sort().join()) problems.push(`ENDING_TITLES ${n} keys ${keys} differ from end screen ${want}`);
+  } }
 for (const k of Object.keys(NOTES)) if (!NOTE_ORDER.includes(k)) problems.push('note not in order ' + k);
 for (const m of (src + eng).matchAll(/G\.note\('([a-z0-9]+)'/g)) if (!NOTES[m[1]]) problems.push('unknown note ' + m[1]);
 for (const m of (src + eng).matchAll(/G\.clue\('([a-z0-9]+)'/g)) if (!CLUES[m[1]]) problems.push('unknown clue ' + m[1]);

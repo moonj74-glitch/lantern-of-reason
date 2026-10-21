@@ -26,7 +26,7 @@ with sync_playwright() as pw:
         boot(r, hist('sound', 9), {'bond': 2})
         trust0 = r.S('S.trust'); bond0 = r.S('S.bond')
         r.plan = {'m6.wyn.hub': ['leave'], 'm6.mabry.hub': ['when', 'leave'], 'm6.log': 'LAN:ink', 'm6.warden.hub': ['report', 'found', 'board'],
-                  'm6.hale.1': 'check', 'm6.ione.hub': ['sources'], 'm6.ines.q': ['yes', 'no'],
+                  'm6.hale.1': 'check', 'm6.ione.hub': ['sources'], 'm6.ines.q': ['yes', 'none'],
                   'm6.eudora.hub': ['change', 'LAN:lan', 'evidence', 'testify', 'leave']}
         r.visit('wyn6', 'm6.wyn.hub'); r.visit('mabry', 'm6.mabry.w')
         r.click('#lanternBtn'); r.page.wait_for_timeout(80)
@@ -75,7 +75,7 @@ with sync_playwright() as pw:
     elif which == 'C':
         r = Run('Q6C', pw=pw)
         boot(r, hist('patched', 5))
-        r.plan = {'m6.wyn.hub': ['ready'], 'm6.wyn.confirm': 'go', 'm6.warden.hub': ['report', 'leave'], 'm6.hale.1': 'trust', 'm6.ines.q': 'no',
+        r.plan = {'m6.wyn.hub': ['ready'], 'm6.wyn.confirm': 'go', 'm6.warden.hub': ['report', 'leave'], 'm6.hale.1': 'trust', 'm6.ines.q': 'none',
                   'm6.eudora.hub': ['defer', 'blunt', 'leave'], 'm6.ione.hub': ['leave'],
                   'm6.c.2': 'EV:f_eudora', 'm6.c.3': ['EV:f_eudora', 'EV:f_roll'], 'm6.c.4': 'EV:f_register', 'm6.c.5': 'arson'}
         r.visit('warden', 'm6.warden.r'); r.visit('hale6', 'm6.hale.t'); r.visit('ines6', 'm6.ines.f')
@@ -104,7 +104,7 @@ with sync_playwright() as pw:
         for _ in range(3): r.click('#introNext'); r.page.wait_for_timeout(80)
         r.page.wait_for_timeout(600); r.plan = {}; r.dialog()
         st = r.js("() => [window.__LR.S.mission, window.__LR.S.map, window.__LR.S.history.m5.ending, window.__LR.S.history.m4.ending]")
-        r.plan = {'m6.ines.q': 'no'}
+        r.plan = {'m6.ines.q': 'none'}
         r.visit('ines6', 'm6.ines.f')
         r.page.reload(); r.page.wait_for_timeout(500); label2 = r.page.inner_text('#continueBtn'); r.click('#continueBtn'); r.page.wait_for_timeout(800)
         st2 = r.js("() => [window.__LR.S.mission, window.__LR.S.map, !!window.__LR.S.flags.foundEudora, window.__LR.ents().includes('eudora')]")

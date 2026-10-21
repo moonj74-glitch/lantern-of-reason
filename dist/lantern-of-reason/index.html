@@ -20,7 +20,7 @@ html[data-text="s"] { --fs: 15px; } html[data-text="l"] { --fs: 20px; }
 html, body { margin: 0; height: 100%; background: #14100d; color: var(--ink); font-family: var(--sans); overflow: hidden; overscroll-behavior: none; }
 body { -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
-#cv { position: fixed; inset: 0; display: block; touch-action: none; }
+#cv { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: block; touch-action: none; }
 
 /* HUD */
 #hud { position: fixed; top: calc(8px + var(--st)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); display: none; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 5; }
@@ -59,7 +59,7 @@ body.inworld #hud { display: flex; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.clue { border-color: var(--teal); } #toast.note { border-color: #c99be8; }
 body.talking #toast { top: calc(142px + var(--st)); }
-#fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; }
+#fade { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; }
 #fade.on { opacity: .85; }
 
 /* pad */
@@ -113,7 +113,7 @@ mark.lw { background: rgba(255,210,120,.28); color: #fff3c4; border-bottom: 2px 
 .choice.clue.tried { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
 .dlg-in.shake { animation: shake .4s ease-out; }
 @keyframes shake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
-#slam { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 35; opacity: 0; }
+#slam { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 35; opacity: 0; }
 #slam.on { animation: slamfade 1.1s ease-out forwards; }
 #slam .slam-card { background: #e9dcbc; color: #2a2018; border-radius: 8px; padding: 14px 22px 16px; text-align: center; box-shadow: 0 0 0 3px #c8963e, 0 0 40px rgba(255,210,120,.6), 0 18px 40px rgba(0,0,0,.6); max-width: 80vw; }
 #slam.on .slam-card { animation: slamin .45s cubic-bezier(.2,1.4,.4,1) both; }
@@ -133,7 +133,7 @@ body.reduced #slam.on .slam-card { animation: none; }
 .whyt { font-family: var(--serif); font-size: calc(var(--fs) * .92); line-height: 1.45; color: var(--ink); }
 
 /* modal */
-#modal { position: fixed; inset: 0; background: rgba(8,6,5,.72); display: none; align-items: center; justify-content: center; z-index: 40; padding: calc(10px + var(--st)) 10px calc(10px + var(--sb)); }
+#modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: rgba(8,6,5,.72); display: none; align-items: center; justify-content: center; z-index: 40; padding: calc(10px + var(--st)) 10px calc(10px + var(--sb)); }
 #modal.open { display: flex; }
 .mpanel { position: relative; width: min(640px, 100%); max-height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--gold2); border-radius: 14px; padding: 16px 16px 20px; }
 #modalClose { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border-radius: 50%; background: #2c231a; border: 1px solid var(--line); font-size: 22px; line-height: 1; color: var(--ink2); }
@@ -204,7 +204,7 @@ body.reduced #slam.on .slam-card { animation: none; }
 .row.btns .btn { margin-right: 8px; margin-top: 6px; }
 
 /* screens */
-.screen { position: fixed; inset: 0; display: none; z-index: 25; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.screen { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: none; z-index: 25; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .screen.open { display: flex; }
 #title { background: radial-gradient(ellipse at 50% 35%, #3b2a18 0%, #1a130e 55%, #0d0a08 100%); align-items: center; justify-content: center; }
 .tcard { text-align: center; padding: 24px; max-width: 420px; }
@@ -1202,7 +1202,7 @@ const NODES = {
   'epi.failed2': { sp: 'oren', t: 'Expelling them didn’t stop it. And we couldn’t make anyone see that coming.',
     ch: [
       { id: 'own', t: 'Expelling them didn’t stop the sickness, and Sabine’s new count points toward the Harbor water. Let’s take that back to the square: boil the water, and ask again to close the Harbor Pump. I didn’t make the case well enough the first time.', go: 'epi.oren', fx: () => G.set('epiHonest'),
-        why: { tone: 'good', t: 'You said exactly what the week showed: Hale’s promise failed. That doesn’t prove what did cause it, so you went back to the evidence and the next step, and owned your part without pretending you’d won.' } },
+        why: { tone: 'good', t: 'You said exactly what the week showed: Hale said the sickness would leave with the Vessari, and it didn’t. That doesn’t prove what did cause it, so you went back to the evidence and the next step, and owned your part without pretending you’d won.' } },
       { id: 'blame', t: 'They wouldn’t listen to reason.', go: 'epi.oren',
         why: { tone: 'bad', t: 'Some of them wouldn’t. But the hearing was also lost on choices you made. Blaming the audience teaches you nothing for the next one.' } },
     ] },
@@ -1469,6 +1469,13 @@ function synthPresent() { for (const [nid, P] of Object.entries(PRESENT)) {
     if (o.reply) NODES[base + '.r'] = { sp: o.reply.sp, crowd: true, t: o.reply.t, next: after };
     o.go = base;
   }
+  for (const [cl, o] of Object.entries(P.ok)) {
+    const a = o.alt; if (!a || a.go || !a.say) continue;
+    const base = 'p.' + nid + '.' + cl + '.alt', after = a.then || P.then;
+    NODES[base] = { sp: 'you', crowd: true, t: a.say, next: a.reply ? base + '.r' : after };
+    if (a.reply) NODES[base + '.r'] = { sp: a.reply.sp, crowd: true, t: a.reply.t, next: after };
+    a.go = base;
+  }
 } }
 synthPresent();
 NODES['hear.4k'] = { sp: 'you', crowd: true, t: 'A child on Harbor Street told me that water has been cloudy since the storm. The child’s mother won’t drink it.', next: 'hear.4r' };
@@ -1619,12 +1626,11 @@ Object.assign(NOTES, {
 notesFrom(2, 'define', 'hidden', 'expert', 'testimony', 'factvalue', 'straw', 'dilemma', 'misquote');
 
 /* ---------- helpers ---------- */
-const m1f = (k) => G.m1(k);
 const m1p = () => (G.S.history && G.S.history.m1 && G.S.history.m1.flags.proposal) || null;
 const qhas = (id) => G.has(id);
 const qf = (k) => G.f(k);
 const Q_ORDER = ['q_lislebid', 'q_marrowbid', 'q_marrowsafer', 'q_testimony', 'q_tamsin', 'q_estimate', 'q_spring', 'q_gap', 'q_filter', 'q_levy', 'q_label', 'q_hollow', 'q_oil'];
-const standard = () => 'no new case traced to that water for a full month, counted by Sabine' + (m1f('rebuild') === 'board' || G.m1('promisedBoard') ? ' on the Case Board, where anyone can check it' : ', where anyone can check it') + ', and the cistern sealed from the drain';
+const standard = () => 'no new case traced to that water for a full month, counted by Sabine' + (G.mh(1, 'rebuild') === 'board' ? ' on the Case Board, where anyone can check it' : ', where anyone can check it') + ', and the cistern sealed from the drain';
 /* the M1 hearing proposal, described fairly or not by Hale */
 const PORTRAIT = {
   act: { fair: false, t: 'Ten days ago this student told Lowmarket to rope off every pump and let the experts sort it out.', truth: 'I proposed closing one pump, the Harbor Pump, and watching the counts. Not every pump.' },
@@ -1634,7 +1640,12 @@ const PORTRAIT = {
   cautious: { fair: true, t: 'Ten days ago this student told Lowmarket to boil its water and wait.', truth: '' },
   wait: { fair: true, t: 'Ten days ago this student told Lowmarket to change nothing, while our children drank that water.', truth: '' },
 };
-const portrait = () => PORTRAIT[m1p()] || null;
+/* if the square voted against you in Mission 1, nothing you proposed was carried out; Hale's portrait says so */
+const PORTRAIT_LOST = {
+  overclaim: { fair: true, t: 'Ten days ago this student stood in our square and claimed proof, and couldn’t even carry the vote.', truth: '' },
+  overreach: { fair: true, t: 'Ten days ago this student told Lowmarket to rope off every pump in the district.', truth: '' },
+};
+const portrait = () => (!G.m1('votePassed') && PORTRAIT_LOST[m1p()]) || PORTRAIT[m1p()] || null;
 const misses = (text, custom) => { const o = {}; for (const id of Q_ORDER) o[id] = (custom && custom[id]) || { t: text }; return o; };
 const partialWhy = (t) => ({ tone: 'ok', t });
 
@@ -1780,7 +1791,7 @@ Object.assign(NODES, {
       { id: 'filter', if: () => qf('boughtFilter') && !qhas('q_filter'), t: 'Would you look at this filter?', go: 'm2.tamsin.t' },
       { id: 'leave', t: 'Thank you.', go: null },
     ] },
-  'm2.tamsin.c': { sp: 'tamsin', t: () => 'A new drain, and the cistern sealed so runoff can’t get in. ' + (m1f('rebuild') === 'repair' ? 'Gorran’s patch holds for now. It won’t hold through the winter rains.' : 'The drain’s still broken, last I heard.') + ' Honest work. Sixty days, give or take.', fx: () => G.set('tamsinCistern'), next: 'm2.tamsin.hub' },
+  'm2.tamsin.c': { sp: 'tamsin', t: () => 'A new drain, and the cistern sealed so runoff can’t get in. ' + (G.mh(1, 'rebuild') === 'repair' ? 'Gorran’s patch holds for now. It won’t hold through the winter rains.' : 'The drain’s still broken, last I heard.') + ' Honest work. Sixty days, give or take.', fx: () => G.set('tamsinCistern'), next: 'm2.tamsin.hub' },
   'm2.tamsin.e': { sp: 'tamsin', t: 'Sixty days is honest. Nine hundred is padded by about two hundred; I priced that job twice for the council, and they postponed it twice. And clear isn’t the same as clean. I’d want the healer’s count, not my eyes.',
     fx: () => { G.clue('q_estimate'); G.note('expert', 'Tamsin Rook ran the waterworks for eleven years and priced the job twice. On the guild’s figures she spoke inside her field, and said what her view rested on.'); }, next: 'm2.tamsin.hub' },
   'm2.tamsin.f': { sp: 'tamsin', t: 'The Fountain? It draws from a deep spring under the hill. The guild built the housing and the handle, forty years back. The water was good before they touched it.',
@@ -2281,7 +2292,7 @@ const M2 = {
     { id: 'amberly2', map: 'quarter', x: 25, y: 18, kind: 'npc', name: 'Clerk Amberly', look: 'amberly', act: () => qhas('q_levy') ? 'm2.amb.idle' : 'm2.amb.1' },
     { id: 'archseal', map: 'quarter', x: 14, y: 5, kind: 'archdoor', name: 'Sealed Archive door', solid: true, act: () => 'm2.seal' },
     { id: 'owlsq', map: 'quarter', x: 7, y: 16, kind: 'owls', name: 'Chalk marks', hidden: true, solid: false, act: () => 'm2.owls' },
-    { id: 'stone', map: 'quarter', x: 7, y: 17, kind: 'stone', name: 'Loose stone', exists: () => qf('owlsQ'), act: () => qf('m2letter') ? 'm2.stone.empty' : 'm2.stone' },
+    { id: 'stone', map: 'quarter', x: 7, y: 17, kind: 'stone', name: 'Loose stone', solid: false, exists: () => qf('owlsQ'), act: () => qf('m2letter') ? 'm2.stone.empty' : 'm2.stone' },
     { id: 'stairs', map: 'quarter', x: 14, y: 20, kind: 'stairs', name: 'Steps down to Lowmarket', solid: false, act: () => 'm2.stairs' },
     { id: 'qbench1', map: 'quarter', x: 9, y: 8, kind: 'bench', nointer: true },
     { id: 'qbench2', map: 'quarter', x: 20, y: 8, kind: 'bench', nointer: true },
@@ -2356,24 +2367,24 @@ const M2 = {
       ruling = 'filters'; line = 'The treasury can pay three hundred crowns, and the court has heard of no other money for this. The court can’t award what the city can’t pay. Filters, for now.';
     } else if (rec === 'guild') {
       ruling = levy ? 'guild' : 'guildLib';
-      line = 'The court awards the rebuild to the Guild, with "clean" written as the student proposed, and filters until it is done.' + (est ? ' The court has heard the guild’s figure is high; the Guild will do it for seven hundred, or not at all.' : '') + (levy ? ' Paid from the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
+      line = 'The court awards the rebuild to the Guild, with "clean" written as the student proposed, and filters until it is done.' + (est ? ' The court has heard the guild’s figure is high; the Guild will do it for seven hundred, or not at all.' : ' The city has ' + (levy ? 'nine hundred' : 'a thousand') + ' crowns for this in all, and the filters take two hundred. The Guild may have ' + (levy ? 'seven hundred' : 'eight hundred') + ', or the work goes elsewhere.') + (levy ? ' Paid from the treasury’s three hundred and the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
     } else if (rec === 'crew') {
       ruling = levy ? 'crew' : 'crewLib';
-      line = 'The court awards the work to a Lowmarket crew under Tamsin Rook, inspected by the Guild, with filters until it is done.' + (levy ? ' Paid from the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
+      line = 'The court awards the work to a Lowmarket crew under Tamsin Rook, inspected by the Guild, with filters until it is done.' + (levy ? ' Paid from the treasury’s three hundred and the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
     } else {
       ruling = levy ? 'asis' : 'asisLib';
-      line = 'The court awards the Guild’s bid as written.' + (levy ? ' Paid from the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
+      line = 'The court awards the Guild’s bid as written.' + (levy ? ' Paid from the treasury’s three hundred and the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
     }
     G.set('ruling', ruling);
     if (ruling === 'filters' && rec !== 'filters') G.set('overruled');
     if (/Lib$/.test(ruling)) { G.set('libraryPostponed'); if (!qf('libraryWaits')) G.bond(-1); }
     return line;
   },
-  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('thirdShown') ? 'hale' : 'marrow'; },
+  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
   afterLine() {
     if (qf('libraryPostponed')) return 'The library waits a year. ...I know. Water first. I just wish it hadn’t been the last of Eudora’s Academy that paid for it.';
     if (qf('overruled')) return 'She didn’t take your recommendation. ...That’s a court for you. It has to be convinced, not just argued at.';
-    if (qf('thirdShown')) return 'A Lowmarket crew. Rook leading. ...Don’t look at me like that, student. I’ll say it: that was a better answer than mine.';
+    if (qf('thirdShown') && /^crew/.test(qf('ruling') || '')) return 'A Lowmarket crew. Rook leading. ...Don’t look at me like that, student. I’ll say it: that was a better answer than mine.';
     return 'Ten days. Every Harbor home. Safer, not safe. I’ll hold myself to it.';
   },
   waterWord() { const r = qf('ruling'); return r === 'guild' || r === 'guildLib' ? 'The guild' : r === 'crew' || r === 'crewLib' ? 'Tamsin Rook’s Lowmarket crew' : null; },
@@ -2410,10 +2421,10 @@ const M2 = {
     L.push('You recommended ' + rec + '.' + (qf('overruled') ? ' The court ruled otherwise.' : ' The court agreed.'));
     L.push(M2.monthLater());
     if (qf('defined')) L.push('"Clean" in the contract means Sabine’s count, not the look of the water.'); else if (qf('definedClear')) L.push('The contract says "clear."');
-    if (qf('levyShown')) L.push('The Harbor Levy goes to the waterworks now, as the ships were always told it did.'); else if (qhas('q_levy')) L.push('You found the Harbor Levy but never put it before the court.');
+    if (qf('levyShown')) L.push(qf('ruling') === 'filters' ? 'The Harbor Levy is to go to the waterworks from now on, though the cistern still waits.' : 'The Harbor Levy goes to the waterworks now, as the ships were always told it did.'); else if (qhas('q_levy')) L.push('You found the Harbor Levy but never put it before the court.');
     L.push(qf('strawFixed') ? 'Nobody repeats "sand forever" any more; Marrow’s bid was heard for what it said.' : 'People still say Marrow wanted "sand forever."');
     L.push(qf('marrowPinned') ? 'Marrow’s flyer now says "safer," with the weekly sand in plain print.' : 'Marrow’s flyer still says "any water safe."');
-    if (qf('thirdShown')) L.push('Hale and Tamsin Rook argue about everything, and work together anyway.'); else L.push('Hale tells Lowmarket the hill decided for them again.');
+    if (qf('thirdShown')) L.push(/^crew/.test(qf('ruling') || '') ? 'Hale and Tamsin Rook argue about everything, and work together anyway.' : 'Hale still says a Lowmarket crew could have done it. Tamsin Rook agrees with him, for once.'); else L.push('Hale tells Lowmarket the hill decided for them again.');
     if (qf('briskExposed')) L.push('Brisk’s sign now says "complexion tonic."');
     if (qf('libraryPostponed')) L.push('The Academy library restoration is postponed a year.');
     L.push(G.S.trust >= 7 ? 'People on the hill and in Lowmarket stop you to ask what you think.' : G.S.trust >= 4 ? 'The hill is still making up its mind about you.' : 'Few up the hill trust you yet.');
@@ -2424,7 +2435,7 @@ const M2 = {
     if (!qf('strawFixed')) again.push('Lisle described Marrow’s bid. Did anyone check it against her own words?');
     if (!qf('m2letter')) again.push('Eudora marked her hiding places with owls.');
     return { title: E[0], sub: E[1], happened: L, again: again.slice(0, 3),
-      next: 'Mission 3, the Temple of Syllogism, comes next: the old logic hall above the Archive, where Eudora’s letter says the records are kept behind doors that open only for sound conclusions.' + (MODS[3] ? '' : ' It is not in this build yet. Your save keeps everything you have done.') };
+      next: 'Mission 3, the Temple of Syllogism, comes next: the old logic hall above the Archive, where ' + (qf('m2letter') ? 'Eudora’s letter says' : 'word on the hill says') + ' the records are kept behind doors that open only for sound conclusions.' + (MODS[3] ? '' : ' It is not in this build yet. Your save keeps everything you have done.') };
   },
 };
 MODS[2] = M2;
@@ -2487,7 +2498,7 @@ Object.assign(NODES, {
   'm3.intro.2': { sp: 'oren', t: 'Four doors on the north wall, one for each lesson. Hesk keeps them. Proctor Wyn runs the Inquiry at the long table, and Ione is on the bench by the west wall.', fx: () => G.set('introDone'), end: true },
 
   /* Proctor Wyn */
-  'm3.wyn.1': { sp: 'wyn', t: 'You’re Ione’s student-advocate. Good; she should have one. This Inquiry asks one thing: is there good reason to hold Ione responsible for the Archive fire?', fx: () => G.set('metWyn'), next: 'm3.wyn.2' },
+  'm3.wyn.1': { sp: 'wyn', t: 'You’re Ione’s student-advocate. Good; she should have one. I’m Wyn, a master of this Academy; the council made me its Proctor for this Inquiry. It asks one thing: is there good reason to hold Ione responsible for the Archive fire?', fx: () => G.set('metWyn'), next: 'm3.wyn.2' },
   'm3.wyn.2': { sp: 'wyn', t: 'I judge every argument on two questions. Does it hold together, so that if its premises were true its conclusion would have to be? And are its premises true? A clever argument can fail the second. An honest one can fail the first.', next: 'm3.wyn.hub' },
   'm3.wyn.hub': { sp: 'wyn', t: 'The Inquiry sits when you’re ready.',
     ch: [
@@ -2556,7 +2567,7 @@ Object.assign(NODES, {
   /* the Record Room */
   'm3.dust': { sp: 'narr', t: 'Under the lantern, the soot that drifted in after the fire lies smooth on the threshold, broken only by your own footprints. Nobody has been in this room since the fire.', fx: () => G.clue('t_dust'), end: true },
   'm3.keys': { sp: 'register', t: 'THE ARCHIVE KEY REGISTER. Keyholders: Master Eudora. Master Sallow. Master Brannock. Master Ilse. Ione, archivist. Mabry, Steward.', fx: () => G.clue('t_keys'), next: 'm3.keys2' },
-  'm3.keys2': { sp: 'oren', t: 'Ione had a key. So did the Steward, and he’s no master. The door in the ruins said all keyholders were masters. It was wrong.', end: true },
+  'm3.keys2': { sp: 'oren', t: () => 'Ione had a key. So did the Steward, and he’s no master. ' + (G.m1('doorOpen') ? 'The door in the ruins said all keyholders were masters. It was wrong.' : 'People say all keyholders were masters. They weren’t.'), end: true },
   'm3.night': { sp: 'register', t: 'THE NIGHT REGISTER, the night of the fire. Ione: in at the sixth bell, out at the ninth. Master Sallow: in at the seventh, out at the eighth. Steward Mabry: in at the eighth. No time out. Master Eudora: in at the ninth. No time out.', fx: () => G.clue('t_night'), end: true },
   'm3.order': { sp: 'register', t: 'THE STEWARD’S COPY, OIL ORDER. "Twelve jars lamp oil. Winter storage, north stair. Under council economy order fourteen: winter supplies to be stored on site." Sealed, Mabry, Steward.', fx: () => G.clue('t_order'), next: 'm3.order2' },
   'm3.order2': { sp: 'oren', t: 'Economy order fourteen. The council told the Archive to store its oil inside, to save on deliveries. In a building full of paper.', end: true },
@@ -2582,7 +2593,7 @@ Object.assign(NODES, {
       { id: 'motive', t: 'Wanting Lowmarket to read books isn’t a motive for burning them.', go: 'm3.c.4', fx: () => G.crowd(5),
         why: { tone: 'ok', t: 'A fair point about her motive, and the hall liked it. But even a real motive wouldn’t close the gap: chance plus motive still doesn’t mean she did it.' } },
     ] },
-  'm3.c.3n': { sp: 'you', crowd: true, t: () => 'The night register shows four people signed into the Archive that night: Ione, Steward Mabry, Master Eudora, and you, Master Sallow. And by your own account you quarreled with Ione for months. If chance and a quarrel were enough, your rule would convict you too. And it assumes someone set the fire at all.', next: 'm3.c.3r' },
+  'm3.c.3n': { sp: 'you', crowd: true, t: () => 'The night register shows four people signed into the Archive that night: Ione, Steward Mabry, Master Eudora, and you, Master Sallow. And you were one of the masters she quarreled with for months. If chance and a quarrel were enough, your rule would convict you too. And your rule leaves no room for an accident.', next: 'm3.c.3r' },
   'm3.c.3r': { sp: 'sallow', crowd: true, t: '...That is absurd.', next: 'm3.c.3w' },
   'm3.c.3w': { sp: 'wyn', crowd: true, t: 'It is. That is the student’s point about your rule. Go on.', next: 'm3.c.4' },
 
@@ -2644,12 +2655,14 @@ Object.assign(PRESENT, {
       t_order: { tier: 'partial', fx: () => G.crowd(4), say: 'Twelve jars of lamp oil were stored in the north stair on a council economy order, under the Steward’s seal. A fire can start without anyone wanting one.',
         reply: { sp: 'sallow', t: 'Oil doesn’t light itself.' },
         why: { tone: 'ok', t: 'A real alternative explanation, on paper. It doesn’t yet show his chance-plus-motive rule is false; the night register, with Sallow’s own quarrel, would.' } },
+      t_keys: { tier: 'partial', fx: () => G.crowd(2), say: 'Six people held keys to the Archive, Master Sallow, you among them. Ione wasn’t the only one who could get in.',
+        reply: { sp: 'sallow', t: 'A key isn’t a visit. She was there that night.' },
+        why: { tone: 'ok', t: 'It widens who could get in, and it includes Sallow. But his rule is about who was there that night, and a key doesn’t show that. The night register does, and it would convict him too.' } },
       t_hesk: { tier: 'partial', fx: () => G.crowd(3), say: 'Hesk carried twelve jars of lamp oil up the north stair that week, on the Steward’s instructions. A fire can start without anyone wanting one.',
         reply: { sp: 'sallow', t: 'A porter’s memory. Oil doesn’t light itself.' },
         why: { tone: 'ok', t: 'An alternative explanation from someone in a position to know. It doesn’t yet show his rule is false.' } },
     },
     miss: {
-      t_keys: { t: 'Who held keys doesn’t touch his rule about chance and motive.' },
       t_dust: { t: 'The soot shows nobody has read the records since the fire. It doesn’t touch his rule about chance and motive.' },
     },
   },
@@ -2725,7 +2738,7 @@ const M3_LOGIC = {
       { id: 'sallow', t: 'Master Sallow', d: 'A master. Reads Old Asteran.', in: ['M', 'R'], why: 'He fits the premises, but the conclusion is true of him too. A counterexample needs the conclusion to be false.' },
       { id: 'ines', t: 'Ines Vale', d: 'A bookseller. Reads Old Asteran. Not a master.', in: ['R'], why: 'Yes: she reads Old Asteran and is no master. Both premises can be true while the conclusion is false, so the form is invalid, whoever it’s used on.' },
       { id: 'oren', t: 'Oren', d: 'A student. Can’t read Old Asteran yet. Not a master.', in: [], why: 'He doesn’t fit the second premise, so he can’t show anything about this argument.' },
-      { id: 'brannock', t: 'Master Brannock', d: 'A master who never learned Old Asteran.', in: ['M'], why: 'If he exists, the first premise is false. A counterexample must keep every premise true.' },
+      { id: 'brannock', t: 'Master Brannock', d: 'A master who never learned Old Asteran.', in: ['M'], why: 'He makes the first premise false, so he can’t test this form. A counterexample must keep every premise true.' },
     ],
     note: ['counter', 'The Third Door: "all masters read Old Asteran; this person reads it; so this person is a master." Ines Vale reads it and is no master, so the form doesn’t guarantee its conclusion.'] },
   door4: { type: 'missing', title: 'The Fourth Door: What Exists', terms: ['E', 'M'],
@@ -2747,12 +2760,12 @@ for (const [id, P] of Object.entries(M3_LOGIC)) P.done = () => {
 const M3 = {
   n: 3, prefix: 'm3.', map: 'temple', start: { x: 11, y: 13, dir: 'u' }, daylight: false, purse: false,
   introLast: 'Climb to the Temple',
-  intro: [
+  get intro() { return [
     'Three weeks after the Charter Hearing, the council opens an Inquiry into the Academy fire.',
     'Master Sallow, the Academy’s master of rhetoric, has named his culprit: Ione the archivist, who was in the Archive that night.',
-    'Eudora’s letter said the records are in the Temple, the old logic hall above the Archive, behind doors that open only for sound conclusions.',
+    (G.mh(2, 'm2letter') ? 'Eudora’s letter said the records are in the Temple,' : 'Ione says the Archive’s records were moved up to the Temple,') + ' the old logic hall above the Archive, behind doors that open only for sound conclusions.',
     'The Inquiry sits in the Temple’s great hall at the evening bell. Ione has asked for you.',
-  ],
+  ]; },
   court: { pos: [11, 11], oren: [10, 11], label: 'The Inquiry, at the evening bell', meter: 'The hall with you', lights: [[3, 8], [19, 8], [3, 13], [19, 13], [11, 7]] },
   crowdSpots: [[6, 13], [7, 13], [8, 14], [9, 13], [13, 13], [14, 14], [15, 13], [16, 13], [12, 14], [10, 14]],
   courtPos: { wyn: [11, 8], sallow: [9, 9], ione: [13, 9], hesk: [17, 11] },
@@ -2804,7 +2817,7 @@ const M3 = {
   progress() { return 0; },
   zone() { return null; },
   trigger() {
-    if (th('t_keys') && th('t_night') && th('t_order') && !tf('orenRecords')) { G.set('orenRecords'); return 'm3.oren.records'; }
+    if (th('t_keys') && th('t_night') && th('t_order') && !tf('orenRecords')) return 'm3.oren.records';
     return null;
   },
   hint() {
@@ -2844,13 +2857,7 @@ const M3 = {
     return b.length ? listJoin(b).replace(/^./, (c) => c.toUpperCase()) + '. ' : '';
   },
   conclusionLine() {
-    const bits = [];
-    if (th('t_night')) bits.push('four people signed in that night');
-    if (th('t_keys')) bits.push('masters weren’t the only keyholders');
-    if (th('t_order')) bits.push('twelve jars of oil were stored in the north stair under the Steward’s seal, on a council economy order');
-    else if (th('t_hesk')) bits.push('twelve jars of oil were carried up to the north stair on the Steward’s instructions');
-    else if (th('t_ione')) bits.push('Ione saw oil stacked in the north stair that night');
-    return 'The case against Ione isn’t established.' + (bits.length ? ' ' + listJoin(bits).replace(/^./, (c) => c.toUpperCase()) + '.' : '') + ((th('t_order') || th('t_hesk') || th('t_ione')) ? ' The Inquiry should look at that oil, and at who stored it there.' : ' The Inquiry should keep looking.');
+    return M3.bits() + 'That doesn’t establish the case against Ione. ' + ((th('t_order') || th('t_hesk') || th('t_ione')) ? 'The Inquiry should ask who stored that oil there, and why.' : 'The Inquiry should keep looking.');
   },
   /* the Inquiry's finding: it can go against Ione if the case against her was never answered */
   rule() { const v = M3.verdict(); G.set('finding', v.finding); return v.line; },
@@ -2859,7 +2866,7 @@ const M3 = {
     const oil = th('t_order') || th('t_hesk');
     const c = tf('concl');
     let finding, line;
-    if (exposed === 0) { finding = 'blamed'; line = 'Master Sallow’s arguments were questioned, but nothing was shown against them. The Inquiry finds Ione responsible for the neglect that let the fire spread, and dismisses her from the Archive.'; }
+    if (exposed === 0) { finding = 'blamed'; line = 'Master Sallow’s arguments were questioned, but nothing was shown against them. The Inquiry finds good reason to hold Ione responsible for the fire, and dismisses her from the Archive.'; }
     else if (c === 'proportion' && oil && exposed >= 2) { finding = 'open'; line = 'The case against Ione is not established. The Inquiry finds that twelve jars of oil were stored in the Archive’s north stair ' + (th('t_order') ? 'under council economy order fourteen, and asks the Steward and the Treasury to answer for that order.' : 'on the Steward’s instructions, and asks the Steward to explain why.'); }
     else { finding = 'notest'; line = 'The case against Ione is not established, and she keeps her post. The Inquiry closes' + (c === 'sallow' ? ', and notes that accusations against Master Sallow are no better supported than the ones against her.' : c === 'innocent' ? '. It does not find her innocent; it finds the case unproven.' : '.'); }
     return { finding, line };
@@ -2877,7 +2884,7 @@ const M3 = {
     else if (f === 'notest') L.push('Ione is back at work, cataloguing what the fire left. The Inquiry is closed; nobody has asked about the oil in the north stair.');
     else L.push('Ione has left the Archive. The Civic Renewal pins a notice to the Temple door: "The Academy blamed its own servant." Hale is not entirely wrong.');
     if (tf('sallowCaught')) L.push('Master Sallow has given up his seat on the Inquiry. He tells anyone who asks that he "spoke loosely."');
-    if (tf('tpage3')) L.push('Eudora’s note about the Clamor sits in your journal. She was sure. So far the records show ' + (th('t_order') ? 'oil stored in a stair on a council order' : 'four people signed in that night') + ', and nothing about the Clamor.');
+    if (tf('tpage3')) L.push('Eudora’s note about the Clamor sits in your journal. She was sure. ' + (th('t_order') ? 'So far the records show oil stored in a stair on a council order, and nothing about the Clamor.' : th('t_night') ? 'So far the records show four people signed in that night, and nothing about the Clamor.' : 'Nothing you’ve found so far points to the Clamor.'));
     return L.join(' ');
   },
   orenClosing() {
@@ -2907,7 +2914,7 @@ const M3 = {
       next: MODS[4] ? 'Mission 4, the Truth Vaults: the council’s old orders are somewhere beneath the council hall.' : 'Mission 4, the Truth Vaults, comes next: the council’s old orders are somewhere beneath the council hall. It is not in this build yet. Your save keeps everything you have done.' };
   },
 };
-NODES['m3.oren.records'] = { sp: 'oren', t: 'Six keyholders, four signed in, and twelve jars of oil in the stair on a council order. That’s not the story Sallow is telling.', end: true };
+NODES['m3.oren.records'] = { sp: 'oren', fx: () => G.set('orenRecords'), t: 'Six keyholders, four signed in, and twelve jars of oil in the stair on a council order. That’s not the story Sallow is telling.', end: true };
 MODS[3] = M3;
 
 /* Lantern of Reason — Mission 4: The Truth Vaults
@@ -3032,7 +3039,7 @@ Object.assign(NODES, {
   /* locks and doors */
   'm4.lock1': { sp: 'lock', t: '"The Lock of If and Or." Brass dials under an inscription: choose every conclusion that must follow.', fx: () => G.openLogic('lockIf'), end: true },
   'm4.lock2': { sp: 'lock', t: '"The Lock of Only If." Choose every conclusion that must follow.', fx: () => G.openLogic('lockOnly'), end: true },
-  'm4.inner': { sp: 'narr', t: 'Two plain doors, side by side. Carved between them: "One leads to the orders. One leads to the old cistern, and the cistern is full. Ask the Watch one question." Two hooded clerks of the Watch stand by the doors, one sworn each way. They won’t give their names, and you can’t tell which is which.', fx: () => G.openLogic('inner'), end: true },
+  'm4.inner': { sp: 'narr', t: 'Two plain doors, side by side. Carved between them: "One leads to the orders. One leads to the old cistern, and the cistern is full. Ask one door-keeper one question." Two hooded clerks of the Watch, not Corra or Cobb, stand by the doors, one sworn each way. They won’t give their names, and you can’t tell which is which.', fx: () => G.openLogic('inner'), end: true },
   'm4.cistern': { sp: 'narr', t: 'Behind this door you can hear water moving. Not this one.', end: true },
 
   /* records */
@@ -3044,10 +3051,10 @@ Object.assign(NODES, {
   'm4.order14': { sp: 'register', t: 'ECONOMY ORDER FOURTEEN. "To save on winter deliveries, each office shall store its winter supplies of lamp oil, coal and candles on site, in any dry space." Drafted: Penhallow, underclerk. Directed: Voss, Treasurer. Approved by the council in session.', fx: () => G.clue('v_order14'), end: true },
   'm4.order9': { sp: 'register', t: 'ECONOMY ORDER NINE. "Grain inspection at the Lowmarket Docks: one sack in a hundred, drawn from the nearest stack, to save on inspectors’ wages."', fx: () => G.set('order9'), next: 'm4.order9b' },
   'm4.order9b': { sp: 'oren', t: 'The nearest stack. What about the sacks at the back?', end: true },
-  'm4.eudora': { sp: 'note', t: '"To the Treasury. Someone has stacked twelve jars of oil in my Archive’s north stair, on your order fourteen. I have asked the Steward to move them. With the Clamor’s people shouting at our gate every night, oil in a stair is an invitation. Eudora."', fx: () => G.set('vpageE'), next: 'm4.eudora2' },
+  'm4.eudora': { sp: 'note', t: '"To the Treasury. Someone has stacked twelve jars of oil in my Archive’s north stair, on your order fourteen. I have asked the Steward to move them. With the Clamor’s people shouting at our gate every night, oil in a stair is an invitation. Eudora." It is dated the day before the fire.', fx: () => G.set('vpageE'), next: 'm4.eudora2' },
   'm4.eudora2': { sp: 'oren', t: 'She knew about the oil. The day before the fire. And she still thought the danger was the Clamor.', end: true },
   'm4.exit': { sp: 'oren', t: 'Not while the Audit still has to sit.', end: true },
-  'm4.oren.order': { sp: 'oren', t: '"Noted. The order stands." He was warned, and he kept it.', end: true },
+  'm4.oren.order': { sp: 'oren', fx: () => G.set('orenOrder'), t: '"Noted. The order stands." He was warned, and he kept it.', end: true },
 
   /* ===== The Audit ===== */
   'm4.c.0': { ckpt: true, sp: 'narr', crowd: true, t: 'The evening bell, below ground. Lamps along the vault walls. Auditor Quist at a clerk’s table, the Treasurer to her left, the underclerk to her right. Behind you, council clerks, a few Lowmarket faces, and Sabine with her ledger.', next: 'm4.c.1' },
@@ -3063,12 +3070,12 @@ Object.assign(NODES, {
   'm4.c.2w': { sp: 'you', crowd: true, t: 'Your files hold a letter from Fire Warden Asha Brede, dated a week before the order went out: no lamp oil in any building that holds paper, least of all in a stair. In the margin, your own hand: "Noted. The order stands."', next: 'm4.c.2r' },
   'm4.c.2r': { sp: 'quist', crowd: true, t: 'The Treasurer’s argument was valid, and its second premise was false. The Audit notes the letter.', fx: () => G.set('warnedShown'), next: 'm4.c.3' },
 
-  'm4.c.3': { sp: 'voss', crowd: true, t: 'A warden had a concern. The council heard the order and approved it. An order stands only if the council approves it, and order fourteen was approved. So it was sound.',
+  'm4.c.3': { sp: 'voss', crowd: true, t: () => (vf('warnedShown') ? 'A warden had a concern. ' : '') + 'The council heard the order and approved it. An order stands only if the council approves it, and order fourteen was approved. So it was sound.',
     lantern: { words: ['So it was sound'], note: '"Sound" could mean lawful, or safe. Approval is needed for an order to stand. Is it enough to make an order safe?' },
     ch: [
       { id: 'show', present: true },
       { id: 'which', lan: true, t: 'Sound meaning lawful, or sound meaning safe? Approval makes an order lawful. It doesn’t make it safe.', go: 'm4.c.4', fx: () => { G.crowd(4); G.note('onlyif', 'Treasurer Voss: an order stands only if the council approves it; fourteen was approved; so it was sound. Approval is needed for an order to stand. It isn’t enough to make the order safe.'); },
-        why: { tone: 'ok', t: 'You caught both slips: "only if" makes approval needed, not enough, and "sound" slid from lawful to safe. What the approval actually involved would make it land.' } },
+        why: { tone: 'ok', t: 'You caught the slide from lawful to safe: approval is needed for an order to stand, not enough to make it safe. What the approval actually involved would make it land.' } },
       { id: 'needed', t: 'Approval is needed for an order to stand. Needed isn’t the same as enough.', go: 'm4.c.4', fx: () => { G.crowd(3); G.note('onlyif', 'Treasurer Voss: an order stands only if the council approves it, so approval is needed. It isn’t enough to make an order sound.'); },
         why: { tone: 'ok', t: 'Right: "only if" names a necessary condition. Evidence of what the approval amounted to would make the point for you.' } },
       { id: 'accept', t: 'The council approved it. That settles it.', go: 'm4.c.4', fx: () => G.trust(-1),
@@ -3077,7 +3084,7 @@ Object.assign(NODES, {
   'm4.c.3m': { sp: 'you', crowd: true, t: 'The minutes for that session: forty economy orders approved in one vote, "read by title only." The council approved order fourteen without reading it. Approval made it lawful. It said nothing about whether it was safe.', next: 'm4.c.3r' },
   'm4.c.3r': { sp: 'quist', crowd: true, t: 'Approval is required. It is not a safety inspection. Noted.', fx: () => G.set('approvalShown'), next: 'm4.c.4' },
 
-  'm4.c.4': { sp: 'voss', crowd: true, t: 'And the orders work. If they work, the Treasury shows a surplus. This year it shows a hundred and sixty crowns, the first in a decade. They work, and they should stand.',
+  'm4.c.4': { sp: 'voss', crowd: true, t: 'And the orders work. If they work, the Treasury shows a surplus. The year just closed shows a hundred and sixty crowns, the first surplus in a decade. They work, and they should stand.',
     ch: [
       { id: 'show', present: true },
       { id: 'consequent', t: 'A surplus is what you’d see if they worked. It’s also what you’d see if money came from somewhere else.', go: 'm4.c.5', fx: () => { G.crowd(3); G.note('consequent', 'At the Audit, Treasurer Voss: if the orders work, there’s a surplus; there is one; so they work. A surplus could have another source.'); },
@@ -3236,7 +3243,7 @@ const M4_LOGIC = {
       { id: 'b', t: '"Are you the one who tells the truth?"', q: 'amTrue', why: 'Doesn’t work: both say yes. The liar has to.' },
       { id: 'c', t: '"If I asked your partner which door leads to the orders, which would they point to?"', q: 'otherPoints', why: 'Works: either way, you hear the wrong door. The truth-teller truly reports the liar’s wrong answer; the liar falsely reports the truth-teller’s right one. Take the other door.' },
       { id: 'd', t: '"If I asked you which door leads to the orders, which would you point to?"', q: 'youPoint', why: 'Works: the truth-teller points right. The liar would point wrong, and lies about that, so points right too. Go where they point.' },
-      { id: 'e', t: '"Does your partner tell the truth?"', q: 'otherTrue', why: 'Doesn’t work: both say no. The truth-teller’s partner lies, and the liar falsely says the same. You learn nothing about the doors.' },
+      { id: 'e', t: '"Does your partner tell the truth?"', q: 'otherTrue', why: 'Doesn’t work: both say no. The truth-teller’s partner lies; the liar’s partner tells the truth, so the liar says no too. The same answer from both tells you nothing about who is who, or which door.' },
     ],
     yes: 'Works', no: 'Doesn’t work', checkLabel: 'Ask', solvedLine: 'Exactly the questions that work, whoever you ask.', tooFew: 'Every question you chose works. Another one does too.',
     opened: 'You ask. Whichever clerk you asked, the answer sends you to the east door. It opens on shelves of the Treasury’s orders.', goLabel: 'Into the Order Vault',
@@ -3250,7 +3257,7 @@ const M4 = {
   get intro() {
     return [
       G.mh(3, 'finding') === 'open' ? 'The Inquiry asked the Treasury to answer for the council order that put the oil in the Archive’s stair. The council’s Audit Committee agreed to look, in the Treasury’s own vaults under the council hall.'
-        : 'Ione wrote to the council herself: twelve jars of oil had been stored in the Archive’s stair on a council order. The council’s Audit Committee agreed to look, in the Treasury’s own vaults under the council hall.',
+        : 'Ione wrote to the council herself: twelve jars of oil had been stored in the Archive’s stair' + (((G.S.history.m3 || {}).clues || []).some((c) => c === 't_order' || c === 't_hesk') ? ' on a council order.' : ', and somebody must have ordered it.') + ' The council’s Audit Committee agreed to look, in the Treasury’s own vaults under the council hall.',
       'Treasurer Voss keeps the vaults. Their doors are older than the council: locks that open only for sound reasoning, and two clerks of the Liar’s Watch, one sworn to speak truly and one sworn to speak falsely.',
       'Auditor Maren Quist will hear the Treasury at the evening bell. You have until then to find the order, and what it cost.',
     ];
@@ -3308,7 +3315,7 @@ const M4 = {
   progress() { return 0; },
   zone() { return null; },
   trigger() {
-    if (vh('v_warden') && vh('v_order14') && !vf('orenOrder')) { G.set('orenOrder'); return 'm4.oren.order'; }
+    if (vh('v_warden') && vh('v_order14') && !vf('orenOrder')) return 'm4.oren.order';
     return null;
   },
   hint() {
@@ -3339,18 +3346,12 @@ const M4 = {
   },
   bits() {
     const b = [];
-    if (vh('v_warden')) b.push('the Treasury was warned before order fourteen went out');
+    if (vh('v_warden')) b.push('the Treasury kept order fourteen after a warning');
     if (vh('v_minutes')) b.push('the council approved it unread');
     return b.length ? listJoin(b).replace(/^./, (c) => c.toUpperCase()) + '. ' : '';
   },
   conclusionLine() {
-    const bits = [];
-    if (vh('v_warden')) bits.push('the Treasury was warned before order fourteen went out, and kept it');
-    if (vh('v_minutes')) bits.push('the council approved it unread');
-    if (vh('v_yearbook')) bits.push('most of the surplus came from the Harbor Levy, not the orders');
-    return (bits.length ? listJoin(bits).replace(/^./, (c) => c.toUpperCase()) + '. ' : 'The Treasury hasn’t shown order fourteen was safe. ') +
-      'Withdraw order fourteen and review the other orders for safety' + (vh('v_warden') ? ', and let the Treasurer answer for keeping it after the warning' : '') +
-      '. Whether the oil started the fire is a question this Audit can’t settle.';
+    return (M4.bits() || 'The Treasury hasn’t shown order fourteen was safe. ') + 'Withdraw order fourteen and review the rest for safety' + (vh('v_warden') ? ', and let the Treasurer answer for keeping it' : '') + '. The fire’s cause is another question.';
   },
   verdict() {
     const exposed = ['warnedShown', 'approvalShown', 'surplusShown', 'dangerShown'].filter(vf).length;
@@ -3379,7 +3380,7 @@ const M4 = {
   orenClosing() {
     const f = vf('finding');
     let s = f === 'withdrawn' ? 'Order fourteen, gone. It won’t bring back a single book. But nobody will store oil in a stair on the Treasury’s say-so again.'
-      : f === 'quiet' ? 'Withdrawn, and nobody asked why it was kept. I suppose that’s something.' : 'They’ll store oil in stairs again next winter. Unless someone stops them.';
+      : f === 'quiet' ? 'Withdrawn, and the Audit never asked why it was kept. I suppose that’s something.' : 'They’ll store oil in stairs again next winter. Unless someone stops them.';
     if (G.mh(2, 'libraryPostponed')) s += ' And the library still waits.';
     return s;
   },
@@ -3387,7 +3388,7 @@ const M4 = {
   copyLine() { return 'Conclusion: ' + (vf('concl') || '—') + ' | Finding: ' + (vf('finding') || '—') + ' | Locks opened: ' + ['watch', 'lockIf', 'lockOnly', 'inner'].filter(lgOpen).length; },
   endInfo() {
     const E = { withdrawn: ['Read Aloud', 'Order fourteen is withdrawn, and the other orders go back to be read.'],
-      quiet: ['Quietly Withdrawn', 'One order is gone. Nobody has asked why it was kept.'],
+      quiet: ['Quietly Withdrawn', 'One order is gone. The Audit hasn’t asked why it was kept.'],
       stands: ['The Orders Stand', 'Nothing was shown against the Treasury’s arguments.'] }[M4.ending()];
     const L = [];
     L.push('The Audit’s finding: ' + M4.verdict().line);
@@ -3518,7 +3519,7 @@ Object.assign(NODES, {
     lantern: BASK_LANTERN, fx: () => G.set('metBask'),
     ch: [
       { id: 'base', lan: true, t: 'Thirty of forty, out of how many loaves? How much of Lowmarket’s bread is Vessari grain?', go: 'm5.bask.b',
-        fx: () => G.note('baserate', 'Corder Bask: thirty of forty sour loaves were Vessari grain. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'),
+        fx: () => { G.set('askedBase'); G.note('baserate', 'Corder Bask: thirty of forty sour loaves were Vessari grain. You asked how much of Lowmarket’s bread is Vessari grain in the first place.'); },
         why: { tone: 'good', t: 'Thirty of forty means nothing until you know what share you’d expect anyway.' } },
       { id: 'motive', t: 'You sell inland grain. Of course you want Vessari grain banned.', go: 'm5.bask.m',
         fx: () => G.note('attack', 'You told Corder Bask he wanted Vessari grain banned because he sells inland grain. His stake is worth noticing; it doesn’t answer his numbers.'),
@@ -3564,7 +3565,7 @@ Object.assign(NODES, {
   'm5.gorran.d': { sp: 'gorran', t: 'North wall’s leaked since the spring storms. The back stacks lean right on it. Smells of damp in there. Nobody checks the back. Order nine says the nearest stack, so that’s what they check.',
     fx: () => { G.clue('d_gorran'); G.note('testimony', 'Gorran hauls the sacks himself. He was in a position to know the back stacks lean on a leaking wall, and that nobody checks them.'); }, next: 'm5.gorran.hub' },
   'm5.sabine.1': { sp: 'sabine', t: 'Forty households with sour bread, by my count. Bask got his numbers from me. Then he did his own arithmetic with them.', end: true },
-  'm5.saya.1': { sp: 'saya', t: 'Bask’s flyer says our grain rots. Our grain and his sit in the same stacks, against the same wet wall. Check it, student. You did last time.', end: true },
+  'm5.saya.1': { sp: 'saya', t: () => (G.S.history.m1 && !G.m1('votePassed') ? 'The council sent my crew away, then found it still wanted Vessari grain. So here we are again. ' : '') + 'Bask’s flyer says our grain rots. Our grain and his sit in the same stacks, against the same wet wall. Check it, student. You did last time.', end: true },
   'm5.seep': { sp: 'narr', t: 'Under the lantern, a dark tide-mark runs along the granary’s north-east corner, where the back stacks lean against the wall.', fx: () => G.set('sawDamp'), next: 'm5.seep2' },
   'm5.seep2': { sp: 'oren', t: 'Damp, right where the back stacks are. And order nine only checks the front.', end: true },
   'm5.exit': { sp: 'oren', t: 'Not before the hearing.', end: true },
@@ -3582,7 +3583,7 @@ Object.assign(NODES, {
     ] },
   'm5.c.2w': { sp: 'garrow', crowd: true, t: 'The nearest stack, as order nine requires.', next: 'm5.c.3' },
   'm5.c.2s': { sp: 'you', crowd: true, t: 'I drew twenty sacks by lot from every stack: six front, eight middle, six back. Two were moldy, both from the back. Your twenty all came from the front row, by the door.', next: 'm5.c.2r' },
-  'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row is sound and the back is not. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },
+  'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row looks sound, and the trouble you found is at the back. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },
 
   'm5.c.3': { sp: 'bask', crowd: true, t: 'Here is the count that matters. In thirty of the forty households with sour bread, the sour loaf was Vessari grain. Thirty of forty! Ban Vessari grain at the Docks.',
     lantern: BASK_LANTERN,
@@ -3597,7 +3598,7 @@ Object.assign(NODES, {
     ] },
   'm5.c.3m': { sp: 'you', crowd: true, t: 'The Tide Mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. Three sour loaves in four were Vessari grain. That’s just what you’d expect if both grains went sour alike.', next: 'm5.c.3r' },
   'm5.c.3r': { sp: 'bask', crowd: true, t: '...Thirty is still thirty.', next: 'm5.c.3q' },
-  'm5.c.3q': { sp: 'tessaly', crowd: true, t: 'And it is what we would expect either way. Noted.', fx: () => G.set('rateShown'), next: 'm5.c.4' },
+  'm5.c.3q': { sp: 'tessaly', crowd: true, t: 'Just what we would expect if the grain made no difference. Noted.', fx: () => G.set('rateShown'), next: 'm5.c.4' },
 
   'm5.c.4': { sp: 'garrow', crowd: true, t: 'Whatever was wrong, it’s fixed. We dried the damp sacks last week, and complaints have halved since. Drying works.',
     lantern: { words: ['complaints have halved since'], note: 'Complaints fell after the drying. Did anything else change that week?' },
@@ -3825,17 +3826,18 @@ const M5 = {
     const back = dh('d_sample') || dh('d_gorran');
     if (!back && !dh('d_mill') && !dh('d_test')) return 'Check the grain properly before anything else: a sample drawn by lot from every stack, not the nearest. And ban nothing on a count nobody has checked.';
     const L = [];
-    if (back) L.push('Pull the back-stack sacks' + (dh('d_gorran') ? ' and fix the north wall' : ''));
-    if (df('sampleDone')) L.push('replace order nine with twenty sacks drawn by lot from every stack');
+    if (back) L.push('pull the back stacks');
+    if (dh('d_gorran')) L.push('mend the north wall');
+    if (df('sampleDone')) L.push('sample by lot from every stack');
     let s = L.length ? listJoin(L).replace(/^./, (c) => c.toUpperCase()) + '.' : '';
-    if (dh('d_mill')) s += ' Don’t ban Vessari grain: the sour count is what you’d expect from how much of it we eat.';
-    if (dh('d_test')) s += ' Drying didn’t rescue the damp sacks in a fair test, though it may still help keep new grain dry.';
+    if (dh('d_mill')) s += ' No ban: the sour count is what you’d expect from how much of it we eat.';
+    if (dh('d_test')) s += ' Drying didn’t rescue damp sacks in a fair test.';
     return s.trim();
   },
   verdict() {
     const exposed = ['sampleShown', 'rateShown', 'testShown'].filter(df).length, c = df('concl');
     if (c === 'ban' || (!df('rateShown') && exposed < 2)) return { finding: 'banned', line: 'Vessari grain is banned at the Docks' + (c === 'ban' ? '' : ': nothing was shown against Corder Bask’s count') + '. The back stacks, Vessari and inland grain alike, stay on sale.' };
-    if (c === 'proportion' && exposed >= 2) return { finding: 'sound', line: 'The back-stack sacks are pulled, the north wall goes on the council’s list, and order nine is replaced: the Docks will draw their twenty by lot from every stack. Vessari grain stays.' };
+    if (c === 'proportion' && exposed >= 2) { const L = ['the back-stack sacks are pulled']; if (dh('d_gorran')) L.push('the north wall goes on the council’s list'); if (df('sampleDone')) L.push('order nine is replaced: the Docks will draw their twenty by lot from every stack'); return { finding: 'sound', line: listJoin(L).replace(/^./, (x) => x.toUpperCase()) + '. Vessari grain stays.' }; }
     return { finding: 'patched', line: c === 'burn' ? 'The Arbiter won’t burn sound grain from the middle stacks. The back-stack sacks are pulled; order nine stands.' : c === 'dry' ? 'Every sack is to be dried, and the back stacks go back on sale.' : c === 'wait' ? 'Nothing changes for now. The back stacks stay on sale.' : 'The back-stack sacks are pulled. Order nine stands.' };
   },
   rule() { const v = M5.verdict(); G.set('finding', v.finding); return v.line; },
@@ -3856,7 +3858,7 @@ const M5 = {
   },
   orenClosing() {
     const f = df('finding');
-    const s = f === 'sound' ? (df('sampleDone') ? 'Two in twenty, and the full count came out one in nine. A fair twenty was enough.' : 'The full count came out one in nine, all at the back. Somebody should have counted sooner.') : f === 'banned' ? 'We let a count nobody checked ban a whole people’s grain. Again.' : 'Better than nothing.';
+    const s = f === 'sound' ? (df('sampleDone') ? 'Two in twenty, and the full count came out one in nine. A fair twenty came close.' : 'The full count came out one in nine, mostly at the back. Somebody should have counted sooner.') : f === 'banned' ? 'We let a count nobody checked ban a whole people’s grain.' + (G.S.history.m1 && !G.m1('votePassed') ? ' Again.' : '') : 'Better than nothing.';
     return s + ' ...And Eudora. Dated after the fire, {name}. She’s alive. She’s alive, and she’s hiding.';
   },
   ending() { return { sound: 'sound', patched: 'patched', banned: 'banned' }[df('finding')] || 'patched'; },
@@ -4013,11 +4015,11 @@ Object.assign(NODES, {
   'm6.ines.1': { sp: 'ines', t: 'Ines Vale. You want Eudora. I had a note from her, and I won’t say where she is to just anyone.', fx: () => G.set('metInes6'), next: 'm6.ines.q' },
   'm6.ines.q': { sp: 'ines', t: 'Answer as she taught you, then. Does "all who entered were masters" tell you that anyone entered?',
     ch: [
-      { id: 'no', t: 'No. "All" doesn’t promise that anyone is there.', go: 'm6.ines.f', fx: () => G.set('foundEudora') },
+      { id: 'none', t: 'No. "All" doesn’t promise that anyone is there.', go: 'm6.ines.f', fx: () => G.set('foundEudora') },
       { id: 'yes', t: 'Yes. "All" means everyone who entered.', go: 'm6.ines.wrong' },
       { id: 'some', t: 'Only that some masters entered.', go: 'm6.ines.wrong' },
     ] },
-  'm6.ines.wrong': { sp: 'ines', t: 'That isn’t what she taught. Come back when you remember the Temple’s fourth door.', end: true },
+  'm6.ines.wrong': { sp: 'ines', t: 'That isn’t what she taught. Come back when you’ve thought about what "all" does and doesn’t promise.', end: true },
   'm6.ines.f': { sp: 'ines', t: 'She’s in my back room. Go gently. She hasn’t slept in weeks.', end: true },
   'm6.ines.found': { sp: 'ines', t: 'She’s through there. Go gently.', end: true },
 
@@ -4033,7 +4035,7 @@ Object.assign(NODES, {
       { id: 'evidence', if: () => !ff('eudoraRevised') && (fh('f_warden2') || fh('f_watch')), t: 'Master, the evidence doesn’t fit a torch.', go: () => fh('f_warden2') && fh('f_watch') ? 'm6.eudora.ev' : 'm6.eudora.half' },
       { id: 'lan', lan: true, if: () => !ff('eudoraRevised') && !ff('eudoraSeen'), t: 'What did you actually see, Master? Not what you think happened.', go: 'm6.eudora.s',
         why: { tone: 'good', t: 'You separated what she saw from what she concluded. Smoke and a burst window are what she saw; the torch was her conclusion.' } },
-      { id: 'defer', if: () => !ff('eudoraRevised'), t: 'You were there, Master. If you’re sure, you must be right.', go: 'm6.eudora.hub', fx: () => G.bond(-1),
+      { id: 'defer', if: () => !ff('eudoraRevised') && !G.picked('m6.eudora.hub', 'defer'), t: 'You were there, Master. If you’re sure, you must be right.', go: 'm6.eudora.hub', fx: () => G.bond(-1),
         why: { tone: 'bad', t: 'She was there for smoke, a burst window and her own fear. Being there doesn’t make her a witness to a torch, and she taught you that.' } },
       { id: 'blunt', if: () => !ff('eudoraRevised') && !ff('bluntSaid'), t: 'You blamed the Clamor because you were afraid of them.', go: 'm6.eudora.b', fx: () => G.set('bluntSaid'),
         why: { tone: 'ok', t: 'Maybe true. But it’s about her, not about the evidence. Show her the glass and the Watch log, and she can check for herself.' } },
@@ -4067,8 +4069,8 @@ Object.assign(NODES, {
   'm6.c.2i': { sp: 'you', crowd: true, t: 'Hold the page to a lamp, Proctor. The ink of that week’s entries runs over the scorch at the page’s edge. They were written after the fire.', next: 'm6.c.2r' },
   'm6.c.2r': { sp: 'wyn', crowd: true, t: '...So they were. Steward?', next: 'm6.c.2m' },
   'm6.c.2m': { sp: 'mabry', crowd: true, t: 'I... rewrote them. Fair copies. The originals were damaged.', fx: () => G.set('logShown'), next: 'm6.c.3' },
-  'm6.c.2e': { sp: 'you', crowd: true, t: 'Master Eudora signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair. It wasn’t moved three days before.', next: 'm6.c.2f' },
-  'm6.c.2f': { sp: 'wyn', crowd: true, t: 'The log and a master’s account disagree. The Inquiry notes it.', fx: () => G.set('logShown'), next: 'm6.c.3' },
+  'm6.c.2e': { sp: 'you', crowd: true, t: 'Master Eudora is here, and alive. She signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair. It wasn’t moved three days before.', next: 'm6.c.2f' },
+  'm6.c.2f': { sp: 'wyn', crowd: true, t: 'Master Eudora? ...Then the log and a master’s account disagree. The Inquiry notes it, and will hear her.', fx: () => G.set('logShown'), next: 'm6.c.3' },
 
   'm6.c.3': { sp: 'sallow', crowd: true, t: 'Whatever the Steward wrote, we all know who hated the Academy. The Clamor were at that gate the very night of the fire, shouting. They burned it.',
     ch: [
@@ -4081,7 +4083,7 @@ Object.assign(NODES, {
   'm6.c.3w': { sp: 'you', crowd: true, t: 'The Night Watch log: the Clamor crowd left the gate by the eighth bell. The gate was quiet. The smoke came at the tenth. Tull keeps that log, and he has no love for the Clamor.', next: 'm6.c.3r' },
   'm6.c.3r': { sp: 'wyn', crowd: true, t: 'Two bells before the smoke, by a witness with no reason to cover for them. Noted.', fx: () => G.set('clamorShown'), next: 'm6.c.3e' },
   'm6.c.3e': { sp: () => ff('eudoraTestifies') ? 'eudora' : 'narr', crowd: true, t: () => ff('eudoraTestifies')
-    ? 'Proctor. I am Eudora, and I am not dead. I believed what Master Sallow says. I wrote it down: "I am sure of it." I was wrong. The stair glass went out, not in, and the crowd had gone two bells before. I let fear do my reasoning. I am sorry, to Ione and to them.'
+    ? (ff('eudoraNamed') ? 'Yes, Proctor. I am Eudora. ' : 'Proctor. I am Eudora, and I am not dead. ') + 'I believed what Master Sallow says. I wrote it down: "I am sure of it." I was wrong. The stair glass went out, not in, and the crowd had gone two bells before. I let fear do my reasoning. I am sorry, to Ione and to them.'
     : 'A murmur goes round the courtyard. Hale doesn’t move.',
     fx: () => { if (ff('eudoraTestifies')) { G.set('eudoraPublic'); G.crowd(10); } }, next: 'm6.c.4' },
 
@@ -4091,23 +4093,23 @@ Object.assign(NODES, {
       { id: 'last', t: 'Whose lamp, Steward? She signed out at the ninth bell. You never signed out at all.', go: 'm6.c.5', fx: () => G.crowd(2),
         why: { tone: 'ok', t: 'A fair question. What was found at the foot of the stair would answer it.' } },
       { id: 'ione', t: 'If it was her lamp, then she is responsible, whatever else went wrong.', go: 'm6.c.5', fx: () => G.trust(-1),
-        why: { tone: 'bad', t: 'Nothing shows it was her lamp. That’s the Steward’s claim, and his own lantern was the one found among the jars.' } },
+        why: { tone: 'bad', t: 'Nothing shows it was her lamp. That’s the Steward’s claim, and his office’s lantern was the one found among the jars.' } },
     ] },
   'm6.c.4l': { sp: 'you', crowd: true, t: 'The Warden found a lantern at the foot of the north stair, among the jars, its glass cracked. The Steward’s office mark is on its base.', next: 'm6.c.4r' },
   'm6.c.4r': { sp: 'mabry', crowd: true, t: '...Lanterns get carried about. Anyone could—', next: 'm6.c.4q' },
-  'm6.c.4q': { sp: 'wyn', crowd: true, t: 'Anyone could. It was yours. Noted.', fx: () => G.set('lanternShown'), next: 'm6.c.5' },
+  'm6.c.4q': { sp: 'wyn', crowd: true, t: 'Anyone could. It was your office’s. Noted.', fx: () => G.set('lanternShown'), next: 'm6.c.5' },
 
   'm6.c.5': { key: true, sp: 'wyn', crowd: true, t: 'The Inquiry has heard enough. What does the student conclude?',
     ch: [
       { id: 'proportion', t: () => M6.conclusionLine(), go: 'm6.c.rule',
         fx: () => { G.set('concl', 'proportion'); G.crowd(6); G.trust(1); G.note('proportion', 'At the reopened Inquiry you said where the fire most likely began and what the evidence ruled out, and left open what it couldn’t settle: accident or deliberate.'); },
         why: { tone: 'good', t: 'You said what the evidence supports, what it rules out, and what it can’t yet settle.' } },
-      { id: 'arson', t: () => M6.bits() + ' He rewrote the record to hide what he did. Steward Mabry set the fire on purpose, and lied to cover it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(6); G.trust(-1); },
-        why: { tone: 'bad', t: 'His log was written after the fire, and his lantern was in the stair. That points to carelessness and a cover-up. Setting it on purpose needs evidence you don’t have.' } },
+      { id: 'arson', t: () => M6.bits() + (fh('f_ink') ? ' He rewrote his log to hide what he did.' : ' His log doesn’t hold.') + ' Steward Mabry set the fire on purpose, and lied to cover it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(6); G.trust(-1); },
+        why: () => ({ tone: 'bad', t: (fh('f_ink') || fh('f_lantern') ? 'What you found points to carelessness' + (fh('f_ink') ? ' and a cover-up' : '') + '. ' : '') + 'Setting it on purpose needs evidence you don’t have.' }) },
       { id: 'clamor', t: 'The Clamor were at the gate that night, shouting, and they hated the Academy. Whatever the glass did, the Clamor burned it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'clamor'); G.crowd(4); G.trust(-2); },
         why: { tone: 'bad', t: 'The crowd had gone two bells before the smoke, and the glass fell outward. Nothing you found supports it.' } },
-      { id: 'accident', t: () => M6.bits() + ' A lantern fell among the oil. It was an accident, and nobody is to blame for an accident.', go: 'm6.c.rule', fx: () => G.set('concl', 'accident'),
-        why: { tone: 'bad', t: 'Even if the spark was an accident, oil was stored there against a warning, and a log was rewritten afterwards. Those are someone’s doing.' } },
+      { id: 'accident', t: () => M6.bits() + (fh('f_lantern') ? ' A lantern fell among the oil.' : ' Something caught the oil.') + ' It was an accident, and nobody is to blame for an accident.', go: 'm6.c.rule', fx: () => G.set('concl', 'accident'),
+        why: () => ({ tone: 'bad', t: 'Even if the spark was an accident, oil was stored in that stair against a warning' + (fh('f_ink') ? ', and a log was rewritten afterwards' : '') + '. That is someone’s doing.' }) },
       { id: 'unknown', t: 'The fire destroyed most of the evidence, the Steward rewrote what was left, and nobody saw it start. We’ll never know what happened.', go: 'm6.c.rule', fx: () => G.set('concl', 'unknown'),
         why: { tone: 'bad', t: 'You know a great deal: where it began, what was there, whose lantern, and which record can’t be trusted.' } },
     ] },
@@ -4127,8 +4129,13 @@ Object.assign(PRESENT, {
     ok: {
       f_ink: { tier: 'strong', go: 'm6.c.2i', fx: () => { G.set('inkShown'); G.crowd(8); G.trust(1); G.note('reliable', 'At the Inquiry, the Steward’s log was shown to have been written after the fire: the ink ran over the scorch.'); },
         why: { tone: 'good', t: 'You didn’t argue with what the log says. You showed when it was written.' } },
-      f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); },
-        why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly.' } },
+      f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); G.set('eudoraNamed'); },
+        why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly, and she is here to be questioned.' },
+        /* if she hasn't agreed to speak, you are relaying a missing woman's word: it can't be questioned, so it only chips at the log */
+        alt: { when: () => !ff('eudoraTestifies'), tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); },
+          say: 'Master Eudora is alive. She told me she signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair.',
+          reply: { sp: 'mabry', t: 'A missing woman’s word, carried by her student.' },
+          why: { tone: 'ok', t: 'It contradicts the log, but she isn’t here to be questioned, so the Inquiry can only note it. When the log was written would settle it.' } } },
       f_warden2: { tier: 'partial', fx: () => G.crowd(3), say: 'The Warden’s report says the fire began at the foot of the north stair, where the oil had been.',
         reply: { sp: 'mabry', t: 'Then the archivist’s lamp was in the stair.' },
         why: { tone: 'ok', t: 'It fits the oil being there, but it doesn’t touch the log’s claim directly. When the log was written, or a witness who saw the oil, would.' } },
@@ -4171,11 +4178,11 @@ Object.assign(PRESENT, {
     retort: { sp: 'mabry', t: 'Irrelevant.' },
     ok: {
       f_lantern: { tier: 'strong', go: 'm6.c.4l', fx: () => { G.crowd(8); G.trust(1); G.note('alternatives', 'The Steward said someone set the fire and blamed the archivist. His own lantern was at the foot of the stair, among the jars: another account that fits.'); },
-        why: { tone: 'good', t: 'You put another account on the table that fits everything: his own lantern, among the oil.' } },
+        why: { tone: 'good', t: 'You put another account on the table that fits everything: his office’s lantern, among the oil.' } },
       f_register: { tier: 'partial', fx: () => G.crowd(4), say: 'She signed out at the ninth bell. You signed in at the eighth with no time out, and Master Eudora came in at the ninth.',
         reply: { sp: 'mabry', t: 'Being inside isn’t starting a fire.' },
         why: { tone: 'ok', t: 'It shows she wasn’t the last one in, and he’s right that being inside isn’t starting it. What was found at the stair’s foot would say more.' } },
-      f_eudora: { tier: 'partial', fx: () => G.crowd(3), say: 'Master Eudora came in at the ninth bell, after Ione had gone, and found smoke on the stair near the tenth.',
+      f_eudora: { tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); }, say: () => (ff('eudoraTestifies') || ff('eudoraNamed') ? 'Master Eudora' : 'Master Eudora is alive, and she') + ' came in at the ninth bell, after Ione had gone, and found smoke on the stair near the tenth.',
         reply: { sp: 'mabry', t: 'Smoke from the archivist’s lamp, smouldering.' },
         why: { tone: 'ok', t: 'It shows Ione wasn’t the last one in. It doesn’t show what started it.' } },
     },
@@ -4316,18 +4323,12 @@ const M6 = {
     return L.join(' ') || 'The Steward’s story doesn’t hold.';
   },
   conclusionLine() {
-    const L = [];
-    if (fh('f_warden2')) L.push('The fire began at the foot of the north stair, where the oil was stored against a warden’s warning.');
-    if (fh('f_lantern')) L.push('The Steward’s lantern was found there, among the jars.');
-    if (fh('f_ink')) L.push('His log was written after the fire, so it isn’t a record made at the time.');
-    if (fh('f_watch') || fh('f_warden2')) L.push('Nothing supports a Clamor torch.');
-    L.push((ff('fitsDone') ? 'An accident and a deliberate fire both fit what we know; the evidence can’t yet choose.' : 'Whether it was an accident or deliberate, the evidence can’t yet say.') + ' The Steward should answer for the oil' + (fh('f_ink') ? ' and for his log.' : '.'));
-    return L.join(' ');
+    return M6.bits() + (fh('f_ink') ? ' His log was rewritten after the fire.' : '') + ' Accident or deliberate, the evidence can’t yet say. The Steward should answer for the oil' + (fh('f_ink') ? ' and the log.' : '.');
   },
   verdict() {
     const exposed = ['logShown', 'clamorShown', 'lanternShown'].filter(ff).length, c = ff('concl');
     if (c === 'clamor' || (!ff('clamorShown') && exposed === 0)) return { finding: 'clamor', line: 'The Inquiry finds the fire "most probably set by persons of the Civic Renewal." Steward Mabry’s log is accepted as written.' };
-    if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning.' + (ff('lanternShown') ? ' The Steward’s lantern was found there.' : '') + (ff('inkShown') ? ' His log was rewritten after the fire.' : ' His log does not agree with the evidence.') + ' Steward Mabry is dismissed, and will answer to the council' + (ff('inkShown') ? ' for the log' : '') + '. The Inquiry makes no finding of arson against anyone. It finds no evidence against Ione, and restores her fully.' + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
+    if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning.' + (ff('lanternShown') ? ' The Steward’s lantern was found there.' : '') + (ff('inkShown') ? ' His log was rewritten after the fire.' : ' His log does not agree with the evidence.') + ' Steward Mabry is dismissed, and will answer to the council' + (ff('inkShown') ? ' for the log' : '') + '. The Inquiry makes no finding of arson against anyone. It finds no evidence against Ione' + (G.mh(3, 'finding') === 'blamed' ? ', and restores her to her post.' : '.') + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
     return { finding: 'unresolved', line: c === 'arson' ? 'The Inquiry will not find arson without evidence of it. The Steward is suspended while the council looks at his log. The fire’s cause is left open.' : c === 'accident' ? 'The Inquiry records an accident, and leaves the question of the log to the council.' : 'The Inquiry closes without a finding. The Steward keeps his post for now.' };
   },
   rule() { const v = M6.verdict(); G.set('finding', v.finding); return v.line; },
@@ -4336,14 +4337,15 @@ const M6 = {
     const f = ff('finding');
     if (f === 'clamor') return 'There it is. The Academy blames Lowmarket. Again. Remember this, student, when the council asks us for anything.';
     if (ff('eudoraPublic')) return f === 'answered' ? 'You did that well, {name}. Better than I did. Better than I taught it.' : 'Not all of it, but the truth is closer than it was. Thank you.';
+    if (G.mh(3, 'finding') === 'blamed') return f === 'answered' ? 'No evidence against me. Last time they dismissed me; this time they found nothing at all. Thank you, {name}.' : 'Still no finding. Last time they dismissed me. This time they only look at me sideways.';
     return f === 'answered' ? 'No evidence against me. Not "unproven" this time: nothing at all. Thank you, {name}.' : 'Still "unproven." I’m getting used to it.';
   },
   weekLater() {
     const f = ff('finding'), L = [];
     if (f === 'answered') L.push('Mabry is gone. Ione is back at the Archive, cataloguing what the fire spared.' + (ff('eudoraPublic') ? ' Eudora has begun teaching again, in the Temple, and opened every lecture so far by reading her own mistake aloud.' : ff('foundEudora') ? ' Eudora has come out of hiding, quietly.' : ''));
-    else if (f === 'unresolved') L.push('The fire’s cause is still officially open. Ione works; people still look at her sideways.' + (ff('foundEudora') ? ' Eudora is back, but won’t teach yet.' : ''));
+    else if (f === 'unresolved') L.push('The fire’s cause is still officially open. ' + (G.mh(3, 'finding') === 'blamed' ? 'Ione still has no post' : 'Ione works') + '; people still look at her sideways.' + (ff('foundEudora') ? ' Eudora is back, but won’t teach yet.' : ''));
     else L.push('Civic Renewal pins the Inquiry’s finding to the Archive gate with a single word written under it: "Liars." Hale has stopped coming to the council.');
-    if (ff('eudoraPublic')) L.push('Hale came to Eudora’s first lecture, and stood at the back, and said nothing.');
+    if (ff('eudoraPublic') && f === 'answered') L.push('Hale came to Eudora’s first lecture, and stood at the back, and said nothing.');
     L.push('The council has called a Common House: for the first time, the Common Purse will be published and divided in the open. It won’t cover everything, and everyone wants something different from it.');
     return L.join(' ');
   },
@@ -4366,7 +4368,7 @@ const M6 = {
     L.push(G.S.trust >= 7 ? 'The Archive quarter knows your name, and says it kindly.' : G.S.trust >= 4 ? 'The Archive quarter is still deciding what to make of you.' : 'The Archive quarter doesn’t trust you yet.');
     const again = [];
     if (!ff('logShown')) again.push('A record is only as good as when it was written. Hold the Steward’s log up to the lantern.');
-    if (!ff('eudoraRevised')) again.push(ff('foundEudora') ? 'Eudora told you exactly what would change her mind. Did you go and find it?' : 'Ines Vale knows where Eudora is. Remember the Temple’s fourth door.');
+    if (!ff('eudoraRevised')) again.push(ff('foundEudora') ? 'Eudora told you exactly what would change her mind. Did you go and find it?' : 'Ines Vale knows where Eudora is. Think about what "all" does and doesn’t promise.');
     if (!ff('clamorShown')) again.push('Hale’s roll is his own word. Someone with no love for the Clamor kept a record of the gate.');
     return { title: E[0], sub: E[1], happened: L, again: again.slice(0, 3),
       next: MODS[7] ? 'Mission 7, the Common House: not enough money for everything.' : 'Mission 7, the Common House, comes next. It is not in this build yet. Your save keeps everything you have done.' };
@@ -4443,7 +4445,7 @@ Object.assign(NODES, {
     ] },
   'm7.quist.b': { sp: 'quist', t: 'Drains 650. Library 700, or 250 to start on the most fragile books. Granary wall 300. Fire stores 250. Half a drain seals nothing, so a package has to pay in full for whatever it starts.', fx: () => G.openLogic('budget'), end: true },
 
-  'm7.tamsin.1': { sp: 'tamsin', t: 'I surveyed every drain in Lowmarket this month. Two street drains, away from the harbor, are cracked the way the one over the Harbor cistern was. The Harbor Levy only keeps up the harbor works, so it won’t cover them. One goes this winter or next; I can’t tell you which winter. Six hundred and fifty for both.', fx: () => { G.set('metTamsin7'); G.clue('c_survey'); },
+  'm7.tamsin.1': { sp: 'tamsin', t: () => 'I surveyed every drain in Lowmarket this month. Two street drains, away from the harbor, are cracked the way the one over the Harbor cistern was. ' + (G.mh(2, 'levyShown') ? 'The Harbor Levy goes to the harbor waterworks now, and these drains aren’t part of them.' : 'The Harbor Levy still goes into the general purse, so it’s already inside the twelve hundred.') + ' One goes this winter or next; I can’t tell you which winter. Six hundred and fifty for both.', fx: () => { G.set('metTamsin7'); G.clue('c_survey'); },
     ch: [
       { id: 'stake', t: 'You’d be paid to do the work.', go: 'm7.tamsin.s',
         why: { tone: 'good', t: 'A fair thing to ask an expert with a stake. Her answer, an open survey anyone can check, is the right kind.' } },
@@ -4451,7 +4453,7 @@ Object.assign(NODES, {
     ] },
   'm7.tamsin.s': { sp: 'tamsin', t: 'I would, and I’ve said so. My survey’s open. Have anyone you like check it.', fx: () => G.note('expert', 'Tamsin Rook’s drain survey: she would be paid to do the work, said so, and opened the survey to anyone who wanted to check it.'), end: true },
 
-  'm7.oren.lib': { sp: 'oren', t: 'Here. The library inventory; I did it myself. Four thousand volumes. Twenty-six hundred burned. Eleven hundred can be copied from other libraries, seven hundred crowns over three years. Fifteen hundred are gone for good.', fx: () => G.clue('c_library'), next: 'm7.oren.ask' },
+  'm7.oren.lib': { sp: 'oren', t: 'Here. The library inventory; I did it myself. Four thousand volumes. Twenty-six hundred burned. Eleven hundred can be copied from other libraries, seven hundred crowns over three years. Fifteen hundred are gone for good.', fx: () => { G.set('orenAsked'); G.clue('c_library'); }, next: 'm7.oren.ask' },
   'm7.oren.ask': { sp: 'oren', t: 'You’ll speak for the library tonight, won’t you? It’s everything Eudora built.',
     ch: [
       { id: 'honest', t: 'I’ll argue for what I think is right. I’m not sure yet that’s the library.', go: 'm7.oren.h', fx: () => G.set('orenHonest'),
@@ -4476,7 +4478,7 @@ Object.assign(NODES, {
   'm7.gorran.1': { sp: 'gorran', t: 'The granary’s north wall. Three hundred crowns, and this winter’s grain stays dry. Leave it, and we’re back on the quay with sour bread by spring.', fx: () => G.clue('c_wall'), end: true },
   'm7.warden.1': { sp: 'warden', t: 'Fire stores outside the paper buildings: two hundred and fifty. Since order fourteen, every Academy and council building keeps its oil inside. Most still do. I’ve said it before.', fx: () => G.clue('c_fire'), end: true },
   'm7.hale.1': { sp: 'hale', t: () => (G.mh(6, 'finding') === 'clamor' ? 'The Academy blamed us for its own fire, and now it wants Lowmarket’s water money for books.' : G.mh(6, 'eudoraPublic') ? 'Your master stood up and said she was wrong about us. I didn’t think I’d live to see it. ...I’m still asking for the drains.' : 'Student.') + ' Two drains like the one that sickened Lowmarket are failing. I’ll say so tonight.', fx: () => G.set('metHale7'), end: true },
-  'm7.pen.1': { sp: 'penhallow', t: () => (G.mh(4, 'finding') === 'withdrawn' ? 'Penhallow, acting for the Treasury until the council decides about the Treasurer.' : 'Penhallow, for the Treasury.') + ' I’ll suggest tonight that we needn’t choose: borrow against next year.',
+  'm7.pen.1': { sp: 'penhallow', t: () => (G.mh(4, 'finding') === 'withdrawn' ? 'Penhallow, for the Treasury. The Treasurer is waiting to be heard by the full council, so I speak for us tonight.' : 'Penhallow, for the Treasury.') + ' I’ll suggest tonight that we needn’t choose: borrow against next year.',
     lantern: { words: ['borrow against next year'], note: 'Borrowing isn’t new money. It’s next year’s, plus whatever it costs to borrow.' },
     ch: [
       { id: 'cost', lan: true, t: 'Borrowed from whom, and at what cost?', go: 'm7.pen.c' },
@@ -4516,13 +4518,13 @@ Object.assign(NODES, {
   'm7.c.3x': { sp: 'hale', crowd: true, t: 'That isn’t what I said.', next: 'm7.c.3b' },
   'm7.c.3b': { sp: 'tessaly', crowd: true, t: 'And your answer to it?',
     ch: [
-      { id: 'weigh', t: 'It’s a strong case. Lives weigh more than a year’s delay. But the library’s loss is real too: fifteen hundred books are gone for good, and what can be copied waits on money.', go: 'm7.c.4',
+      { id: 'weigh', t: 'It’s a strong case: bad water can kill, and books can’t. The library’s loss is real too: what can still be copied waits on this money. Which matters more is a value choice, and I’ll make it in the open.', go: 'm7.c.4',
         fx: () => { G.crowd(4); G.note('factvalue', 'At the Common House: both claims were true. The drains are a risk to life; the library’s loss is real. Which matters more was a value choice, made in the open.'); },
         why: { tone: 'good', t: 'Both claims are true. Which matters more is a value choice, and you made it in the open instead of pretending one side had no case.' } },
-      { id: 'drains', t: 'He’s right. The drains come first.', go: 'm7.c.4', fx: () => G.crowd(3),
+      { id: 'drains', t: 'He’s right, and that settles it: lives come before books. The library can wait.', go: 'm7.c.4', fx: () => G.crowd(3),
         why: { tone: 'ok', t: 'A defensible choice. You skipped saying what the library loses by waiting, which is the cost of choosing.' } },
-      { id: 'library', t: 'Books are the city’s future. The library comes first.', go: 'm7.c.4', fx: () => G.crowd(2),
-        why: { tone: 'ok', t: 'A value you’re entitled to hold. But you didn’t answer his point about lives, and the House noticed.' } },
+      { id: 'library', t: 'Books are the city’s future, and fifteen hundred are already lost. The library comes first; the drains have held this long.', go: 'm7.c.4', fx: () => G.crowd(2),
+        why: { tone: 'ok', t: 'A value you’re entitled to hold. But you didn’t answer his point about lives, and "they’ve held this long" is no reason they’ll hold this winter. The House noticed.' } },
     ] },
 
   'm7.c.4': { sp: 'penhallow', crowd: true, t: 'If I may: there’s no need to choose. The Treasury can borrow seven hundred crowns against next year’s purse and do everything this year.',
@@ -4539,7 +4541,7 @@ Object.assign(NODES, {
 
   'm7.c.5': { sp: 'quist', crowd: true, t: 'Whatever this House chooses: how will it know the money was spent as promised?',
     ch: [
-      { id: 'board', t: () => 'Monthly accounts, posted where anyone can read them' + (G.mh(1, 'rebuild') === 'board' ? ', the way the Case Board posts counts in Lowmarket' : ', the way Sabine posted her case counts') + '. And an Auditor who answers to this House, not to the Treasury.', go: 'm7.c.6',
+      { id: 'board', t: () => 'Monthly accounts, posted where anyone can read them' + (G.mh(1, 'rebuild') === 'board' ? ', the way the Case Board posts counts in Lowmarket' : G.mh(1, 'promisedBoard') ? ', the way Sabine posted her case counts' : '') + '. And an Auditor who answers to this House, not to the Treasury.', go: 'm7.c.6',
         fx: () => { G.set('accountable'); G.crowd(5); G.trust(1); G.note('accountable', 'At the Common House you asked for monthly public accounts and an Auditor answerable to the House.'); },
         why: { tone: 'good', t: 'A promise about public money is worth what the checking is worth. You made the checking public and gave it someone to answer to.' } },
       { id: 'treasury', t: 'The Treasury will report its spending to the council each year, as usual, and the council can ask questions whenever it’s worried.', go: 'm7.c.6', fx: () => G.trust(-1),
@@ -4562,7 +4564,7 @@ Object.assign(NODES, {
       { id: 'both', t: 'The drains and the library both: lives and the city’s memory. The purse is a little short, but we’ll find the rest during the year.', go: 'm7.c.rule', fx: () => { G.set('concl', 'both'); G.crowd(8); G.trust(-1); },
         why: { tone: 'bad', t: 'That’s 1,350 crowns from a purse of 1,200. "We’ll find the rest" is a promise with nothing behind it.' } },
       { id: 'even', t: 'Three hundred crowns to each of the four claims, so that every part of the city gets something from a purse every part of it pays into.', go: 'm7.c.rule', fx: () => { G.set('concl', 'even'); G.crowd(5); },
-        why: { tone: 'bad', t: 'It sounds fair and finishes nothing that matters: three hundred pays for most of one drain and seals neither, and copies a fraction of the library.' } },
+        why: { tone: 'bad', t: 'It sounds fair, but crowns pay for jobs, not claims. Three hundred finishes the wall and the fire stores and starts the library, but it’s less than one drain costs: neither drain is sealed, and Lowmarket’s health is the claim left undone.' } },
     ] },
   'm7.c.rule': { sp: 'tessaly', crowd: true, t: () => M7.rule(), next: 'm7.c.after' },
   'm7.c.after': { sp: 'oren', crowd: true, t: () => M7.orenLine(), fx: () => M7.orenCost(), next: 'm7.epi' },
@@ -4678,7 +4680,7 @@ const M7 = {
   progress() { return 0; },
   zone() { return null; },
   trigger() {
-    if (cf('metQuist7') && !cf('orenAsked')) { G.set('orenAsked'); return 'm7.oren.lib'; }
+    if (cf('metQuist7') && !cf('orenAsked')) return 'm7.oren.lib';
     return null;
   },
   hint() {
@@ -4709,13 +4711,16 @@ const M7 = {
   },
   rule() { const v = M7.verdict(); G.set('finding', v.finding); return v.line; },
   libraryFunded() { return ['library', 'start'].includes(cf('concl')) || cf('finding') === 'deadlock' || cf('concl') === 'both'; },
+  youFundedLibrary() { return ['library', 'start', 'both'].includes(cf('concl')); },
   orenCost() {
     if (cf('orenCostDone')) return; G.set('orenCostDone');
-    if (M7.libraryFunded()) return;
+    if (M7.youFundedLibrary()) return;
     G.bond(cf('orenPromised') ? -3 : cf('orenHonest') ? -1 : -2);
     if (!G.hasNote('tradeoff')) G.note('tradeoff', 'Your recommendation left the library waiting. Oren felt it.');
   },
   orenLine() {
+    if (cf('finding') === 'deadlock') return M7.youFundedLibrary() ? 'You argued for the library in the open. The council gave it the money behind closed doors. ...I’ll take it. I don’t like how.' : 'The council gave the library its money, behind closed doors. ...Not the way I wanted it, and not because of you.';
+    if (cf('concl') === 'even') return cf('orenPromised') ? 'You promised the library. You gave it three hundred, like everyone else. ...That isn’t what you promised.' : 'Three hundred crowns. A few hundred books copied, and then it stops.';
     if (M7.libraryFunded()) return cf('concl') === 'start' ? 'Three hundred books. The most fragile ones. ...It’s a start. Thank you.' : 'The library. Thank you.';
     if (cf('orenPromised')) return 'You promised. ...I know why you didn’t. I still wish you hadn’t promised.';
     if (cf('orenHonest')) return 'You told me you might. You did. ...It still hurts. But I’d rather you were right than kind.';
@@ -4724,10 +4729,10 @@ const M7 = {
   later() {
     const f = cf('finding'), L = [];
     if (f === 'health') L.push('By midwinter both drains are sealed, the granary wall is dry, and fire stores stand outside every paper building on the hill. The library waits; Oren has started a list of what to copy first.');
-    else if (f === 'library') L.push('The copyists have begun. In the first frost, one of Tamsin’s two drains cracked; Lowmarket boiled its water for three weeks. Sealing it cost three hundred and twenty-five crowns: the reserve covered two hundred, and the rest came out of next year’s purse.' + (cf('accountable') ? ' Because the reserve was already set aside, and the accounts showed it, the drain was sealed within days, and nobody fell sick.' : ' It took a month to agree where the money would come from.'));
+    else if (f === 'library') L.push('The copyists have begun. In the first frost, one of Tamsin’s two drains cracked; Lowmarket boiled its water until it was sealed and the water checked. Sealing it cost three hundred and twenty-five crowns: the reserve covered two hundred, and the rest came out of next year’s purse.' + (cf('accountable') ? ' Because the reserve was already set aside, and the accounts showed it, the drain was sealed within days, and nobody fell sick.' : ' It took a month to agree where the money would come from.'));
     else if (f === 'start') L.push('Both drains are sealed and the granary wall is dry. The copyists have begun on the three hundred most fragile books. The fire stores wait; the Warden has written to the council again.');
     else if (f === 'deadlock') L.push('Behind closed doors, the council gave the library its seven hundred and the granary its wall. Nobody explained why. Lowmarket noticed.');
-    else L.push(cf('concl') === 'both' ? 'By midwinter the Treasury owes the guilds a hundred and sixty-five crowns, and next year’s purse starts short before anyone has asked it for anything.' : 'The granary wall and the fire stores are done. Three hundred crowns bought most of one drain and sealed neither; one cracked in the frost. The library bought copies of a few hundred books, and stopped.');
+    else L.push(cf('concl') === 'both' ? 'By midwinter the Treasury has borrowed a hundred and fifty crowns from the guilds. It must repay a hundred and sixty-five out of next year’s purse, before anyone has asked that purse for anything.' : 'The granary wall and the fire stores are done. Three hundred crowns bought most of one drain and sealed neither; one cracked in the frost. The library bought copies of a few hundred books, and stopped.');
     if (cf('accountable') && f !== 'deadlock') L.push('The accounts go up on the Common House door every month, and people read them.');
     L.push('In spring the council calls a Last Council, to decide whether the Academy is rebuilt at all. Hale will speak against it. He has asked that you speak too.');
     return L.join(' ');
@@ -4770,15 +4775,15 @@ const endOf = (n) => (G.S.history && G.S.history['m' + n] && G.S.history['m' + n
 const goodCount = () => Object.entries(GOOD_END).filter(([k, v]) => v.includes(endOf(+k.slice(1)))).length;
 
 Object.assign(CLUES, {
-  l_log: { name: 'The waterworks log', short: 'Lowmarket’s drain repairs, postponed year after year. The last time: "funds moved to restoring the Academy library."',
-    text: 'The Lowmarket waterworks log you found the first week: the drain over the Harbor cistern leaked for years, and repairs were postponed again and again. The last entry before it collapsed: "Repair postponed: funds moved to restoring the Academy library."',
+  l_log: { name: 'The waterworks log', short: 'Lowmarket’s drain repairs, postponed year after year. Even after the drain collapsed: "funds reassigned to restoration of the Academy library."',
+    text: 'The Lowmarket waterworks log: the drain over the Harbor cistern leaked for years, and repairs were postponed again and again. Even after it collapsed in the storm, the entry reads: "Repair POSTPONED: funds reassigned to restoration of the Academy library."',
     bears: [['Hale’s criticism', 'true: Lowmarket’s repairs paid for the Academy’s books']] },
   l_ione: { name: 'Ione’s petition', short: 'Ione asked for the Archive to open one evening a week to Lowmarket readers. Master Sallow refused: "the Archive is for scholars."',
     text: 'Ione’s petition, filed a year before the fire: open the Archive one evening a week to Lowmarket readers. Refused by Master Sallow: "The Archive is for scholars."',
     bears: [['Hale’s criticism', 'true: the Academy kept its doors shut']] },
   l_masters: { name: 'What the masters did', short: 'What Proctor Wyn and Master Eudora did when the evidence went against what people expected.',
-    get text() { return M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' Master Eudora stood up before the reopened Inquiry and said she had been wrong about the Clamor, and why.' : G.mh(6, 'eudoraRevised') ? ' Master Eudora, shown the evidence, changed her mind about the Clamor and asked that it be written under her name.' : ' Master Eudora has sent word, from wherever she is, that she was too quick to blame the Clamor.'); },
-    bears: [['"Every master is like Sallow"', 'not Wyn, and not Eudora']] },
+    get text() { return M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' Master Eudora stood up before the reopened Inquiry and said she had been wrong about the Clamor, and why.' : G.mh(6, 'eudoraRevised') ? ' Master Eudora, shown the evidence, changed her mind about the Clamor and asked that it be written under her name.' : ''); },
+    get bears() { return [['"Every master is like Sallow"', (G.mh(6, 'eudoraPublic') || G.mh(6, 'eudoraRevised')) ? 'not Wyn, and not Eudora' : 'not Wyn']]; } },
   l_plan: { name: 'Eudora and Wyn’s plan', short: 'A rebuilt Academy with a Lowmarket door: open lectures, the Archive open to all readers, monthly accounts, a Lowmarket seat on its council.',
     text: 'Eudora and Proctor Wyn’s plan for a rebuilt Academy: lectures open to anyone, the Archive open to all readers every evening, accounts posted monthly, and a seat for Lowmarket on the Academy’s council. And the Academy pays nothing out of Lowmarket’s waterworks money, ever again.',
     bears: [['"The Academy as it was, or no Academy"', 'a third option, written down']] },
@@ -4825,7 +4830,7 @@ Object.assign(NODES, {
     ] },
   'm8.hale.w': { sp: 'hale', t: 'Our drain money, for their books. Our children, kept out of their Archive. I was a porter’s son. I carried oil up that hill for twenty years and never once got through the gate to read.', end: true },
 
-  'm8.oren.log': { sp: 'oren', t: 'Here. The waterworks log, from our first week in Lowmarket. "Funds moved to restoring the Academy library." He’ll read it out tonight. ...He’d be right to.', fx: () => G.clue('l_log'), end: true },
+  'm8.oren.log': { sp: 'oren', t: () => 'Here. The waterworks log' + ((G.S.history.m1 && (G.S.history.m1.clues || []).includes('log')) ? ', from our first week in Lowmarket.' : ' from Lowmarket; Sabine kept it after the sickness.') + ' The drain collapsed, and the entry still says "Repair POSTPONED: funds reassigned to restoration of the Academy library." He’ll read it out tonight. ...He’d be right to.', fx: () => G.clue('l_log'), end: true },
   'm8.ione.1': { sp: 'ione', t: 'My old petition. One evening a week for Lowmarket readers. Master Sallow wrote "the Archive is for scholars" across the bottom. Hale has a copy. I gave it to him.', fx: () => G.clue('l_ione'), end: true },
   'm8.eudora.1': { sp: 'eudora', t: '{name}. Wyn and I have written a plan: an Academy with a Lowmarket door. Lectures open to anyone. The Archive open every evening. Accounts on the gate every month. A Lowmarket seat on its council. Read it, and tell me where it’s weak.', fx: () => { G.set('metEudora8'); G.clue('l_plan'); G.clue('l_masters'); }, next: 'm8.eudora.hub' },
   'm8.eudora.hub': { sp: 'eudora', t: 'And one more thing. Write Hale’s argument on my board, step by step. Let’s see what his own premises give him.',
@@ -4861,7 +4866,7 @@ Object.assign(NODES, {
       { id: 'deny', t: 'The Academy served the whole city: its scholars trained the healers, drew the harbor charts and kept the records Lowmarket relies on.', go: 'm8.c.3', fx: () => { G.crowd(-6); G.trust(-2); },
         why: { tone: 'bad', t: 'Some of that may be true, but it doesn’t answer what he said: the repair money and the shut doors are on record. Denying what’s documented costs you every point that comes after.' } },
       { id: 'whatabout', t: 'Lowmarket never asked the Academy for anything, and nobody from Lowmarket came to a single open lecture. Doors go both ways.', go: 'm8.c.3', fx: () => { G.crowd(-4); G.trust(-1); },
-        why: { tone: 'bad', t: 'Ione asked on Lowmarket’s behalf, and was refused, and there were no open lectures to come to. It changes the subject from what the Academy did.' } },
+        why: () => ({ tone: 'bad', t: 'Ione asked on Lowmarket’s behalf, and was refused' + (G.mh(1, 'rebuild') === 'academy' ? '; the only lecture room open to all is the one Lowmarket’s own rebuilding money paid for' : ', and there were no open lectures to come to') + '. It changes the subject from what the Academy did.' }) },
     ] },
   'm8.c.2h': { sp: 'hale', crowd: true, t: () => lf('conceded') === 'evidence' ? '...You brought the evidence for my case yourself.' : 'Well. That’s more than the hill usually gives us.', next: 'm8.c.3' },
 
@@ -4885,7 +4890,7 @@ Object.assign(NODES, {
       { id: 'sallowtoo', t: 'Sallow’s an old fool. Nobody listens to him.', go: 'm8.c.5', fx: () => { G.crowd(4); G.trust(-1); },
         why: { tone: 'bad', t: 'People did listen to him: he named Ione at the first Inquiry. Mocking him doesn’t answer Hale’s point about the others.' } },
     ] },
-  'm8.c.4m': { sp: 'you', crowd: true, t: () => M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' And Master Eudora stood up in front of all of you and said she’d been wrong about the Clamor.' : ' And Master Eudora has said she was too quick to blame the Clamor.') + ' Sallow is one master. He isn’t all of them.', next: 'm8.c.4r' },
+  'm8.c.4m': { sp: 'you', crowd: true, t: () => M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' And Master Eudora stood up in front of all of you and said she’d been wrong about the Clamor.' : G.mh(6, 'eudoraRevised') ? ' And Master Eudora changed her mind about the Clamor when she was shown the evidence.' : '') + ' Sallow is one master. He isn’t all of them.', next: 'm8.c.4r' },
   'm8.c.4r': { sp: () => G.mh(6, 'eudoraPublic') ? 'hale' : 'tessaly', crowd: true, t: () => G.mh(6, 'eudoraPublic') ? '...I was there when she said it. I’ll grant you that.' : 'Noted.', fx: () => G.set('hastyShown'), next: 'm8.c.5' },
 
   'm8.c.5': { sp: 'hale', crowd: true, t: 'Learning is a luxury for the hill. It never did anything for Lowmarket.',
@@ -4901,15 +4906,15 @@ Object.assign(NODES, {
 
   'm8.c.6': { key: true, sp: 'tessaly', crowd: true, t: 'The council has heard Councilor Hale. What do you recommend, student?',
     ch: [
-      { id: 'reform', t: 'Rebuild it with a Lowmarket door: open lectures, the Archive open to all readers, monthly accounts on the gate, a Lowmarket seat on its council, and not one crown from Lowmarket’s waterworks money. It costs the Common Purse three hundred a year for five years, and that comes out of everything else.', go: 'm8.c.vote',
+      { id: 'reform', t: 'Rebuild it with a Lowmarket door: open lectures, an open Archive, monthly accounts, a Lowmarket seat, and no waterworks money. It costs the Common Purse three hundred a year for five years.', go: 'm8.c.vote',
         fx: () => { G.set('concl', 'reform'); G.crowd(8); G.trust(1); G.note('remedy', 'Your recommendation at the Last Council: rebuild the Academy with a Lowmarket door, on terms that answer what Hale got right.'); },
         why: { tone: 'good', t: 'It answers every part of Hale’s criticism that was true, and rejects only the part that didn’t follow.' } },
       { id: 'never', t: 'The Academy took Lowmarket’s repair money and kept its doors shut. Don’t rebuild it. Give the hill to Lowmarket’s market, and let Ione keep a reading room.', go: 'm8.c.vote', fx: () => { G.set('concl', 'never'); G.crowd(4); },
-        why: { tone: 'ok', t: 'A choice you may make. But you’ve shown the Academy can be changed. Ending it gives up what it could be for Lowmarket.' } },
+        why: { tone: 'ok', t: 'A choice you may make. But there’s a written plan to change it. Ending it gives up what it could be for Lowmarket.' } },
       { id: 'asis', t: 'The Academy was this city’s pride for two hundred years, and its faults were a few people’s faults. Rebuild it as it was, and trust its masters to do better.', go: 'm8.c.vote', fx: () => { G.set('concl', 'asis'); G.crowd(-6); G.trust(-2); },
         why: { tone: 'bad', t: 'You granted that it failed Lowmarket, then asked for it back unchanged.' } },
       { id: 'delay', t: 'Feelings are too raw on both sides tonight. Wait a year, until tempers cool, and decide then with clearer heads and better numbers.', go: 'm8.c.vote', fx: () => G.set('concl', 'delay'),
-        why: { tone: 'bad', t: 'Waiting isn’t neutral. The hill’s donors will rebuild it their own way while the council waits.' } },
+        why: { tone: 'bad', t: 'Waiting isn’t neutral: the donors on the hill can rebuild without the council. And nothing a year would add is missing tonight: the criticism, the plan and the costs are all on the table.' } },
     ] },
   'm8.c.vote': { sp: 'tessaly', crowd: true, t: () => M8.rule(), next: 'm8.c.after' },
   'm8.c.after': { sp: () => M8.haleJoins() ? 'hale' : 'oren', crowd: true, t: () => M8.afterLine(), next: 'm8.epi' },
@@ -4945,8 +4950,8 @@ Object.assign(PRESENT, {
     claim: 'Councilor Hale: every master on the hill thinks like Sallow.',
     retort: { sp: 'hale', t: 'That says nothing about the masters.' },
     ok: {
-      l_masters: { tier: 'strong', go: 'm8.c.4m', fx: () => { G.crowd(8); G.trust(1); G.note('hasty', 'Hale: every master thinks like Sallow. Proctor Wyn and Master Eudora were counterexamples, and he knew them.'); },
-        why: { tone: 'good', t: 'Two counterexamples he’d seen for himself. That’s how a claim about "every master" falls.' } },
+      l_masters: { tier: 'strong', go: 'm8.c.4m', fx: () => { G.crowd(8); G.trust(1); G.note('hasty', 'Hale: every master thinks like Sallow. ' + ((G.mh(6, 'eudoraPublic') || G.mh(6, 'eudoraRevised')) ? 'Proctor Wyn and Master Eudora were counterexamples.' : 'Proctor Wyn was a counterexample.')); },
+        why: { tone: 'good', t: 'A counterexample on the record. That’s how a claim about "every master" falls: one is enough.' } },
       l_plan: { tier: 'partial', fx: () => G.crowd(3), say: 'Two masters wrote a plan to open the doors.',
         reply: { sp: 'hale', t: 'Writing a plan costs nothing.' },
         why: { tone: 'ok', t: 'It suggests not every master thinks like Sallow; Hale doubts plans. What masters have actually done would answer him better.' } },
@@ -4989,7 +4994,7 @@ const M8_LOGIC = {
       { id: 'c', t: 'If rebuilding it with Lowmarket’s money is right, then it doesn’t keep its doors shut.', f: { if: [{ not: { v: 'N' } }, { not: { v: 'S' } }] }, why: 'Follows: run the chain backwards. If the end of the chain is false, its start must be false too.' },
       { id: 'd', t: 'If its doors open, it should be rebuilt with Lowmarket’s money.', f: { if: [{ not: { v: 'S' } }, { not: { v: 'N' } }] }, why: 'Doesn’t follow: that’s denying the antecedent. Open doors take away one reason against it, not every reason.' },
     ],
-    opened: 'Eudora looks at the board a long time. "His own premises don’t say: never rebuild. They say: not with Lowmarket’s money, if it stays shut. Tell him that, gently."', goLabel: 'Back to the hill',
+    get opened() { return (G.mh(6, 'foundEudora') ? 'Eudora' : 'Proctor Wyn') + ' looks at the board a long time. "His own premises don’t say: never rebuild. They say: not with Lowmarket’s money, if it stays shut. Tell him that, gently."'; }, goLabel: 'Back to the hill',
     done() { lgDone('lesson'); G.set('lessonDone'); G.note('forms', 'The Last Lesson: from Hale’s own premises, "if shut, then not with Lowmarket’s money" follows. "Never rebuild" doesn’t.'); } },
 };
 
@@ -4999,7 +5004,7 @@ const M8 = {
   get intro() {
     const f7 = G.mh(7, 'finding');
     return [
-      'Spring. ' + (f7 === 'health' || f7 === 'start' ? 'Lowmarket’s drains are sealed and the granary is dry.' : f7 === 'library' ? 'The copyists are at work, and one of Lowmarket’s drains was sealed only after it failed.' : f7 === 'deadlock' ? 'The Common Purse was settled behind closed doors, and Lowmarket remembers it.' : 'The Common Purse is spent, and next year’s is already owed.'),
+      'Spring. ' + (f7 === 'health' || f7 === 'start' ? 'Lowmarket’s drains are sealed and the granary is dry.' : f7 === 'library' ? 'The copyists are at work, and one of Lowmarket’s drains was sealed only after it failed.' : f7 === 'deadlock' ? 'The Common Purse was settled behind closed doors, and Lowmarket remembers it.' : G.mh(7, 'concl') === 'even' ? 'The Common Purse was split four ways, and one of Lowmarket’s drains cracked in the frost.' : 'The Common Purse is spent, and next year’s is already owed.'),
       'The council has called a Last Council, on the Academy hill itself, to decide whether the Academy is rebuilt at all.',
       'Councilor Hale will speak against it. He has asked that you speak too.',
     ];
@@ -5074,8 +5079,10 @@ const M8 = {
   recordText() {
     const L = [];
     const e1 = endOf(1), e5 = endOf(5), e7 = endOf(7);
-    if (e1 === 'clear' || e1 === 'careful') L.push('The sickness was traced to the Harbor Pump by sorting her ledger by water and counting rates, not rumors' + (e1 === 'clear' ? ', and the pump was closed.' : '.'));
-    else L.push('Her ledger showed the sickness followed the Harbor Pump’s water, even when the square wouldn’t listen.');
+    const water = ((G.S.history.m1 || {}).clues || []).includes('water');
+    if (water && (e1 === 'clear' || e1 === 'careful')) L.push('The sickness was traced to the Harbor Pump by sorting her ledger by water and counting rates, not rumors' + (e1 === 'clear' ? ', and the pump was closed.' : '.'));
+    else if (water) L.push('Her ledger showed the sickness followed the Harbor Pump’s water' + (e1 === 'divided' ? ', even when the square wouldn’t listen.' : '.'));
+    else L.push('Her ledger counted every sick household in Lowmarket, door by door' + (e1 === 'divided' ? ', even when the square wouldn’t listen.' : '.'));
     if (e5 === 'sound' || e5 === 'patched') { const sm = G.mh(5, 'sampleShown'), te = G.mh(5, 'testShown'); if (sm || te) L.push((sm ? 'A fair sample of twenty sacks found the spoiled grain at the back of the granary' : '') + (sm && te ? ', and ' : '') + (te ? (sm ? 'a small fair test found drying didn’t rescue it' : 'A small fair test found drying didn’t rescue the damp grain') : '') + '.'); }
     if (G.mh(2, 'levyShown')) L.push('The Harbor Levy was found and sent back to the waterworks.');
     if (e7 === 'health' || e7 === 'start') L.push('Both failing drains were found by an honest survey and sealed before they failed.');
@@ -5109,7 +5116,7 @@ const M8 = {
     const L = [];
     const e = (n) => endOf(n);
     const sealed = ['kept', 'costly', 'vague'].includes(e(2));
-    L.push({ clear: 'In Lowmarket, the Harbor Pump runs again' + (sealed ? ', behind a sealed cistern.' : ', with Marrow’s filters changed every week.'), careful: 'In Lowmarket, people still boil their water out of habit, and nobody minds.', long: 'In Lowmarket, people remember the long wait for the pump.', divided: 'In Lowmarket, the Vessari crew never came back; the square remembers why.' }[e(1)] || '');
+    L.push({ clear: sealed ? 'In Lowmarket, the Harbor Pump runs again, behind a sealed cistern.' : 'In Lowmarket, the Harbor Pump stays roped off until its cistern is sealed; the Harbor homes filter their water meanwhile.', careful: 'In Lowmarket, people still boil their water out of habit, and nobody minds.', long: 'In Lowmarket, people remember the long wait for the pump.', divided: 'In Lowmarket, the square still remembers the vote that sent the Vessari away.' }[e(1)] || '');
     if (G.mh(2, 'defined')) L.push('The Market Court writes "clean" as a count, not a look, in every water contract now.');
     if (e(4) === 'withdrawn') L.push('Every economy order has been read aloud, and half of them withdrawn.');
     if (e(5) === 'sound') L.push('The Docks draw their sample by lot from every stack, and Sabine keeps the tally.');
@@ -5119,8 +5126,8 @@ const M8 = {
   orenClosing() {
     const bond = G.S.bond;
     const f = lf('finding');
-    let s = f === 'open' ? 'I’m teaching the first-years next term. In Lowmarket, in the lecture room by the harbor. ' : f === 'none' ? 'I help Ione in the reading room now. People bring their arguments in and we take them apart together. ' : 'I teach in Lowmarket now, in a back room. It’s enough to start. ';
-    s += bond >= 3 ? 'The first thing I’ll tell them is what you told me in the Common House, and at the harbor, and every time since: say what you know, say how you know it, and say what it costs.' : 'I’ll tell them to check things. You did. Even when I wished you wouldn’t.';
+    let s = f === 'open' ? 'I’m teaching the first-years next term, in the new hall, with the Lowmarket door open. ' : f === 'none' ? 'I help Ione in the reading room now. People bring their arguments in and we take them apart together. ' : 'I teach in Lowmarket now, in a back room. It’s enough to start. ';
+    s += bond >= 3 ? (G.mh(7, 'orenHonest') ? 'The first thing I’ll tell them is what you told me in the Common House, and at the harbor, and every time since: say what you know, say how you know it, and say what it costs.' : 'The first thing I’ll tell them is what you showed me at the harbor, and every time since: say what you know, and say how you know it. The Common House taught me the last part: say what it costs.') : 'I’ll tell them to check things. You did. Even when I wished you wouldn’t.';
     return s;
   },
   ending() { return { open: 'open', none: 'none', old: 'old', split: 'split' }[lf('finding')] || 'split'; },
@@ -5132,7 +5139,7 @@ const M8 = {
     L.push('The council: ' + M8.verdict().line);
     L.push(M8.yearLater());
     const c = M8.cityLater(); if (c) L.push(c);
-    L.push('Across the campaign, ' + goodCount() + ' of seven earlier missions ended as well as the evidence allowed.');
+    const gc = goodCount(); L.push('Across the campaign, ' + (gc === 7 ? 'all seven' : ['none', 'one', 'two', 'three', 'four', 'five', 'six'][gc] + ' of the seven') + ' earlier missions ended as well as the evidence allowed.');
     const again = [];
     if (lf('conceded') !== 'evidence') again.push('Hale’s strongest criticism was true. Bring its evidence yourself before you argue with the rest.');
     if (!lf('dilemmaShown')) again.push('"As it was, or not at all" left something out. Eudora and Wyn wrote it down.');
@@ -5430,8 +5437,14 @@ function solidAt(tx, ty) {
   return tileSolid(m, tx, ty) || occ.has(tx + ',' + ty);
 }
 function boxFree(x, y) {
-  const pts = [[x - 8, y - 9], [x + 8, y - 9], [x - 8, y + 3], [x + 8, y + 3]];
-  for (const [px, py] of pts) if (solidAt(Math.floor(px / T), Math.floor(py / T))) return false;
+  const box = (bx, by) => [[bx - 8, by - 9], [bx + 8, by - 9], [bx - 8, by + 3], [bx + 8, by + 3]].map(([px, py]) => [Math.floor(px / T), Math.floor(py / T)]);
+  if (occDirty) buildOcc();
+  const m = MAPS[S.map], here = new Set(box(S.x, S.y).map(([a, b]) => a + ',' + b));
+  for (const [tx, ty] of box(x, y)) {
+    if (tileSolid(m, tx, ty)) return false;
+    // someone or something that appeared where you stand never traps you: you can always step off it
+    if (occ.has(tx + ',' + ty) && !here.has(tx + ',' + ty)) return false;
+  }
   return true;
 }
 
@@ -5651,16 +5664,17 @@ function crowdReact(d) {
   if (!d || !S.scene) return;
   const pool = d >= 10 ? REACT.big : d > 0 ? REACT.up : d <= -8 ? REACT.bad : REACT.down;
   const el = $('#meterReact'); el.textContent = pool[Math.floor(Math.random() * pool.length)];
-  const v = S.scene === 'harbor' ? S.hcrowd : S.crowd; announce(el.textContent + ' ' + (S.scene === 'harbor' ? 'Dockhands' : S.scene === 'court' ? 'The gallery' : 'The square') + ' with you: ' + Math.round(v) + '.');
+  const v = S.scene === 'harbor' ? S.hcrowd : S.crowd; announce(el.textContent + ' ' + meterLabel() + ': ' + Math.round(v) + '.');
   el.className = d > 0 ? 'up' : 'down'; void el.offsetWidth; el.classList.add('pop');
   cheer = { t: nowT, d }; SFX.murmur(d > 0);
 }
+function meterLabel() { return S.scene === 'harbor' ? 'Dockhands with you' : S.scene === 'court' ? (MIS() >= 2 && MOD().court.meter) || 'The gallery with you' : 'The square with you'; }
 function updateMeter(show, d) {
   const m = $('#meter');
   if (!show || !S.scene) { m.classList.remove('show'); return; }
   const v = S.scene === 'harbor' ? S.hcrowd : S.crowd;
   m.classList.add('show');
-  $('#meterLabel').textContent = S.scene === 'harbor' ? 'Dockhands with you' : S.scene === 'court' ? 'The gallery with you' : 'The square with you';
+  $('#meterLabel').textContent = meterLabel();
   $('#meterFill').style.width = v + '%';
   $('#meterVal').textContent = Math.round(v);
   if (d) { const dd = $('#meterDelta'); dd.textContent = (d > 0 ? '+' : '') + d; dd.className = d > 0 ? 'up' : 'down'; void dd.offsetWidth; dd.classList.add('pop'); }
@@ -5794,7 +5808,7 @@ function openPresent() {
 }
 function presentClue(id) {
   if (D.locked) return;
-  const nodeId = D.id; const P = PRESENT[nodeId]; const ok = P.ok[id]; const name = CLUES[id].name;
+  const nodeId = D.id; const P = PRESENT[nodeId]; const ok0 = P.ok[id]; const ok = ok0 && ok0.alt && ok0.alt.when() ? ok0.alt : ok0; const name = CLUES[id].name;
   S.picked[nodeId + '#show'] = true;
   if (ok) {
     D.locked = true; if (S.tm) S.tm.shown = (S.tm.shown || 0) + 1;
@@ -5835,7 +5849,7 @@ function logReflection(id, said, why) {
 const TONE_HEAD = { good: 'Held up', ok: 'Worth a second look', bad: 'Fell short', trade: 'The trade-off' };
 function showWhy(why, go) {
   const box = $('#dlgChoices');
-  const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short' }[why.tone];
+  const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short', trade: 'The trade-off' }[why.tone] || 'Worth noticing';
   box.innerHTML = '<div class="why ' + why.tone + '"><div class="whyh">' + head + '</div><div class="whyt">' + esc(fillName(why.t)) + '</div></div>'; announce(head + '. ' + fillName(why.t));
   const b = document.createElement('button'); b.className = 'choice cont'; b.dataset.cid = '_cont'; b.textContent = 'Continue';
   b.onclick = go; box.appendChild(b); if (!isTouch) b.focus({ preventScroll: true });
@@ -6493,7 +6507,7 @@ function render(t) {
   const showOren = f('introDone') && (!S.hearing);
   if (S.hearing) { if (MIS() >= 2) { const o = MOD().court.oren; oren.x = o[0] * T + 16; oren.y = o[1] * T + 26; } else { oren.x = 18 * T + 16; oren.y = 15 * T + 26; } oren.dir = 'u'; list.push([oren.y, 'o']); }
   else if (showOren) { const k = trail.length - 16; if (k >= 0) { oren.x = trail[k][0]; oren.y = trail[k][1]; oren.dir = trail[k][2]; } else if (!oren.x || oren.map !== S.map) { oren.x = S.x + 22; oren.y = S.y; oren.dir = S.dir; } oren.map = S.map; list.push([oren.y, 'o']); }
-  else if (!f('introDone')) { oren.x = 21 * T + 16; oren.y = 8 * T + 26; oren.dir = 'l'; list.push([oren.y, 'o']); }
+  else if (!f('introDone')) { if (MIS() >= 2) { oren.x = S.x + 22; oren.y = S.y; } else { oren.x = 21 * T + 16; oren.y = 8 * T + 26; } oren.dir = 'l'; list.push([oren.y, 'o']); }
   list.push([S.y, 'p']);
   list.sort((a, b2) => a[0] - b2[0]);
   for (const [, k, e] of list) {
@@ -6857,7 +6871,7 @@ function paceText() {
   const TAB = { evidence: 'Evidence', notes: 'Field notes', back: 'Looking back', eudora: 'Eudora\u2019s pages', tasks: 'Tasks' };
   return 'played ' + m(total) + ' min (walking ' + m(t.walk) + ', in conversation ' + m(t.talk) + ', journal and puzzles ' + m(t.menu) + ', standing still ' + m(t.idle) + '). ' +
     'Reached the hearing after ' + m(t.toHearing) + ' min. Longest stretch with nothing new: ' + Math.max(1, Math.round(Math.max(t.gap, t.since) / 60)) + ' min. ' +
-    'Evidence shown that answered: ' + (t.shown || 0) + ', that missed: ' + (t.missed || 0) + '. Ledger readings that missed: ' + (t.ledgerMiss || 0) + '. Lantern raised in conversation: ' + (f('lanternTalk') ? 'yes' : 'no') + '. ' +
+    'Evidence shown that answered: ' + (t.shown || 0) + ', that missed: ' + (t.missed || 0) + '. ' + (MIS() === 1 ? 'Ledger readings that missed: ' + (t.ledgerMiss || 0) + '. ' : '') + 'Lantern raised in conversation: ' + (f('lanternTalk') ? 'yes' : 'no') + '. ' +
     'Hints asked from Oren: ' + t.hints + '. Journal tabs opened: ' + (Object.keys(TAB).map((k) => TAB[k] + ' ' + (t.tabs[k] || 0)).join(', ')) + '. Resumed from a save mid-scene: ' + t.resumes + '.';
 }
 function stat(l, v) { return '<div class="stat"><b>' + esc(String(v)) + '</b><span>' + esc(l) + '</span></div>'; }

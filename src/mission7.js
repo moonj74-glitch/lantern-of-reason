@@ -67,7 +67,7 @@ Object.assign(NODES, {
     ] },
   'm7.quist.b': { sp: 'quist', t: 'Drains 650. Library 700, or 250 to start on the most fragile books. Granary wall 300. Fire stores 250. Half a drain seals nothing, so a package has to pay in full for whatever it starts.', fx: () => G.openLogic('budget'), end: true },
 
-  'm7.tamsin.1': { sp: 'tamsin', t: 'I surveyed every drain in Lowmarket this month. Two street drains, away from the harbor, are cracked the way the one over the Harbor cistern was. The Harbor Levy only keeps up the harbor works, so it won’t cover them. One goes this winter or next; I can’t tell you which winter. Six hundred and fifty for both.', fx: () => { G.set('metTamsin7'); G.clue('c_survey'); },
+  'm7.tamsin.1': { sp: 'tamsin', t: () => 'I surveyed every drain in Lowmarket this month. Two street drains, away from the harbor, are cracked the way the one over the Harbor cistern was. ' + (G.mh(2, 'levyShown') ? 'The Harbor Levy goes to the harbor waterworks now, and these drains aren’t part of them.' : 'The Harbor Levy still goes into the general purse, so it’s already inside the twelve hundred.') + ' One goes this winter or next; I can’t tell you which winter. Six hundred and fifty for both.', fx: () => { G.set('metTamsin7'); G.clue('c_survey'); },
     ch: [
       { id: 'stake', t: 'You’d be paid to do the work.', go: 'm7.tamsin.s',
         why: { tone: 'good', t: 'A fair thing to ask an expert with a stake. Her answer, an open survey anyone can check, is the right kind.' } },
@@ -75,7 +75,7 @@ Object.assign(NODES, {
     ] },
   'm7.tamsin.s': { sp: 'tamsin', t: 'I would, and I’ve said so. My survey’s open. Have anyone you like check it.', fx: () => G.note('expert', 'Tamsin Rook’s drain survey: she would be paid to do the work, said so, and opened the survey to anyone who wanted to check it.'), end: true },
 
-  'm7.oren.lib': { sp: 'oren', t: 'Here. The library inventory; I did it myself. Four thousand volumes. Twenty-six hundred burned. Eleven hundred can be copied from other libraries, seven hundred crowns over three years. Fifteen hundred are gone for good.', fx: () => G.clue('c_library'), next: 'm7.oren.ask' },
+  'm7.oren.lib': { sp: 'oren', t: 'Here. The library inventory; I did it myself. Four thousand volumes. Twenty-six hundred burned. Eleven hundred can be copied from other libraries, seven hundred crowns over three years. Fifteen hundred are gone for good.', fx: () => { G.set('orenAsked'); G.clue('c_library'); }, next: 'm7.oren.ask' },
   'm7.oren.ask': { sp: 'oren', t: 'You’ll speak for the library tonight, won’t you? It’s everything Eudora built.',
     ch: [
       { id: 'honest', t: 'I’ll argue for what I think is right. I’m not sure yet that’s the library.', go: 'm7.oren.h', fx: () => G.set('orenHonest'),
@@ -100,7 +100,7 @@ Object.assign(NODES, {
   'm7.gorran.1': { sp: 'gorran', t: 'The granary’s north wall. Three hundred crowns, and this winter’s grain stays dry. Leave it, and we’re back on the quay with sour bread by spring.', fx: () => G.clue('c_wall'), end: true },
   'm7.warden.1': { sp: 'warden', t: 'Fire stores outside the paper buildings: two hundred and fifty. Since order fourteen, every Academy and council building keeps its oil inside. Most still do. I’ve said it before.', fx: () => G.clue('c_fire'), end: true },
   'm7.hale.1': { sp: 'hale', t: () => (G.mh(6, 'finding') === 'clamor' ? 'The Academy blamed us for its own fire, and now it wants Lowmarket’s water money for books.' : G.mh(6, 'eudoraPublic') ? 'Your master stood up and said she was wrong about us. I didn’t think I’d live to see it. ...I’m still asking for the drains.' : 'Student.') + ' Two drains like the one that sickened Lowmarket are failing. I’ll say so tonight.', fx: () => G.set('metHale7'), end: true },
-  'm7.pen.1': { sp: 'penhallow', t: () => (G.mh(4, 'finding') === 'withdrawn' ? 'Penhallow, acting for the Treasury until the council decides about the Treasurer.' : 'Penhallow, for the Treasury.') + ' I’ll suggest tonight that we needn’t choose: borrow against next year.',
+  'm7.pen.1': { sp: 'penhallow', t: () => (G.mh(4, 'finding') === 'withdrawn' ? 'Penhallow, for the Treasury. The Treasurer is waiting to be heard by the full council, so I speak for us tonight.' : 'Penhallow, for the Treasury.') + ' I’ll suggest tonight that we needn’t choose: borrow against next year.',
     lantern: { words: ['borrow against next year'], note: 'Borrowing isn’t new money. It’s next year’s, plus whatever it costs to borrow.' },
     ch: [
       { id: 'cost', lan: true, t: 'Borrowed from whom, and at what cost?', go: 'm7.pen.c' },
@@ -140,13 +140,13 @@ Object.assign(NODES, {
   'm7.c.3x': { sp: 'hale', crowd: true, t: 'That isn’t what I said.', next: 'm7.c.3b' },
   'm7.c.3b': { sp: 'tessaly', crowd: true, t: 'And your answer to it?',
     ch: [
-      { id: 'weigh', t: 'It’s a strong case. Lives weigh more than a year’s delay. But the library’s loss is real too: fifteen hundred books are gone for good, and what can be copied waits on money.', go: 'm7.c.4',
+      { id: 'weigh', t: 'It’s a strong case: bad water can kill, and books can’t. The library’s loss is real too: what can still be copied waits on this money. Which matters more is a value choice, and I’ll make it in the open.', go: 'm7.c.4',
         fx: () => { G.crowd(4); G.note('factvalue', 'At the Common House: both claims were true. The drains are a risk to life; the library’s loss is real. Which matters more was a value choice, made in the open.'); },
         why: { tone: 'good', t: 'Both claims are true. Which matters more is a value choice, and you made it in the open instead of pretending one side had no case.' } },
-      { id: 'drains', t: 'He’s right. The drains come first.', go: 'm7.c.4', fx: () => G.crowd(3),
+      { id: 'drains', t: 'He’s right, and that settles it: lives come before books. The library can wait.', go: 'm7.c.4', fx: () => G.crowd(3),
         why: { tone: 'ok', t: 'A defensible choice. You skipped saying what the library loses by waiting, which is the cost of choosing.' } },
-      { id: 'library', t: 'Books are the city’s future. The library comes first.', go: 'm7.c.4', fx: () => G.crowd(2),
-        why: { tone: 'ok', t: 'A value you’re entitled to hold. But you didn’t answer his point about lives, and the House noticed.' } },
+      { id: 'library', t: 'Books are the city’s future, and fifteen hundred are already lost. The library comes first; the drains have held this long.', go: 'm7.c.4', fx: () => G.crowd(2),
+        why: { tone: 'ok', t: 'A value you’re entitled to hold. But you didn’t answer his point about lives, and "they’ve held this long" is no reason they’ll hold this winter. The House noticed.' } },
     ] },
 
   'm7.c.4': { sp: 'penhallow', crowd: true, t: 'If I may: there’s no need to choose. The Treasury can borrow seven hundred crowns against next year’s purse and do everything this year.',
@@ -163,7 +163,7 @@ Object.assign(NODES, {
 
   'm7.c.5': { sp: 'quist', crowd: true, t: 'Whatever this House chooses: how will it know the money was spent as promised?',
     ch: [
-      { id: 'board', t: () => 'Monthly accounts, posted where anyone can read them' + (G.mh(1, 'rebuild') === 'board' ? ', the way the Case Board posts counts in Lowmarket' : ', the way Sabine posted her case counts') + '. And an Auditor who answers to this House, not to the Treasury.', go: 'm7.c.6',
+      { id: 'board', t: () => 'Monthly accounts, posted where anyone can read them' + (G.mh(1, 'rebuild') === 'board' ? ', the way the Case Board posts counts in Lowmarket' : G.mh(1, 'promisedBoard') ? ', the way Sabine posted her case counts' : '') + '. And an Auditor who answers to this House, not to the Treasury.', go: 'm7.c.6',
         fx: () => { G.set('accountable'); G.crowd(5); G.trust(1); G.note('accountable', 'At the Common House you asked for monthly public accounts and an Auditor answerable to the House.'); },
         why: { tone: 'good', t: 'A promise about public money is worth what the checking is worth. You made the checking public and gave it someone to answer to.' } },
       { id: 'treasury', t: 'The Treasury will report its spending to the council each year, as usual, and the council can ask questions whenever it’s worried.', go: 'm7.c.6', fx: () => G.trust(-1),
@@ -186,7 +186,7 @@ Object.assign(NODES, {
       { id: 'both', t: 'The drains and the library both: lives and the city’s memory. The purse is a little short, but we’ll find the rest during the year.', go: 'm7.c.rule', fx: () => { G.set('concl', 'both'); G.crowd(8); G.trust(-1); },
         why: { tone: 'bad', t: 'That’s 1,350 crowns from a purse of 1,200. "We’ll find the rest" is a promise with nothing behind it.' } },
       { id: 'even', t: 'Three hundred crowns to each of the four claims, so that every part of the city gets something from a purse every part of it pays into.', go: 'm7.c.rule', fx: () => { G.set('concl', 'even'); G.crowd(5); },
-        why: { tone: 'bad', t: 'It sounds fair and finishes nothing that matters: three hundred pays for most of one drain and seals neither, and copies a fraction of the library.' } },
+        why: { tone: 'bad', t: 'It sounds fair, but crowns pay for jobs, not claims. Three hundred finishes the wall and the fire stores and starts the library, but it’s less than one drain costs: neither drain is sealed, and Lowmarket’s health is the claim left undone.' } },
     ] },
   'm7.c.rule': { sp: 'tessaly', crowd: true, t: () => M7.rule(), next: 'm7.c.after' },
   'm7.c.after': { sp: 'oren', crowd: true, t: () => M7.orenLine(), fx: () => M7.orenCost(), next: 'm7.epi' },
@@ -302,7 +302,7 @@ const M7 = {
   progress() { return 0; },
   zone() { return null; },
   trigger() {
-    if (cf('metQuist7') && !cf('orenAsked')) { G.set('orenAsked'); return 'm7.oren.lib'; }
+    if (cf('metQuist7') && !cf('orenAsked')) return 'm7.oren.lib';
     return null;
   },
   hint() {
@@ -333,13 +333,16 @@ const M7 = {
   },
   rule() { const v = M7.verdict(); G.set('finding', v.finding); return v.line; },
   libraryFunded() { return ['library', 'start'].includes(cf('concl')) || cf('finding') === 'deadlock' || cf('concl') === 'both'; },
+  youFundedLibrary() { return ['library', 'start', 'both'].includes(cf('concl')); },
   orenCost() {
     if (cf('orenCostDone')) return; G.set('orenCostDone');
-    if (M7.libraryFunded()) return;
+    if (M7.youFundedLibrary()) return;
     G.bond(cf('orenPromised') ? -3 : cf('orenHonest') ? -1 : -2);
     if (!G.hasNote('tradeoff')) G.note('tradeoff', 'Your recommendation left the library waiting. Oren felt it.');
   },
   orenLine() {
+    if (cf('finding') === 'deadlock') return M7.youFundedLibrary() ? 'You argued for the library in the open. The council gave it the money behind closed doors. ...I’ll take it. I don’t like how.' : 'The council gave the library its money, behind closed doors. ...Not the way I wanted it, and not because of you.';
+    if (cf('concl') === 'even') return cf('orenPromised') ? 'You promised the library. You gave it three hundred, like everyone else. ...That isn’t what you promised.' : 'Three hundred crowns. A few hundred books copied, and then it stops.';
     if (M7.libraryFunded()) return cf('concl') === 'start' ? 'Three hundred books. The most fragile ones. ...It’s a start. Thank you.' : 'The library. Thank you.';
     if (cf('orenPromised')) return 'You promised. ...I know why you didn’t. I still wish you hadn’t promised.';
     if (cf('orenHonest')) return 'You told me you might. You did. ...It still hurts. But I’d rather you were right than kind.';
@@ -348,10 +351,10 @@ const M7 = {
   later() {
     const f = cf('finding'), L = [];
     if (f === 'health') L.push('By midwinter both drains are sealed, the granary wall is dry, and fire stores stand outside every paper building on the hill. The library waits; Oren has started a list of what to copy first.');
-    else if (f === 'library') L.push('The copyists have begun. In the first frost, one of Tamsin’s two drains cracked; Lowmarket boiled its water for three weeks. Sealing it cost three hundred and twenty-five crowns: the reserve covered two hundred, and the rest came out of next year’s purse.' + (cf('accountable') ? ' Because the reserve was already set aside, and the accounts showed it, the drain was sealed within days, and nobody fell sick.' : ' It took a month to agree where the money would come from.'));
+    else if (f === 'library') L.push('The copyists have begun. In the first frost, one of Tamsin’s two drains cracked; Lowmarket boiled its water until it was sealed and the water checked. Sealing it cost three hundred and twenty-five crowns: the reserve covered two hundred, and the rest came out of next year’s purse.' + (cf('accountable') ? ' Because the reserve was already set aside, and the accounts showed it, the drain was sealed within days, and nobody fell sick.' : ' It took a month to agree where the money would come from.'));
     else if (f === 'start') L.push('Both drains are sealed and the granary wall is dry. The copyists have begun on the three hundred most fragile books. The fire stores wait; the Warden has written to the council again.');
     else if (f === 'deadlock') L.push('Behind closed doors, the council gave the library its seven hundred and the granary its wall. Nobody explained why. Lowmarket noticed.');
-    else L.push(cf('concl') === 'both' ? 'By midwinter the Treasury owes the guilds a hundred and sixty-five crowns, and next year’s purse starts short before anyone has asked it for anything.' : 'The granary wall and the fire stores are done. Three hundred crowns bought most of one drain and sealed neither; one cracked in the frost. The library bought copies of a few hundred books, and stopped.');
+    else L.push(cf('concl') === 'both' ? 'By midwinter the Treasury has borrowed a hundred and fifty crowns from the guilds. It must repay a hundred and sixty-five out of next year’s purse, before anyone has asked that purse for anything.' : 'The granary wall and the fire stores are done. Three hundred crowns bought most of one drain and sealed neither; one cracked in the frost. The library bought copies of a few hundred books, and stopped.');
     if (cf('accountable') && f !== 'deadlock') L.push('The accounts go up on the Common House door every month, and people read them.');
     L.push('In spring the council calls a Last Council, to decide whether the Academy is rebuilt at all. Hale will speak against it. He has asked that you speak too.');
     return L.join(' ');

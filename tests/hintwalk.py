@@ -98,8 +98,15 @@ def walk_to(r, ent):
         r.page.wait_for_timeout(100)
     return False
 
+def my_settle(r):
+    for _ in range(6):
+        r.page.wait_for_timeout(350); st = r.dstate()
+        if st['open'] or (st['modal'] and not st['open']): play_open(r); continue
+        return
+
 with sync_playwright() as pw:
     r = Run('HW%d' % N, device=DEV, pw=pw)
+    r.settle = lambda: my_settle(r)   # triggered conversations are played with the same generic chooser
     r.click('#newBtn'); r.page.fill('#nameIn', 'Tester'); r.click('#nameGo'); r.click('#introSkip'); r.page.wait_for_timeout(600)
     r.plan = {'intro.3': 'a'}; r.dialog()
     if N >= 2:

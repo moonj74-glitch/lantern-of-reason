@@ -285,8 +285,14 @@ function solidAt(tx, ty) {
   return tileSolid(m, tx, ty) || occ.has(tx + ',' + ty);
 }
 function boxFree(x, y) {
-  const pts = [[x - 8, y - 9], [x + 8, y - 9], [x - 8, y + 3], [x + 8, y + 3]];
-  for (const [px, py] of pts) if (solidAt(Math.floor(px / T), Math.floor(py / T))) return false;
+  const box = (bx, by) => [[bx - 8, by - 9], [bx + 8, by - 9], [bx - 8, by + 3], [bx + 8, by + 3]].map(([px, py]) => [Math.floor(px / T), Math.floor(py / T)]);
+  if (occDirty) buildOcc();
+  const m = MAPS[S.map], here = new Set(box(S.x, S.y).map(([a, b]) => a + ',' + b));
+  for (const [tx, ty] of box(x, y)) {
+    if (tileSolid(m, tx, ty)) return false;
+    // someone or something that appeared where you stand never traps you: you can always step off it
+    if (occ.has(tx + ',' + ty) && !here.has(tx + ',' + ty)) return false;
+  }
   return true;
 }
 
@@ -506,16 +512,17 @@ function crowdReact(d) {
   if (!d || !S.scene) return;
   const pool = d >= 10 ? REACT.big : d > 0 ? REACT.up : d <= -8 ? REACT.bad : REACT.down;
   const el = $('#meterReact'); el.textContent = pool[Math.floor(Math.random() * pool.length)];
-  const v = S.scene === 'harbor' ? S.hcrowd : S.crowd; announce(el.textContent + ' ' + (S.scene === 'harbor' ? 'Dockhands' : S.scene === 'court' ? 'The gallery' : 'The square') + ' with you: ' + Math.round(v) + '.');
+  const v = S.scene === 'harbor' ? S.hcrowd : S.crowd; announce(el.textContent + ' ' + meterLabel() + ': ' + Math.round(v) + '.');
   el.className = d > 0 ? 'up' : 'down'; void el.offsetWidth; el.classList.add('pop');
   cheer = { t: nowT, d }; SFX.murmur(d > 0);
 }
+function meterLabel() { return S.scene === 'harbor' ? 'Dockhands with you' : S.scene === 'court' ? (MIS() >= 2 && MOD().court.meter) || 'The gallery with you' : 'The square with you'; }
 function updateMeter(show, d) {
   const m = $('#meter');
   if (!show || !S.scene) { m.classList.remove('show'); return; }
   const v = S.scene === 'harbor' ? S.hcrowd : S.crowd;
   m.classList.add('show');
-  $('#meterLabel').textContent = S.scene === 'harbor' ? 'Dockhands with you' : S.scene === 'court' ? 'The gallery with you' : 'The square with you';
+  $('#meterLabel').textContent = meterLabel();
   $('#meterFill').style.width = v + '%';
   $('#meterVal').textContent = Math.round(v);
   if (d) { const dd = $('#meterDelta'); dd.textContent = (d > 0 ? '+' : '') + d; dd.className = d > 0 ? 'up' : 'down'; void dd.offsetWidth; dd.classList.add('pop'); }
@@ -649,7 +656,7 @@ function openPresent() {
 }
 function presentClue(id) {
   if (D.locked) return;
-  const nodeId = D.id; const P = PRESENT[nodeId]; const ok = P.ok[id]; const name = CLUES[id].name;
+  const nodeId = D.id; const P = PRESENT[nodeId]; const ok0 = P.ok[id]; const ok = ok0 && ok0.alt && ok0.alt.when() ? ok0.alt : ok0; const name = CLUES[id].name;
   S.picked[nodeId + '#show'] = true;
   if (ok) {
     D.locked = true; if (S.tm) S.tm.shown = (S.tm.shown || 0) + 1;
@@ -690,7 +697,7 @@ function logReflection(id, said, why) {
 const TONE_HEAD = { good: 'Held up', ok: 'Worth a second look', bad: 'Fell short', trade: 'The trade-off' };
 function showWhy(why, go) {
   const box = $('#dlgChoices');
-  const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short' }[why.tone];
+  const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short', trade: 'The trade-off' }[why.tone] || 'Worth noticing';
   box.innerHTML = '<div class="why ' + why.tone + '"><div class="whyh">' + head + '</div><div class="whyt">' + esc(fillName(why.t)) + '</div></div>'; announce(head + '. ' + fillName(why.t));
   const b = document.createElement('button'); b.className = 'choice cont'; b.dataset.cid = '_cont'; b.textContent = 'Continue';
   b.onclick = go; box.appendChild(b); if (!isTouch) b.focus({ preventScroll: true });
@@ -1348,7 +1355,7 @@ function render(t) {
   const showOren = f('introDone') && (!S.hearing);
   if (S.hearing) { if (MIS() >= 2) { const o = MOD().court.oren; oren.x = o[0] * T + 16; oren.y = o[1] * T + 26; } else { oren.x = 18 * T + 16; oren.y = 15 * T + 26; } oren.dir = 'u'; list.push([oren.y, 'o']); }
   else if (showOren) { const k = trail.length - 16; if (k >= 0) { oren.x = trail[k][0]; oren.y = trail[k][1]; oren.dir = trail[k][2]; } else if (!oren.x || oren.map !== S.map) { oren.x = S.x + 22; oren.y = S.y; oren.dir = S.dir; } oren.map = S.map; list.push([oren.y, 'o']); }
-  else if (!f('introDone')) { oren.x = 21 * T + 16; oren.y = 8 * T + 26; oren.dir = 'l'; list.push([oren.y, 'o']); }
+  else if (!f('introDone')) { if (MIS() >= 2) { oren.x = S.x + 22; oren.y = S.y; } else { oren.x = 21 * T + 16; oren.y = 8 * T + 26; } oren.dir = 'l'; list.push([oren.y, 'o']); }
   list.push([S.y, 'p']);
   list.sort((a, b2) => a[0] - b2[0]);
   for (const [, k, e] of list) {
@@ -1712,7 +1719,7 @@ function paceText() {
   const TAB = { evidence: 'Evidence', notes: 'Field notes', back: 'Looking back', eudora: 'Eudora\u2019s pages', tasks: 'Tasks' };
   return 'played ' + m(total) + ' min (walking ' + m(t.walk) + ', in conversation ' + m(t.talk) + ', journal and puzzles ' + m(t.menu) + ', standing still ' + m(t.idle) + '). ' +
     'Reached the hearing after ' + m(t.toHearing) + ' min. Longest stretch with nothing new: ' + Math.max(1, Math.round(Math.max(t.gap, t.since) / 60)) + ' min. ' +
-    'Evidence shown that answered: ' + (t.shown || 0) + ', that missed: ' + (t.missed || 0) + '. Ledger readings that missed: ' + (t.ledgerMiss || 0) + '. Lantern raised in conversation: ' + (f('lanternTalk') ? 'yes' : 'no') + '. ' +
+    'Evidence shown that answered: ' + (t.shown || 0) + ', that missed: ' + (t.missed || 0) + '. ' + (MIS() === 1 ? 'Ledger readings that missed: ' + (t.ledgerMiss || 0) + '. ' : '') + 'Lantern raised in conversation: ' + (f('lanternTalk') ? 'yes' : 'no') + '. ' +
     'Hints asked from Oren: ' + t.hints + '. Journal tabs opened: ' + (Object.keys(TAB).map((k) => TAB[k] + ' ' + (t.tabs[k] || 0)).join(', ')) + '. Resumed from a save mid-scene: ' + t.resumes + '.';
 }
 function stat(l, v) { return '<div class="stat"><b>' + esc(String(v)) + '</b><span>' + esc(l) + '</span></div>'; }

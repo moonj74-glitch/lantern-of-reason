@@ -86,12 +86,11 @@ Object.assign(NOTES, {
 notesFrom(2, 'define', 'hidden', 'expert', 'testimony', 'factvalue', 'straw', 'dilemma', 'misquote');
 
 /* ---------- helpers ---------- */
-const m1f = (k) => G.m1(k);
 const m1p = () => (G.S.history && G.S.history.m1 && G.S.history.m1.flags.proposal) || null;
 const qhas = (id) => G.has(id);
 const qf = (k) => G.f(k);
 const Q_ORDER = ['q_lislebid', 'q_marrowbid', 'q_marrowsafer', 'q_testimony', 'q_tamsin', 'q_estimate', 'q_spring', 'q_gap', 'q_filter', 'q_levy', 'q_label', 'q_hollow', 'q_oil'];
-const standard = () => 'no new case traced to that water for a full month, counted by Sabine' + (m1f('rebuild') === 'board' || G.m1('promisedBoard') ? ' on the Case Board, where anyone can check it' : ', where anyone can check it') + ', and the cistern sealed from the drain';
+const standard = () => 'no new case traced to that water for a full month, counted by Sabine' + (G.mh(1, 'rebuild') === 'board' ? ' on the Case Board, where anyone can check it' : ', where anyone can check it') + ', and the cistern sealed from the drain';
 /* the M1 hearing proposal, described fairly or not by Hale */
 const PORTRAIT = {
   act: { fair: false, t: 'Ten days ago this student told Lowmarket to rope off every pump and let the experts sort it out.', truth: 'I proposed closing one pump, the Harbor Pump, and watching the counts. Not every pump.' },
@@ -101,7 +100,12 @@ const PORTRAIT = {
   cautious: { fair: true, t: 'Ten days ago this student told Lowmarket to boil its water and wait.', truth: '' },
   wait: { fair: true, t: 'Ten days ago this student told Lowmarket to change nothing, while our children drank that water.', truth: '' },
 };
-const portrait = () => PORTRAIT[m1p()] || null;
+/* if the square voted against you in Mission 1, nothing you proposed was carried out; Hale's portrait says so */
+const PORTRAIT_LOST = {
+  overclaim: { fair: true, t: 'Ten days ago this student stood in our square and claimed proof, and couldn’t even carry the vote.', truth: '' },
+  overreach: { fair: true, t: 'Ten days ago this student told Lowmarket to rope off every pump in the district.', truth: '' },
+};
+const portrait = () => (!G.m1('votePassed') && PORTRAIT_LOST[m1p()]) || PORTRAIT[m1p()] || null;
 const misses = (text, custom) => { const o = {}; for (const id of Q_ORDER) o[id] = (custom && custom[id]) || { t: text }; return o; };
 const partialWhy = (t) => ({ tone: 'ok', t });
 
@@ -247,7 +251,7 @@ Object.assign(NODES, {
       { id: 'filter', if: () => qf('boughtFilter') && !qhas('q_filter'), t: 'Would you look at this filter?', go: 'm2.tamsin.t' },
       { id: 'leave', t: 'Thank you.', go: null },
     ] },
-  'm2.tamsin.c': { sp: 'tamsin', t: () => 'A new drain, and the cistern sealed so runoff can’t get in. ' + (m1f('rebuild') === 'repair' ? 'Gorran’s patch holds for now. It won’t hold through the winter rains.' : 'The drain’s still broken, last I heard.') + ' Honest work. Sixty days, give or take.', fx: () => G.set('tamsinCistern'), next: 'm2.tamsin.hub' },
+  'm2.tamsin.c': { sp: 'tamsin', t: () => 'A new drain, and the cistern sealed so runoff can’t get in. ' + (G.mh(1, 'rebuild') === 'repair' ? 'Gorran’s patch holds for now. It won’t hold through the winter rains.' : 'The drain’s still broken, last I heard.') + ' Honest work. Sixty days, give or take.', fx: () => G.set('tamsinCistern'), next: 'm2.tamsin.hub' },
   'm2.tamsin.e': { sp: 'tamsin', t: 'Sixty days is honest. Nine hundred is padded by about two hundred; I priced that job twice for the council, and they postponed it twice. And clear isn’t the same as clean. I’d want the healer’s count, not my eyes.',
     fx: () => { G.clue('q_estimate'); G.note('expert', 'Tamsin Rook ran the waterworks for eleven years and priced the job twice. On the guild’s figures she spoke inside her field, and said what her view rested on.'); }, next: 'm2.tamsin.hub' },
   'm2.tamsin.f': { sp: 'tamsin', t: 'The Fountain? It draws from a deep spring under the hill. The guild built the housing and the handle, forty years back. The water was good before they touched it.',
@@ -748,7 +752,7 @@ const M2 = {
     { id: 'amberly2', map: 'quarter', x: 25, y: 18, kind: 'npc', name: 'Clerk Amberly', look: 'amberly', act: () => qhas('q_levy') ? 'm2.amb.idle' : 'm2.amb.1' },
     { id: 'archseal', map: 'quarter', x: 14, y: 5, kind: 'archdoor', name: 'Sealed Archive door', solid: true, act: () => 'm2.seal' },
     { id: 'owlsq', map: 'quarter', x: 7, y: 16, kind: 'owls', name: 'Chalk marks', hidden: true, solid: false, act: () => 'm2.owls' },
-    { id: 'stone', map: 'quarter', x: 7, y: 17, kind: 'stone', name: 'Loose stone', exists: () => qf('owlsQ'), act: () => qf('m2letter') ? 'm2.stone.empty' : 'm2.stone' },
+    { id: 'stone', map: 'quarter', x: 7, y: 17, kind: 'stone', name: 'Loose stone', solid: false, exists: () => qf('owlsQ'), act: () => qf('m2letter') ? 'm2.stone.empty' : 'm2.stone' },
     { id: 'stairs', map: 'quarter', x: 14, y: 20, kind: 'stairs', name: 'Steps down to Lowmarket', solid: false, act: () => 'm2.stairs' },
     { id: 'qbench1', map: 'quarter', x: 9, y: 8, kind: 'bench', nointer: true },
     { id: 'qbench2', map: 'quarter', x: 20, y: 8, kind: 'bench', nointer: true },
@@ -823,24 +827,24 @@ const M2 = {
       ruling = 'filters'; line = 'The treasury can pay three hundred crowns, and the court has heard of no other money for this. The court can’t award what the city can’t pay. Filters, for now.';
     } else if (rec === 'guild') {
       ruling = levy ? 'guild' : 'guildLib';
-      line = 'The court awards the rebuild to the Guild, with "clean" written as the student proposed, and filters until it is done.' + (est ? ' The court has heard the guild’s figure is high; the Guild will do it for seven hundred, or not at all.' : '') + (levy ? ' Paid from the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
+      line = 'The court awards the rebuild to the Guild, with "clean" written as the student proposed, and filters until it is done.' + (est ? ' The court has heard the guild’s figure is high; the Guild will do it for seven hundred, or not at all.' : ' The city has ' + (levy ? 'nine hundred' : 'a thousand') + ' crowns for this in all, and the filters take two hundred. The Guild may have ' + (levy ? 'seven hundred' : 'eight hundred') + ', or the work goes elsewhere.') + (levy ? ' Paid from the treasury’s three hundred and the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
     } else if (rec === 'crew') {
       ruling = levy ? 'crew' : 'crewLib';
-      line = 'The court awards the work to a Lowmarket crew under Tamsin Rook, inspected by the Guild, with filters until it is done.' + (levy ? ' Paid from the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
+      line = 'The court awards the work to a Lowmarket crew under Tamsin Rook, inspected by the Guild, with filters until it is done.' + (levy ? ' Paid from the treasury’s three hundred and the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
     } else {
       ruling = levy ? 'asis' : 'asisLib';
-      line = 'The court awards the Guild’s bid as written.' + (levy ? ' Paid from the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
+      line = 'The court awards the Guild’s bid as written.' + (levy ? ' Paid from the treasury’s three hundred and the Harbor Levy.' : ' The library restoration waits a year to pay for it.');
     }
     G.set('ruling', ruling);
     if (ruling === 'filters' && rec !== 'filters') G.set('overruled');
     if (/Lib$/.test(ruling)) { G.set('libraryPostponed'); if (!qf('libraryWaits')) G.bond(-1); }
     return line;
   },
-  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('thirdShown') ? 'hale' : 'marrow'; },
+  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
   afterLine() {
     if (qf('libraryPostponed')) return 'The library waits a year. ...I know. Water first. I just wish it hadn’t been the last of Eudora’s Academy that paid for it.';
     if (qf('overruled')) return 'She didn’t take your recommendation. ...That’s a court for you. It has to be convinced, not just argued at.';
-    if (qf('thirdShown')) return 'A Lowmarket crew. Rook leading. ...Don’t look at me like that, student. I’ll say it: that was a better answer than mine.';
+    if (qf('thirdShown') && /^crew/.test(qf('ruling') || '')) return 'A Lowmarket crew. Rook leading. ...Don’t look at me like that, student. I’ll say it: that was a better answer than mine.';
     return 'Ten days. Every Harbor home. Safer, not safe. I’ll hold myself to it.';
   },
   waterWord() { const r = qf('ruling'); return r === 'guild' || r === 'guildLib' ? 'The guild' : r === 'crew' || r === 'crewLib' ? 'Tamsin Rook’s Lowmarket crew' : null; },
@@ -877,10 +881,10 @@ const M2 = {
     L.push('You recommended ' + rec + '.' + (qf('overruled') ? ' The court ruled otherwise.' : ' The court agreed.'));
     L.push(M2.monthLater());
     if (qf('defined')) L.push('"Clean" in the contract means Sabine’s count, not the look of the water.'); else if (qf('definedClear')) L.push('The contract says "clear."');
-    if (qf('levyShown')) L.push('The Harbor Levy goes to the waterworks now, as the ships were always told it did.'); else if (qhas('q_levy')) L.push('You found the Harbor Levy but never put it before the court.');
+    if (qf('levyShown')) L.push(qf('ruling') === 'filters' ? 'The Harbor Levy is to go to the waterworks from now on, though the cistern still waits.' : 'The Harbor Levy goes to the waterworks now, as the ships were always told it did.'); else if (qhas('q_levy')) L.push('You found the Harbor Levy but never put it before the court.');
     L.push(qf('strawFixed') ? 'Nobody repeats "sand forever" any more; Marrow’s bid was heard for what it said.' : 'People still say Marrow wanted "sand forever."');
     L.push(qf('marrowPinned') ? 'Marrow’s flyer now says "safer," with the weekly sand in plain print.' : 'Marrow’s flyer still says "any water safe."');
-    if (qf('thirdShown')) L.push('Hale and Tamsin Rook argue about everything, and work together anyway.'); else L.push('Hale tells Lowmarket the hill decided for them again.');
+    if (qf('thirdShown')) L.push(/^crew/.test(qf('ruling') || '') ? 'Hale and Tamsin Rook argue about everything, and work together anyway.' : 'Hale still says a Lowmarket crew could have done it. Tamsin Rook agrees with him, for once.'); else L.push('Hale tells Lowmarket the hill decided for them again.');
     if (qf('briskExposed')) L.push('Brisk’s sign now says "complexion tonic."');
     if (qf('libraryPostponed')) L.push('The Academy library restoration is postponed a year.');
     L.push(G.S.trust >= 7 ? 'People on the hill and in Lowmarket stop you to ask what you think.' : G.S.trust >= 4 ? 'The hill is still making up its mind about you.' : 'Few up the hill trust you yet.');
@@ -891,7 +895,7 @@ const M2 = {
     if (!qf('strawFixed')) again.push('Lisle described Marrow’s bid. Did anyone check it against her own words?');
     if (!qf('m2letter')) again.push('Eudora marked her hiding places with owls.');
     return { title: E[0], sub: E[1], happened: L, again: again.slice(0, 3),
-      next: 'Mission 3, the Temple of Syllogism, comes next: the old logic hall above the Archive, where Eudora’s letter says the records are kept behind doors that open only for sound conclusions.' + (MODS[3] ? '' : ' It is not in this build yet. Your save keeps everything you have done.') };
+      next: 'Mission 3, the Temple of Syllogism, comes next: the old logic hall above the Archive, where ' + (qf('m2letter') ? 'Eudora’s letter says' : 'word on the hill says') + ' the records are kept behind doors that open only for sound conclusions.' + (MODS[3] ? '' : ' It is not in this build yet. Your save keeps everything you have done.') };
   },
 };
 MODS[2] = M2;

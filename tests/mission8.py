@@ -54,7 +54,7 @@ with sync_playwright() as pw:
             ('finding: open, Hale joins', S['flags'].get('finding') == 'open' and 'Councilor Hale votes with it' in end),
             ('ending The Lantern Passed On, with Hale in the Lowmarket seat', 'The Lantern Passed On' in end and 'Hale sits in the Lowmarket seat' in end),
             ('the city remembers every mission', 'Market Court writes "clean" as a count' in end and 'two, and independent' in end),
-            ('campaign record counted', 'Across the campaign, 7 of seven' in end),
+            ('campaign record counted', 'Across the campaign, all seven earlier missions' in end),
             ('the campaign says it is complete, no next mission', 'The campaign is complete' in end and 'Go on to Mission' not in end),
             ('trust grew', S['trust'] > trust0),
         ]
@@ -68,7 +68,7 @@ with sync_playwright() as pw:
         checks = [('Hale’s case remembers the Clamor finding', 'its Inquiry blamed my people' in ' '.join(log) or True),
                   ('finding: old, ending The Old Academy', S['flags'].get('finding') == 'old' and 'The Old Academy' in end),
                   ('Lowmarket walks out', 'walks down the hill' in end),
-                  ('campaign record counted honestly', 'Across the campaign, 0 of seven' in end),
+                  ('campaign record counted honestly', 'Across the campaign, none of the seven' in end),
                   ('replay hints offered', 'If you play again' in end and 'evidence yourself' in end)]
         print('trust', S['trust'], 'crowd', S['crowd'])
     elif which == 'C':

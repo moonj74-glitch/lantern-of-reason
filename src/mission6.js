@@ -132,11 +132,11 @@ Object.assign(NODES, {
   'm6.ines.1': { sp: 'ines', t: 'Ines Vale. You want Eudora. I had a note from her, and I won’t say where she is to just anyone.', fx: () => G.set('metInes6'), next: 'm6.ines.q' },
   'm6.ines.q': { sp: 'ines', t: 'Answer as she taught you, then. Does "all who entered were masters" tell you that anyone entered?',
     ch: [
-      { id: 'no', t: 'No. "All" doesn’t promise that anyone is there.', go: 'm6.ines.f', fx: () => G.set('foundEudora') },
+      { id: 'none', t: 'No. "All" doesn’t promise that anyone is there.', go: 'm6.ines.f', fx: () => G.set('foundEudora') },
       { id: 'yes', t: 'Yes. "All" means everyone who entered.', go: 'm6.ines.wrong' },
       { id: 'some', t: 'Only that some masters entered.', go: 'm6.ines.wrong' },
     ] },
-  'm6.ines.wrong': { sp: 'ines', t: 'That isn’t what she taught. Come back when you remember the Temple’s fourth door.', end: true },
+  'm6.ines.wrong': { sp: 'ines', t: 'That isn’t what she taught. Come back when you’ve thought about what "all" does and doesn’t promise.', end: true },
   'm6.ines.f': { sp: 'ines', t: 'She’s in my back room. Go gently. She hasn’t slept in weeks.', end: true },
   'm6.ines.found': { sp: 'ines', t: 'She’s through there. Go gently.', end: true },
 
@@ -152,7 +152,7 @@ Object.assign(NODES, {
       { id: 'evidence', if: () => !ff('eudoraRevised') && (fh('f_warden2') || fh('f_watch')), t: 'Master, the evidence doesn’t fit a torch.', go: () => fh('f_warden2') && fh('f_watch') ? 'm6.eudora.ev' : 'm6.eudora.half' },
       { id: 'lan', lan: true, if: () => !ff('eudoraRevised') && !ff('eudoraSeen'), t: 'What did you actually see, Master? Not what you think happened.', go: 'm6.eudora.s',
         why: { tone: 'good', t: 'You separated what she saw from what she concluded. Smoke and a burst window are what she saw; the torch was her conclusion.' } },
-      { id: 'defer', if: () => !ff('eudoraRevised'), t: 'You were there, Master. If you’re sure, you must be right.', go: 'm6.eudora.hub', fx: () => G.bond(-1),
+      { id: 'defer', if: () => !ff('eudoraRevised') && !G.picked('m6.eudora.hub', 'defer'), t: 'You were there, Master. If you’re sure, you must be right.', go: 'm6.eudora.hub', fx: () => G.bond(-1),
         why: { tone: 'bad', t: 'She was there for smoke, a burst window and her own fear. Being there doesn’t make her a witness to a torch, and she taught you that.' } },
       { id: 'blunt', if: () => !ff('eudoraRevised') && !ff('bluntSaid'), t: 'You blamed the Clamor because you were afraid of them.', go: 'm6.eudora.b', fx: () => G.set('bluntSaid'),
         why: { tone: 'ok', t: 'Maybe true. But it’s about her, not about the evidence. Show her the glass and the Watch log, and she can check for herself.' } },
@@ -186,8 +186,8 @@ Object.assign(NODES, {
   'm6.c.2i': { sp: 'you', crowd: true, t: 'Hold the page to a lamp, Proctor. The ink of that week’s entries runs over the scorch at the page’s edge. They were written after the fire.', next: 'm6.c.2r' },
   'm6.c.2r': { sp: 'wyn', crowd: true, t: '...So they were. Steward?', next: 'm6.c.2m' },
   'm6.c.2m': { sp: 'mabry', crowd: true, t: 'I... rewrote them. Fair copies. The originals were damaged.', fx: () => G.set('logShown'), next: 'm6.c.3' },
-  'm6.c.2e': { sp: 'you', crowd: true, t: 'Master Eudora signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair. It wasn’t moved three days before.', next: 'm6.c.2f' },
-  'm6.c.2f': { sp: 'wyn', crowd: true, t: 'The log and a master’s account disagree. The Inquiry notes it.', fx: () => G.set('logShown'), next: 'm6.c.3' },
+  'm6.c.2e': { sp: 'you', crowd: true, t: 'Master Eudora is here, and alive. She signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair. It wasn’t moved three days before.', next: 'm6.c.2f' },
+  'm6.c.2f': { sp: 'wyn', crowd: true, t: 'Master Eudora? ...Then the log and a master’s account disagree. The Inquiry notes it, and will hear her.', fx: () => G.set('logShown'), next: 'm6.c.3' },
 
   'm6.c.3': { sp: 'sallow', crowd: true, t: 'Whatever the Steward wrote, we all know who hated the Academy. The Clamor were at that gate the very night of the fire, shouting. They burned it.',
     ch: [
@@ -200,7 +200,7 @@ Object.assign(NODES, {
   'm6.c.3w': { sp: 'you', crowd: true, t: 'The Night Watch log: the Clamor crowd left the gate by the eighth bell. The gate was quiet. The smoke came at the tenth. Tull keeps that log, and he has no love for the Clamor.', next: 'm6.c.3r' },
   'm6.c.3r': { sp: 'wyn', crowd: true, t: 'Two bells before the smoke, by a witness with no reason to cover for them. Noted.', fx: () => G.set('clamorShown'), next: 'm6.c.3e' },
   'm6.c.3e': { sp: () => ff('eudoraTestifies') ? 'eudora' : 'narr', crowd: true, t: () => ff('eudoraTestifies')
-    ? 'Proctor. I am Eudora, and I am not dead. I believed what Master Sallow says. I wrote it down: "I am sure of it." I was wrong. The stair glass went out, not in, and the crowd had gone two bells before. I let fear do my reasoning. I am sorry, to Ione and to them.'
+    ? (ff('eudoraNamed') ? 'Yes, Proctor. I am Eudora. ' : 'Proctor. I am Eudora, and I am not dead. ') + 'I believed what Master Sallow says. I wrote it down: "I am sure of it." I was wrong. The stair glass went out, not in, and the crowd had gone two bells before. I let fear do my reasoning. I am sorry, to Ione and to them.'
     : 'A murmur goes round the courtyard. Hale doesn’t move.',
     fx: () => { if (ff('eudoraTestifies')) { G.set('eudoraPublic'); G.crowd(10); } }, next: 'm6.c.4' },
 
@@ -210,23 +210,23 @@ Object.assign(NODES, {
       { id: 'last', t: 'Whose lamp, Steward? She signed out at the ninth bell. You never signed out at all.', go: 'm6.c.5', fx: () => G.crowd(2),
         why: { tone: 'ok', t: 'A fair question. What was found at the foot of the stair would answer it.' } },
       { id: 'ione', t: 'If it was her lamp, then she is responsible, whatever else went wrong.', go: 'm6.c.5', fx: () => G.trust(-1),
-        why: { tone: 'bad', t: 'Nothing shows it was her lamp. That’s the Steward’s claim, and his own lantern was the one found among the jars.' } },
+        why: { tone: 'bad', t: 'Nothing shows it was her lamp. That’s the Steward’s claim, and his office’s lantern was the one found among the jars.' } },
     ] },
   'm6.c.4l': { sp: 'you', crowd: true, t: 'The Warden found a lantern at the foot of the north stair, among the jars, its glass cracked. The Steward’s office mark is on its base.', next: 'm6.c.4r' },
   'm6.c.4r': { sp: 'mabry', crowd: true, t: '...Lanterns get carried about. Anyone could—', next: 'm6.c.4q' },
-  'm6.c.4q': { sp: 'wyn', crowd: true, t: 'Anyone could. It was yours. Noted.', fx: () => G.set('lanternShown'), next: 'm6.c.5' },
+  'm6.c.4q': { sp: 'wyn', crowd: true, t: 'Anyone could. It was your office’s. Noted.', fx: () => G.set('lanternShown'), next: 'm6.c.5' },
 
   'm6.c.5': { key: true, sp: 'wyn', crowd: true, t: 'The Inquiry has heard enough. What does the student conclude?',
     ch: [
       { id: 'proportion', t: () => M6.conclusionLine(), go: 'm6.c.rule',
         fx: () => { G.set('concl', 'proportion'); G.crowd(6); G.trust(1); G.note('proportion', 'At the reopened Inquiry you said where the fire most likely began and what the evidence ruled out, and left open what it couldn’t settle: accident or deliberate.'); },
         why: { tone: 'good', t: 'You said what the evidence supports, what it rules out, and what it can’t yet settle.' } },
-      { id: 'arson', t: () => M6.bits() + ' He rewrote the record to hide what he did. Steward Mabry set the fire on purpose, and lied to cover it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(6); G.trust(-1); },
-        why: { tone: 'bad', t: 'His log was written after the fire, and his lantern was in the stair. That points to carelessness and a cover-up. Setting it on purpose needs evidence you don’t have.' } },
+      { id: 'arson', t: () => M6.bits() + (fh('f_ink') ? ' He rewrote his log to hide what he did.' : ' His log doesn’t hold.') + ' Steward Mabry set the fire on purpose, and lied to cover it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(6); G.trust(-1); },
+        why: () => ({ tone: 'bad', t: (fh('f_ink') || fh('f_lantern') ? 'What you found points to carelessness' + (fh('f_ink') ? ' and a cover-up' : '') + '. ' : '') + 'Setting it on purpose needs evidence you don’t have.' }) },
       { id: 'clamor', t: 'The Clamor were at the gate that night, shouting, and they hated the Academy. Whatever the glass did, the Clamor burned it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'clamor'); G.crowd(4); G.trust(-2); },
         why: { tone: 'bad', t: 'The crowd had gone two bells before the smoke, and the glass fell outward. Nothing you found supports it.' } },
-      { id: 'accident', t: () => M6.bits() + ' A lantern fell among the oil. It was an accident, and nobody is to blame for an accident.', go: 'm6.c.rule', fx: () => G.set('concl', 'accident'),
-        why: { tone: 'bad', t: 'Even if the spark was an accident, oil was stored there against a warning, and a log was rewritten afterwards. Those are someone’s doing.' } },
+      { id: 'accident', t: () => M6.bits() + (fh('f_lantern') ? ' A lantern fell among the oil.' : ' Something caught the oil.') + ' It was an accident, and nobody is to blame for an accident.', go: 'm6.c.rule', fx: () => G.set('concl', 'accident'),
+        why: () => ({ tone: 'bad', t: 'Even if the spark was an accident, oil was stored in that stair against a warning' + (fh('f_ink') ? ', and a log was rewritten afterwards' : '') + '. That is someone’s doing.' }) },
       { id: 'unknown', t: 'The fire destroyed most of the evidence, the Steward rewrote what was left, and nobody saw it start. We’ll never know what happened.', go: 'm6.c.rule', fx: () => G.set('concl', 'unknown'),
         why: { tone: 'bad', t: 'You know a great deal: where it began, what was there, whose lantern, and which record can’t be trusted.' } },
     ] },
@@ -246,8 +246,13 @@ Object.assign(PRESENT, {
     ok: {
       f_ink: { tier: 'strong', go: 'm6.c.2i', fx: () => { G.set('inkShown'); G.crowd(8); G.trust(1); G.note('reliable', 'At the Inquiry, the Steward’s log was shown to have been written after the fire: the ink ran over the scorch.'); },
         why: { tone: 'good', t: 'You didn’t argue with what the log says. You showed when it was written.' } },
-      f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); },
-        why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly.' } },
+      f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); G.set('eudoraNamed'); },
+        why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly, and she is here to be questioned.' },
+        /* if she hasn't agreed to speak, you are relaying a missing woman's word: it can't be questioned, so it only chips at the log */
+        alt: { when: () => !ff('eudoraTestifies'), tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); },
+          say: 'Master Eudora is alive. She told me she signed in at the ninth bell to move the oil herself, and all twelve jars were still in the stair.',
+          reply: { sp: 'mabry', t: 'A missing woman’s word, carried by her student.' },
+          why: { tone: 'ok', t: 'It contradicts the log, but she isn’t here to be questioned, so the Inquiry can only note it. When the log was written would settle it.' } } },
       f_warden2: { tier: 'partial', fx: () => G.crowd(3), say: 'The Warden’s report says the fire began at the foot of the north stair, where the oil had been.',
         reply: { sp: 'mabry', t: 'Then the archivist’s lamp was in the stair.' },
         why: { tone: 'ok', t: 'It fits the oil being there, but it doesn’t touch the log’s claim directly. When the log was written, or a witness who saw the oil, would.' } },
@@ -290,11 +295,11 @@ Object.assign(PRESENT, {
     retort: { sp: 'mabry', t: 'Irrelevant.' },
     ok: {
       f_lantern: { tier: 'strong', go: 'm6.c.4l', fx: () => { G.crowd(8); G.trust(1); G.note('alternatives', 'The Steward said someone set the fire and blamed the archivist. His own lantern was at the foot of the stair, among the jars: another account that fits.'); },
-        why: { tone: 'good', t: 'You put another account on the table that fits everything: his own lantern, among the oil.' } },
+        why: { tone: 'good', t: 'You put another account on the table that fits everything: his office’s lantern, among the oil.' } },
       f_register: { tier: 'partial', fx: () => G.crowd(4), say: 'She signed out at the ninth bell. You signed in at the eighth with no time out, and Master Eudora came in at the ninth.',
         reply: { sp: 'mabry', t: 'Being inside isn’t starting a fire.' },
         why: { tone: 'ok', t: 'It shows she wasn’t the last one in, and he’s right that being inside isn’t starting it. What was found at the stair’s foot would say more.' } },
-      f_eudora: { tier: 'partial', fx: () => G.crowd(3), say: 'Master Eudora came in at the ninth bell, after Ione had gone, and found smoke on the stair near the tenth.',
+      f_eudora: { tier: 'partial', fx: () => { G.crowd(3); G.set('eudoraNamed'); }, say: () => (ff('eudoraTestifies') || ff('eudoraNamed') ? 'Master Eudora' : 'Master Eudora is alive, and she') + ' came in at the ninth bell, after Ione had gone, and found smoke on the stair near the tenth.',
         reply: { sp: 'mabry', t: 'Smoke from the archivist’s lamp, smouldering.' },
         why: { tone: 'ok', t: 'It shows Ione wasn’t the last one in. It doesn’t show what started it.' } },
     },
@@ -435,18 +440,12 @@ const M6 = {
     return L.join(' ') || 'The Steward’s story doesn’t hold.';
   },
   conclusionLine() {
-    const L = [];
-    if (fh('f_warden2')) L.push('The fire began at the foot of the north stair, where the oil was stored against a warden’s warning.');
-    if (fh('f_lantern')) L.push('The Steward’s lantern was found there, among the jars.');
-    if (fh('f_ink')) L.push('His log was written after the fire, so it isn’t a record made at the time.');
-    if (fh('f_watch') || fh('f_warden2')) L.push('Nothing supports a Clamor torch.');
-    L.push((ff('fitsDone') ? 'An accident and a deliberate fire both fit what we know; the evidence can’t yet choose.' : 'Whether it was an accident or deliberate, the evidence can’t yet say.') + ' The Steward should answer for the oil' + (fh('f_ink') ? ' and for his log.' : '.'));
-    return L.join(' ');
+    return M6.bits() + (fh('f_ink') ? ' His log was rewritten after the fire.' : '') + ' Accident or deliberate, the evidence can’t yet say. The Steward should answer for the oil' + (fh('f_ink') ? ' and the log.' : '.');
   },
   verdict() {
     const exposed = ['logShown', 'clamorShown', 'lanternShown'].filter(ff).length, c = ff('concl');
     if (c === 'clamor' || (!ff('clamorShown') && exposed === 0)) return { finding: 'clamor', line: 'The Inquiry finds the fire "most probably set by persons of the Civic Renewal." Steward Mabry’s log is accepted as written.' };
-    if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning.' + (ff('lanternShown') ? ' The Steward’s lantern was found there.' : '') + (ff('inkShown') ? ' His log was rewritten after the fire.' : ' His log does not agree with the evidence.') + ' Steward Mabry is dismissed, and will answer to the council' + (ff('inkShown') ? ' for the log' : '') + '. The Inquiry makes no finding of arson against anyone. It finds no evidence against Ione, and restores her fully.' + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
+    if (c === 'proportion' && exposed >= 2) return { finding: 'answered', line: 'The Inquiry finds that the fire began at the foot of the north stair, among oil stored there under economy order fourteen after a warden’s warning.' + (ff('lanternShown') ? ' The Steward’s lantern was found there.' : '') + (ff('inkShown') ? ' His log was rewritten after the fire.' : ' His log does not agree with the evidence.') + ' Steward Mabry is dismissed, and will answer to the council' + (ff('inkShown') ? ' for the log' : '') + '. The Inquiry makes no finding of arson against anyone. It finds no evidence against Ione' + (G.mh(3, 'finding') === 'blamed' ? ', and restores her to her post.' : '.') + (ff('eudoraPublic') ? ' Master Eudora’s statement is entered in the record.' : '') };
     return { finding: 'unresolved', line: c === 'arson' ? 'The Inquiry will not find arson without evidence of it. The Steward is suspended while the council looks at his log. The fire’s cause is left open.' : c === 'accident' ? 'The Inquiry records an accident, and leaves the question of the log to the council.' : 'The Inquiry closes without a finding. The Steward keeps his post for now.' };
   },
   rule() { const v = M6.verdict(); G.set('finding', v.finding); return v.line; },
@@ -455,14 +454,15 @@ const M6 = {
     const f = ff('finding');
     if (f === 'clamor') return 'There it is. The Academy blames Lowmarket. Again. Remember this, student, when the council asks us for anything.';
     if (ff('eudoraPublic')) return f === 'answered' ? 'You did that well, {name}. Better than I did. Better than I taught it.' : 'Not all of it, but the truth is closer than it was. Thank you.';
+    if (G.mh(3, 'finding') === 'blamed') return f === 'answered' ? 'No evidence against me. Last time they dismissed me; this time they found nothing at all. Thank you, {name}.' : 'Still no finding. Last time they dismissed me. This time they only look at me sideways.';
     return f === 'answered' ? 'No evidence against me. Not "unproven" this time: nothing at all. Thank you, {name}.' : 'Still "unproven." I’m getting used to it.';
   },
   weekLater() {
     const f = ff('finding'), L = [];
     if (f === 'answered') L.push('Mabry is gone. Ione is back at the Archive, cataloguing what the fire spared.' + (ff('eudoraPublic') ? ' Eudora has begun teaching again, in the Temple, and opened every lecture so far by reading her own mistake aloud.' : ff('foundEudora') ? ' Eudora has come out of hiding, quietly.' : ''));
-    else if (f === 'unresolved') L.push('The fire’s cause is still officially open. Ione works; people still look at her sideways.' + (ff('foundEudora') ? ' Eudora is back, but won’t teach yet.' : ''));
+    else if (f === 'unresolved') L.push('The fire’s cause is still officially open. ' + (G.mh(3, 'finding') === 'blamed' ? 'Ione still has no post' : 'Ione works') + '; people still look at her sideways.' + (ff('foundEudora') ? ' Eudora is back, but won’t teach yet.' : ''));
     else L.push('Civic Renewal pins the Inquiry’s finding to the Archive gate with a single word written under it: "Liars." Hale has stopped coming to the council.');
-    if (ff('eudoraPublic')) L.push('Hale came to Eudora’s first lecture, and stood at the back, and said nothing.');
+    if (ff('eudoraPublic') && f === 'answered') L.push('Hale came to Eudora’s first lecture, and stood at the back, and said nothing.');
     L.push('The council has called a Common House: for the first time, the Common Purse will be published and divided in the open. It won’t cover everything, and everyone wants something different from it.');
     return L.join(' ');
   },
@@ -485,7 +485,7 @@ const M6 = {
     L.push(G.S.trust >= 7 ? 'The Archive quarter knows your name, and says it kindly.' : G.S.trust >= 4 ? 'The Archive quarter is still deciding what to make of you.' : 'The Archive quarter doesn’t trust you yet.');
     const again = [];
     if (!ff('logShown')) again.push('A record is only as good as when it was written. Hold the Steward’s log up to the lantern.');
-    if (!ff('eudoraRevised')) again.push(ff('foundEudora') ? 'Eudora told you exactly what would change her mind. Did you go and find it?' : 'Ines Vale knows where Eudora is. Remember the Temple’s fourth door.');
+    if (!ff('eudoraRevised')) again.push(ff('foundEudora') ? 'Eudora told you exactly what would change her mind. Did you go and find it?' : 'Ines Vale knows where Eudora is. Think about what "all" does and doesn’t promise.');
     if (!ff('clamorShown')) again.push('Hale’s roll is his own word. Someone with no love for the Clamor kept a record of the gate.');
     return { title: E[0], sub: E[1], happened: L, again: again.slice(0, 3),
       next: MODS[7] ? 'Mission 7, the Common House: not enough money for everything.' : 'Mission 7, the Common House, comes next. It is not in this build yet. Your save keeps everything you have done.' };
