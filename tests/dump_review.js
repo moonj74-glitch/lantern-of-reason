@@ -25,6 +25,9 @@ for (const [nid, P] of Object.entries(PRESENT)) {
     else if (un) { tier = 'unreachable'; why = 'Cannot be held at this moment.'; }
     else { tier = 'UNCLASSED'; }
     out.push('| ' + CLUES[cl].name + ' | ' + tier + ' | ' + crowd + ' | ' + String(why).replace(/\|/g, '/') + ' |');
+    const al = o && o.alt;   // a different tier in some states (e.g. a witness who isn't there to be questioned)
+    if (al) { const fx2 = String(al.fx || ''); const m2 = fx2.match(/G\.crowd\(([^)]*)\)/); const w2 = typeof al.why === 'function' ? al.why() : al.why;
+      out.push('| ' + CLUES[cl].name + ' (when: ' + String(al.when).replace(/^\(\) => /, '').replace(/\|/g, '/') + ') | ' + al.tier + ' | ' + (m2 ? m2[1] : '0') + ' | ' + String(w2 ? w2.t : '').replace(/\|/g, '/') + ' |'); }
   }
   out.push('');
 }

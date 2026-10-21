@@ -94,6 +94,7 @@ For each important argument in the game: the claim, its premises, the evidence a
 ### 14. Hale's portrait of the player (`m2.c.7`, `m2.c.7a`), which depends on the Mission 1 proposal
 - **act / precaution:** "told Lowmarket to rope off every pump." A straw man (one pump was proposed). Correct it.
 - **overreach, wait, cautious, overclaim:** a fair description. Own it; denying it is penalized.
+- **If the square voted against you in Mission 1 (v0.6.0):** nothing you proposed was carried out, so Hale's overreach and overclaim portraits say what you proposed or claimed, not that the rope went up ("told Lowmarket to rope off every pump"; "claimed proof, and couldn't even carry the vote"). Still fair; still own it.
 - **Limits:** the same move (check the person's actual words) gives opposite answers depending on what was actually said.
 
 ### 15. Hale's dilemma: "Either a Lowmarket crew fixes our pump, or the guilds bleed Lowmarket dry." (`m2.hale.2`, `m2.c.7b`)
@@ -114,6 +115,7 @@ For each important argument in the game: the claim, its premises, the evidence a
 
 ### 18. The recommendation and the ruling (`m2.c.rec`, `M2.rule`)
 - The court can rule against the player. A Lowmarket crew is refused if Tamsin's expertise wasn't put before the court. A crew with nobody named to lead it is refused. Any repair is refused if no money was shown (the levy) and the library wasn't given up. The fallback is filters only.
+- **The money (v0.6.0):** the treasury has 300 free; the Harbor Levy holds 600 (120 a year for five years); the library restoration has 700. With the levy the court has 900, with the library 1,000. Filters cost 200, Tamsin's crew 650, the guild 900 (700 once the padding is shown). Without the estimate, the court tells the Guild what the city can pay alongside the filters (700 with the levy, 800 with the library) instead of awarding 1,100 it doesn't have. Every funded ruling now names both sources ("the treasury's three hundred and the Harbor Levy").
 - Persuasion matters separately from truth: if the gallery ends at 55 or more, Lowmarket agrees to keep the filters up (weekly sand); otherwise fewer households do. The crowd doesn't decide what's true; it decides cooperation.
 
 ### 19. Brisk (optional): "Physicians agree!" (`m2.brisk.1`)
@@ -134,7 +136,12 @@ For each important argument in the game: the claim, its premises, the evidence a
 
 ### 22. Sallow: "Whoever had the chance and a motive set the fire; Ione had both; so Ione set it." (`m3.c.3`)
 - **Form:** valid. **Weak point:** the first premise.
-- **Evidence:** the night register: strong. Sallow himself was signed in that night and had quarreled with Ione for months, so by his own rule he would be guilty too, which shows the premise is false. Ione's account, the oil order and Hesk's account are partial: they raise another explanation without showing the rule false.
+- **Evidence:** the night register: strong. Sallow himself was signed in that night and was one of the masters Ione had quarreled with for months, so by his own rule he would be guilty too, which shows the premise is false. Ione's account, the oil order and Hesk's account are partial: they raise another explanation without showing the rule false.
+- **The key register (decision for v0.6.0, changed from miss to partial):**
+  - *The claim it meets:* "whoever had the chance and a motive set the fire." In Sallow's own first argument (`m3.c.2`), "the chance" means being in the Archive that night.
+  - *What the register establishes:* six people held keys (Eudora, Sallow, Brannock, Ilse, Ione, Mabry). Ione wasn't the only one who could get in, and Sallow was one who could.
+  - *Its limits:* a key isn't presence that night, and the register says nothing about motive. So on its own it doesn't produce a second person who meets both of Sallow's conditions; the night register does.
+  - *Tier:* partial. It bears on chance (who could get in) but not in the sense Sallow's rule uses, which is the definition of partial here. It is not a miss: v0.5.0's line "who held keys doesn't touch his rule" was too strong. Sallow's pushback ("A key isn't a visit. She was there that night.") shows the limit, and the explanation points to the night register.
 - **Limits:** none of this shows Ione didn't do it. It shows the argument doesn't establish that she did.
 
 ### 23. The old door: "All keyholders were masters; Ione was no master; so she held no key." (`m3.c.4`)
@@ -211,7 +218,7 @@ For each important argument in the game: the claim, its premises, the evidence a
 ## Mission 6: The Academy Fire
 
 ### 38. Mabry: "My log shows the oil was moved days before, and every lamp was out." (`m6.c.2`)
-- **Source reliability:** the ink runs over the scorch, so the log was written after the fire (strong). Eudora's account (she signed in at the ninth bell to move the oil, and all twelve jars were still there) is also strong.
+- **Source reliability:** the ink runs over the scorch, so the log was written after the fire (strong). Eudora's account (she signed in at the ninth bell to move the oil, and all twelve jars were still there) is strong **if she has agreed to testify**: a witness the Inquiry can question. If she hasn't (v0.6.0), the player is relaying a missing woman's word that nobody can question, so it is partial; it still keeps the Inquiry from accepting the log as written.
 - **Partial:** the Warden's report, the night register, the lantern.
 - **Penalized:** "it's written down, so it's settled."
 
@@ -244,6 +251,7 @@ For each important argument in the game: the claim, its premises, the evidence a
 
 ### 44. Hale's case for the drains, and the steelman (`m7.c.3`, `m7.c.3s`)
 - **Rewarded:** stating it at its strongest: an expert survey, lives against a year's delay, and years of broken promises. Hale: "Better than I made it."
+- **v0.6.0:** the rewarded answer at `m7.c.3b` no longer builds in a value ("lives weigh more than a year's delay"). It grants that bad water can kill and that the library's loss is real, and says which matters more is a value choice made in the open. The two other answers are now as long and as tempting, and each is graded on what it leaves out.
 - **Penalized:** the straw man ("every crown for Lowmarket"), and the weak man ("he never liked the Academy").
 - **The answer (`m7.c.3b`):** both claims are true; which matters more is a value choice made in the open.
 
@@ -271,7 +279,7 @@ For each important argument in the game: the claim, its premises, the evidence a
 - Showing the log or the petition here is a quiet miss (no penalty), because they support what was already granted.
 
 ### 49. "Every master thinks like Sallow." (`m8.c.4`)
-- **Hasty generalization.** Counterexamples: Wyn, who refused twice to find against anyone without evidence, and Eudora's public correction.
+- **Hasty generalization.** Counterexamples: Wyn (introduced in Mission 3 as a master of the Academy as well as the council's Proctor), who refused to find against anyone without evidence, and Eudora, **only if** she changed her mind in Mission 6. If she didn't, Wyn alone is the counterexample, and one is enough.
 
 ### 50. "Learning is a luxury for the hill." (`m8.c.5`)
 - **Lowmarket's own record this year** (Sabine): what checking things carefully did for it. The text depends on earlier outcomes.

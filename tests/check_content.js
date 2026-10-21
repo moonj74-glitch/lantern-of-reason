@@ -67,6 +67,24 @@ const first = Math.max(...R.map((r) => r[2])); const before = R.filter((r) => r[
 if (first - LEDGER.shipDay !== 4 || before.length !== 1 || !/Tobin/.test(before[0][3])) problems.push('first case must be Tobin’s son, alone, four days before the ship');
 const lastWeek = R.filter((r) => r[2] <= 7).length; if (!(lastWeek > 11)) problems.push('last week must exceed the epilogue’s eleven: ' + lastWeek);
 if (R.filter((r) => r[1] === 'fountain' && /docks/.test(r[3])).length !== 2) problems.push('two Fountain households must work the docks');
+// reference answers worked out by hand (GPT's LRv2 list), independent of the authored puzzles: the evaluators themselves must give them
+{ const rows = [[false, false], [false, true], [true, false], [true, true]];   // (P, Q) = FF, FT, TF, TT
+  const tbl = (F) => rows.map(([p, q]) => (PROP.val(F, { P: p, Q: q }) ? 'T' : 'F')).join(',');
+  const P_ = { v: 'P' }, Q_ = { v: 'Q' };
+  if (tbl({ if: [P_, Q_] }) !== 'T,T,F,T') problems.push('reference: "P only if Q" over FF,FT,TF,TT must be T,T,F,T; got ' + tbl({ if: [P_, Q_] }));
+  if (tbl({ if: [Q_, P_] }) !== 'T,F,T,T') problems.push('reference: "P if Q" over FF,FT,TF,TT must be T,F,T,T; got ' + tbl({ if: [Q_, P_] }));
+  // one truth-teller and one liar both answer No to "Does your partner tell the truth?", so it can't tell them apart
+  if (KK.answer('otherTrue', true, 'W') !== false || KK.answer('otherTrue', false, 'W') !== false || KK.works('otherTrue')) problems.push('reference: both clerks must answer No to "Does your partner tell the truth?", and it must not work');
+  // modern (empty-class) convention: "All A are B" doesn't give "Some A are B"; adding "some A exists" does
+  if (LOGIC.valid(['A', 'B'], [{ all: ['A', 'B'] }], { some: ['A', 'B'] })) problems.push('reference: "All A are B" must not establish "Some A are B" when A may be empty');
+  if (!LOGIC.valid(['A', 'B'], [{ all: ['A', 'B'] }, { exists: ['A'] }], { some: ['A', 'B'] })) problems.push('reference: with "an A exists" added, "Some A are B" must follow');
+  // the levy: 600 collected evenly over five years is 120 a year; with 40 saved by the orders, the year's surplus is 160
+  const yb = NODES['m4.year'].t, lv = (NODES['m2.levy'] || {}).t || '';
+  if (600 / 5 !== 120 || !/Surplus: 160 crowns/.test(yb) || !/120, the year’s Harbor Levy/.test(yb) || !/one to forty, 40/.test(yb)) problems.push('reference: the year-book must show 160 = 120 levy + 40 saved');
+  if (!/Five years of entries: six hundred crowns/.test(typeof lv === 'function' ? lv() : lv)) problems.push('reference: Mission 2 must record six hundred crowns over five years');
+  // optional fixture: 9 spoiled crates among 108 flagged is 8⅓ %; against a base rate of one in twelve, that is no difference
+  if (Math.abs(9 / 108 - 1 / 12) > 1e-12 || LOGIC.rateClaim({ observed: { n: 9, of: 108 }, base: 1 / 12 }) !== 'same') problems.push('reference: 9 of 108 is 8⅓%, the same as a one-in-twelve base rate');
+  if (LOGIC.rateClaim({ observed: { n: 30, of: 40 }, base: 0.75 }) !== 'same') problems.push('reference: 30 of 40 against a base rate of three in four is no difference'); }
 // logic doors and locks: every authored verdict must agree with the exact evaluators (LOGIC / PROP / KK)
 let doors = 0;
 for (const M of Object.values(MODS)) for (const [id, P] of Object.entries(M.logic || {})) {

@@ -192,7 +192,7 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 | Clue | Tier | Crowd effect | Why (shown in Looking back) |
 |---|---|---|---|
 | Ione’s account | partial | 3 | It raises another explanation, which matters, but it’s her own account and it leaves his rule standing. Showing who else the rule would convict would land harder. |
-| The Archive key register | miss | -4 | Who held keys doesn’t touch his rule about chance and motive. |
+| The Archive key register | partial | 2 | It widens who could get in, and it includes Sallow. But his rule is about who was there that night, and a key doesn’t show that. The night register does, and it would convict him too. |
 | The night register | strong | 8 | You attacked the premise, not the form. His rule would convict him too: he was signed in that night, and he’d quarreled with her for months. |
 | The Steward’s copy of the oil order | partial | 4 | A real alternative explanation, on paper. It doesn’t yet show his chance-plus-motive rule is false; the night register, with Sallow’s own quarrel, would. |
 | The Record Room threshold | miss | -4 | The soot shows nobody has read the records since the fire. It doesn’t touch his rule about chance and motive. |
@@ -306,7 +306,8 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 | The Steward’s lantern | partial | 3 | It puts his lantern among jars his log says were gone, and he backs off a little. When the log was written would settle it. |
 | The Night Watch log | miss | -4 | The Watch log is about the gate, not the Steward’s log. |
 | The Civic Renewal roll | miss | -4 | The Civic Renewal roll doesn’t touch the Steward’s log. |
-| Eudora’s account | strong | 6 | A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly. |
+| Eudora’s account | strong | 6 | A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly, and she is here to be questioned. |
+| Eudora’s account (when: !ff('eudoraTestifies')) | partial | 3 | It contradicts the log, but she isn’t here to be questioned, so the Inquiry can only note it. When the log was written would settle it. |
 | The night register (Ione’s catalogue copy) | partial | 3 | It puts him inside late, which is worth knowing. It doesn’t show the log is wrong. |
 
 ## m6.c.3 — Master Sallow: the Clamor were at the gate that night, shouting; so they burned it.
@@ -327,7 +328,7 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 |---|---|---|---|
 | The ink in the Steward’s log | miss | -4 | The log’s ink shows when it was written, not whose lamp it was. |
 | The Fire Warden’s report | miss | -4 | The report says where the fire began, not whose lamp it was. |
-| The Steward’s lantern | strong | 8 | You put another account on the table that fits everything: his own lantern, among the oil. |
+| The Steward’s lantern | strong | 8 | You put another account on the table that fits everything: his office’s lantern, among the oil. |
 | The Night Watch log | miss | -4 | The Watch log is about the gate, not the stair. |
 | The Civic Renewal roll | miss | -4 | The roll is about the Clamor, not the stair. |
 | Eudora’s account | partial | 3 | It shows Ione wasn’t the last one in. It doesn’t show what started it. |
@@ -372,7 +373,7 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 |---|---|---|---|
 | The waterworks log | miss | -4 | The waterworks log is about money, not about the masters. |
 | Ione’s petition | miss | -4 | Ione’s petition shows what Sallow did, which supports Hale here. |
-| What the masters did | strong | 8 | Two counterexamples he’d seen for himself. That’s how a claim about "every master" falls. |
+| What the masters did | strong | 8 | A counterexample on the record. That’s how a claim about "every master" falls: one is enough. |
 | Eudora and Wyn’s plan | partial | 3 | It suggests not every master thinks like Sallow; Hale doubts plans. What masters have actually done would answer him better. |
 | Lowmarket’s own record | miss | -4 | Sabine’s record is about Lowmarket, not the masters. |
 | The rebuilding accounts | miss | -4 | The accounts don’t touch what the masters are like. |
@@ -497,7 +498,7 @@ So: So this person is a master.
 - ✘ Master Sallow (A master. Reads Old Asteran.) — He fits the premises, but the conclusion is true of him too. A counterexample needs the conclusion to be false.
 - ✔ Ines Vale (A bookseller. Reads Old Asteran. Not a master.) — Yes: she reads Old Asteran and is no master. Both premises can be true while the conclusion is false, so the form is invalid, whoever it’s used on.
 - ✘ Oren (A student. Can’t read Old Asteran yet. Not a master.) — He doesn’t fit the second premise, so he can’t show anything about this argument.
-- ✘ Master Brannock (A master who never learned Old Asteran.) — If he exists, the first premise is false. A counterexample must keep every premise true.
+- ✘ Master Brannock (A master who never learned Old Asteran.) — He makes the first premise false, so he can’t test this form. A counterexample must keep every premise true.
 
 ### Mission 3 — The Fourth Door: What Exists (`door4`, missing)
 
@@ -555,7 +556,7 @@ One door leads to the orders, the other to the flooded cistern. Of the two hoode
 - ✘ "Are you the one who tells the truth?" — Doesn’t work: both say yes. The liar has to.
 - ✔ "If I asked your partner which door leads to the orders, which would they point to?" — Works: either way, you hear the wrong door. The truth-teller truly reports the liar’s wrong answer; the liar falsely reports the truth-teller’s right one. Take the other door.
 - ✔ "If I asked you which door leads to the orders, which would you point to?" — Works: the truth-teller points right. The liar would point wrong, and lies about that, so points right too. Go where they point.
-- ✘ "Does your partner tell the truth?" — Doesn’t work: both say no. The truth-teller’s partner lies, and the liar falsely says the same. You learn nothing about the doors.
+- ✘ "Does your partner tell the truth?" — Doesn’t work: both say no. The truth-teller’s partner lies; the liar’s partner tells the truth, so the liar says no too. The same answer from both tells you nothing about who is who, or which door.
 
 ### Mission 5 — The Sample Board (`sample`, sample)
 

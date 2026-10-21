@@ -4,6 +4,35 @@ The game's places, people and numbers are invented. Where it leans on history or
 
 **Environment limit (v0.4.0, unchanged in v0.5.0):** the build environment's network allowlist blocked epi-snow.ph.ucla.edu, openstax.org, johnsnow.matrix.msu.edu, en.wikipedia.org and pmc.ncbi.nlm.nih.gov. Web search worked, and returned summaries and transcriptions from those sites. The OpenStax textbook PDF was reachable through its S3 mirror and was read directly. Where a claim below says "via search," the wording was checked against transcriptions quoted in search results, not against the page itself. An independent reviewer with open access should treat those as the first things to confirm.
 
+## v0.6.0 source check (2026-10-21)
+
+GPT's LRv2 request named three sources to match the game's explanations against. **Access is recorded separately for each reviewer.** Claude's access is below. GPT's access is whatever GPT reports; Claude has no record of it beyond the links GPT supplied.
+
+| Source GPT named | Claude's access, this session | What Claude could confirm | How the game matches it |
+|---|---|---|---|
+| Lane, "Base Rates", Online Statistics Education: onlinestatbook.com/2/probability/base_rates.html | **Blocked.** The environment's network policy refused the host (proxy 403; the fetch tool couldn't resolve it). Web search worked and returned summaries of the page. | From search summaries only: the base rate is the proportion of people who actually have the condition. Worked example: base rate 2% of 1,000,000; the test detects 99% of cases and gives 9% false alarms. That makes 19,800 true positives and 88,200 false positives, so about 18% of positives are real. Claude recomputed this: 19,800 / (19,800 + 88,200) = 0.183. | Mission 5 teaches the simpler half of the idea: compare an observed share with the share you'd expect anyway. Thirty of forty sour loaves were Vessari grain, and three loaves in four are Vessari grain, so 30 of 40 is exactly what you'd expect if the grain made no difference. The game doesn't teach Bayes' theorem and claims nothing about it. Optional fixture (GPT): 9 spoiled crates among 108 flagged = 8⅓%, the same as a one-in-twelve base rate. It's in `tests/check_content.js` as a check on the evaluator; it isn't added to the game. |
+| U.S. National Archives, "Analyze a Written Document" (intermediate) | **Blocked** (same policy). Search worked. | From search summaries only: four steps (Meet the document; Observe its parts; Try to make sense of it; Use it as historical evidence). "Observe its parts" asks who wrote it, who read or received it, when it's from and where it's from. "Meet the document" asks the type and physical features (handwritten or typed, stamps and marks). The full wording of steps 3–4 wasn't seen. | Mission 6's source questions are the same ones: who wrote the Steward's log (the Steward, who has a stake), when (the ink runs over the scorch, so after the fire: a physical feature that dates the document), and whether two records share one origin. Mission 4's file index and letters are read the same way (who wrote to whom, and when). The game doesn't cite or reproduce the worksheet. |
+| Internet Encyclopedia of Philosophy, "Square of Opposition": iep.utm.edu/sqr-opp | **Blocked** (same policy; also via search only in v0.5.0). | From search summaries only: the traditional relations rest on the assumption that every category has at least one member. Without it, only the contradictory relation holds. Example: the truth of "all unicorns have horns" doesn't guarantee "some unicorns have horns". The modern square erases contraries, subcontraries and subalternation. | Mission 3's Second and Fourth Doors and Ines Vale's question in Mission 6 use the modern convention and say so. "All archivists study here" would be true even with no archivists, and "some archivists…" follows only once "there is at least one archivist" is added. The `exist` note says older logic assumed the subject exists. `tests/check_content.js` now checks, independently of any door, that "All A are B" doesn't give "Some A are B", and that it does once "an A exists" is added. |
+
+**Reference answers from GPT, checked independently of the evaluators** (all pass; each one was mutation-tested by breaking the evaluator):
+- (P, Q) = FF, FT, TF, TT: "P only if Q" is T, T, F, T; "P if Q" is T, F, T, T.
+- One truth-teller and one liar both answer No to "Does your partner tell the truth?", so the question can't tell them apart. Mission 4's inner doors now use two hooded clerks who aren't Corra or Cobb, so the identities learned at the Watch are kept, and the explanation says the shared No tells you nothing about who is who.
+- Empty classes: as above.
+- The levy: 600 collected evenly over five years (Mission 2) is 120 a year, plus 40 saved by the orders, giving the year's surplus of 160 (Mission 4). Timing: the Treasury year-book is for "the year just closed". It records the year's 120 as transferred to the general purse, before the Market Court sent the levy back to the waterworks, so nothing is counted twice. Voss now says "the year just closed" rather than "this year". Mission 2's rulings now say the money comes from "the treasury's three hundred and the Harbor Levy", because the levy alone (600) can't pay for 650, 700 or 900.
+
+**Invented Lowmarket data vs. Snow's historical data.** The game keeps these separate, and so do these notes.
+
+| Invented (Lowmarket, Mission 1) | Historical (Snow, London 1854) |
+|---|---|
+| Sabine's ledger: 31 sick households (26 Harbor water, 3 Fountain, 2 unknown, 0 Rope Street) and 284 doors (118 / 96 / 66 / 4), so about one in five against one in thirty | Snow's list of 83 deaths from the General Register Office, traced to addresses and water sources around Broad Street |
+| Hollis's brewery on Rope Street; Dell's fish stalls; the Vessari crew | The Broad Street brewery's 70+ workers, given malt liquor, with their own well; none had cholera in a severe form |
+| Rates per door by pump | The south London "Grand Experiment": deaths per 10,000 houses by water company (the game states only the method, not Snow's figures) |
+| The Harbor Pump closed at the hearing; Hale's week-later "cases were already falling" | The Broad Street handle removed on 8 September 1854; Snow wrote that attacks had already fallen before it was removed |
+
+The in-game history note says so directly: "Lowmarket, its people and Sabine's ledger are invented. The numbers in this mission are not John Snow's data; they echo the shape of his reasoning."
+
+## Earlier checks (v0.4.0–v0.5.0)
+
 | Claim in the game | Source | Status |
 |---|---|---|
 | Snow took the official list of deaths, went to the addresses and asked which water each household drank | Snow, *On the Mode of Communication of Cholera*, 2nd ed. (1855); UCLA Snow site, Stream 2d; the General Register Office list of 83 deaths | Via search (UCLA, MSU summaries) |
