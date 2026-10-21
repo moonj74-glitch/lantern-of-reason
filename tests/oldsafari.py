@@ -8,7 +8,8 @@ import sys, re, os, pathlib, tempfile; sys.path.insert(0, 'tests')
 import harness
 from harness import *
 
-DEV = sys.argv[1] if len(sys.argv) > 1 else 'iPhone SE'
+DEV = ' '.join(sys.argv[1:]) or 'iPhone SE'   # device names may contain spaces
+if DEV == 'desktop': DEV = None   # 1280x800 desktop viewport
 src = pathlib.Path(os.environ['LR_BUILD']).read_text(encoding='utf-8') if os.environ.get('LR_BUILD') else (ROOT / 'dist/lantern-of-reason/index.html').read_text(encoding='utf-8')
 head, css, tail = re.split(r'</?style>', src, maxsplit=2)
 m = re.search(r'@supports not \(inset: 0\) \{(.*)\n\}\n', css, re.S); assert m, 'fallback block missing'

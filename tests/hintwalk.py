@@ -11,7 +11,8 @@ It ends when Oren says you're ready for the hearing, and then checks every entit
 import sys, time; sys.path.insert(0, 'tests')
 from harness import *
 
-N = int(sys.argv[1]); DEV = sys.argv[2] if len(sys.argv) > 2 else 'iPhone 13'
+N = int(sys.argv[1]); DEV = ' '.join(sys.argv[2:]) or 'iPhone 13'   # device names may contain spaces
+if DEV == 'desktop': DEV = None   # 1280x800 desktop viewport
 GOOD = {'m1': 'clear', 'm2': 'kept', 'm3': 'open', 'm4': 'withdrawn', 'm5': 'sound', 'm6': 'answered', 'm7': 'health'}
 def hist(n):
     h = {}
