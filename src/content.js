@@ -134,6 +134,9 @@ LOGIC.right = (P, it) => {
 
 /* Missions after the first register themselves here: MODS[n] = { n, map, start, clueOrder, ents, court, hint(), ... } (see mission2.js). */
 const MODS = {};
+/* Oren's hints can point at someone or something: return pointTo('entityId', text). The engine marks that entity until you reach it. */
+const HINT = { at: null };
+function pointTo(id, t) { HINT.at = id; return t; }
 
 /* ---------- Clues: what each piece of evidence bears on ---------- */
 const CLUES = {
@@ -243,6 +246,9 @@ const NOTES = {
 };
 const NOTE_ORDER = ['trace', 'clarify', 'test', 'apart', 'distinguish', 'concede', 'revise', 'proportion',
   'posthoc', 'fallacyfallacy', 'popular', 'correlation', 'adhoc', 'luckyright', 'equivocation', 'attack', 'authority', 'onlyif', 'syllogism'];
+/* the mission each field note belongs to (Mission 1's are above); the journal groups notes by mission */
+const NOTE_HOME = {};
+function notesFrom(n, ...ids) { for (const k of ids) { NOTE_ORDER.push(k); NOTE_HOME[k] = n; } }
 
 /* ---------- Eudora's pages (the teacher's notebook) ---------- */
 const EUDORA = [

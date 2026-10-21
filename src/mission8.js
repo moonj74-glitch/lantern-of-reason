@@ -40,7 +40,7 @@ Object.assign(NOTES, {
   remedy: { kind: 'Move', title: 'A fault is a reason to change, not only to end',
     body: 'Showing that something has failed people is a strong reason to change it. Whether to end it instead is a further question, and "as it was, or not at all" usually leaves out the options in between.' },
 });
-NOTE_ORDER.push('hasty', 'remedy');
+notesFrom(8, 'hasty', 'remedy');
 
 const lh = (id) => G.has(id), lf = (k) => G.f(k);
 
@@ -289,14 +289,14 @@ const M8 = {
     return null;
   },
   hint() {
-    if (!lf('metTess8')) return 'Arbiter Tessaly is presiding. Find out how the council will run.';
-    if (!lf('metHale8')) return 'Hale is by the old gate. He asked for you. Hear him first.';
-    if (!lh('l_ione')) return 'Ione gave Hale something. Ask her what.';
-    if (!lh('l_plan')) return G.mh(6, 'foundEudora') ? 'Eudora and Proctor Wyn have written a plan. Read it.' : 'Proctor Wyn has written a plan with Eudora. Read it.';
-    if (!lf('lessonDone')) return 'Write Hale’s argument on Eudora’s board, step by step. What do his own premises give him?';
-    if (!lh('l_record')) return 'Sabine has a new page in her ledger.';
-    if (!lh('l_cost')) return 'Auditor Quist has the rebuilding accounts.';
-    return 'I think we’re ready. Tell Arbiter Tessaly when you want the council to sit.';
+    if (!lf('metTess8')) return pointTo('tess8', 'Arbiter Tessaly is presiding. Find out how the council will run.');
+    if (!lf('metHale8')) return pointTo('hale8', 'Hale is by the old gate. He asked for you. Hear him first.');
+    if (!lh('l_ione')) return pointTo('ione8', 'Ione gave Hale something. Ask her what.');
+    if (!lh('l_plan')) return pointTo(G.mh(6, 'foundEudora') ? 'eudora8' : 'wyn8', G.mh(6, 'foundEudora') ? 'Eudora and Proctor Wyn have written a plan. Read it.' : 'Proctor Wyn has written a plan with Eudora. Read it.');
+    if (!lf('lessonDone')) return pointTo(G.mh(6, 'foundEudora') ? 'eudora8' : 'wyn8', 'Eudora’s board is ready for Hale’s argument. Write it out step by step.');
+    if (!lh('l_record')) return pointTo('sabine8', 'Sabine has a new page in her ledger.');
+    if (!lh('l_cost')) return pointTo('quist8', 'Auditor Quist has the rebuilding accounts.');
+    return pointTo('tess8', 'I think we’re ready. Tell Arbiter Tessaly when you want the council to sit.');
   },
   tasks() {
     return [

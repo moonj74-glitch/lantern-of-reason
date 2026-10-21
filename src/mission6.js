@@ -47,7 +47,7 @@ Object.assign(NOTES, {
   against: { kind: 'Move', title: 'Look hardest at what you want to be true',
     body: 'Ask what would show you were wrong, and go and look for it. The account you favor needs that check most. Changing your mind in public is not losing; it is the point.' },
 });
-NOTE_ORDER.push('reliable', 'independent', 'alternatives', 'against');
+notesFrom(6, 'reliable', 'independent', 'alternatives', 'against');
 
 const fh = (id) => G.has(id), ff = (k) => G.f(k);
 const LOG_LANTERN = { words: ['neat and even'], note: 'Under the lantern, the ink of this week’s entries runs over a scorch mark at the page’s edge. Ink that crosses a scorch went on after it.' };
@@ -400,18 +400,18 @@ const M6 = {
   zone() { return null; },
   trigger() { return null; },
   hint() {
-    if (!ff('metWyn6')) return 'Proctor Wyn is in the courtyard. Find out what the Inquiry will ask.';
-    if (!ff('metMabry')) return 'Steward Mabry is in the courtyard, with a great deal to say about his log.';
-    if (!fh('f_ink')) return 'The Steward’s log is on his desk in the ruins, east side. Read it with the lantern up.';
-    if (!fh('f_warden2')) return 'Warden Brede’s post is to the west. Ask her where the fire began.';
-    if (!fh('f_watch')) return 'Tull of the Night Watch is at the gate. What did he see that night?';
-    if (!ff('foundEudora')) return 'Ines Vale at the bookshop had Eudora’s note. She’ll want proof you were Eudora’s student.';
-    if (!ff('eudoraRevised')) return 'Eudora is sure it was a Clamor torch. What would change her mind? Ask her, then show her.';
-    if (!fh('f_lantern')) return 'Ask the Warden whether she found anything at the foot of the stair.';
-    if (!ff('fitsDone')) return 'The Warden keeps a board of every account. Which ones fit everything you know?';
-    if (!ff('sourcesDone')) return 'Ione catalogued sources for a living. Ask her what makes two of them independent.';
-    if (!ff('eudoraTestifies')) return 'Will Eudora tell the Inquiry what she told you?';
-    return 'I think we’re ready. Tell Proctor Wyn when you want the Inquiry to sit.';
+    if (!ff('metWyn6')) return pointTo('wyn6', 'Proctor Wyn is in the courtyard. Find out what the Inquiry will ask.');
+    if (!ff('metMabry')) return pointTo('mabry', 'Steward Mabry is in the courtyard, with a great deal to say about his log.');
+    if (!fh('f_ink')) return pointTo('mlog', 'The Steward’s log is on his desk in the ruins, east side. Read it with the lantern up.');
+    if (!fh('f_warden2')) return pointTo('warden', 'Warden Brede’s post is to the west. Ask her where the fire began.');
+    if (!fh('f_watch')) return pointTo('tull', 'Tull of the Night Watch is at the gate. What did he see that night?');
+    if (!ff('foundEudora')) return pointTo('ines6', 'Ines Vale at the bookshop had Eudora’s note. She’ll want proof you were Eudora’s student.');
+    if (!ff('eudoraRevised')) return pointTo('eudora', 'Eudora is sure it was a Clamor torch. What would change her mind? Ask her, then show her.');
+    if (!fh('f_lantern')) return pointTo('warden', 'Ask the Warden whether she found anything at the foot of the stair.');
+    if (!ff('fitsDone')) return pointTo('warden', 'The Warden keeps a board of every account. Which ones fit everything you know?');
+    if (!ff('sourcesDone')) return pointTo('ione6', 'Ione catalogued sources for a living. Ask her what makes two of them independent.');
+    if (!ff('eudoraTestifies')) return pointTo('eudora', 'Will Eudora tell the Inquiry what she told you?');
+    return pointTo('wyn6', 'I think we’re ready. Tell Proctor Wyn when you want the Inquiry to sit.');
   },
   tasks() {
     return [

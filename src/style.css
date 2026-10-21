@@ -285,3 +285,15 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .lgsum { padding-left: 18px; margin: 10px 0; }
 .lgsum li { margin: 8px 0; font-size: calc(var(--fs) * .85); }
 .lgsum li span { color: var(--ink2); }
+/* v0.6.0: replay tag, Oren's hint tag, button sub-lines, campaign record, screen-reader-only region */
+.tags { display: flex; flex-wrap: wrap; margin-top: 4px; }
+.tags span { display: inline-block; font-size: 12px; line-height: 1.3; padding: 2px 8px; border-radius: 999px; margin: 2px 6px 0 0; }
+.tags span[hidden] { display: none; }
+#rtag { background: #3b2a4a; border: 1px solid #c99be8; color: #f1e4ff; }
+#hintTag { background: #3a2a12; border: 1px solid var(--gold2); color: var(--gold); }
+.btn small, .choice small { display: block; font-size: .78em; font-weight: normal; opacity: .82; margin-top: 2px; }
+.happened.record ol { margin: 0; padding-left: 22px; }
+.happened.record li { margin: 5px 0; font-size: calc(var(--fs) * .88); color: var(--ink); }
+.happened.record li span { color: var(--ink2); }
+.replaynote { margin-top: 18px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

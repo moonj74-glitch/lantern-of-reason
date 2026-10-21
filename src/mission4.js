@@ -45,7 +45,7 @@ Object.assign(NOTES, {
   cases: { kind: 'Move', title: 'Suppose, then check',
     body: 'When you can’t see the answer, try each possibility in turn. If supposing it leads to a contradiction, rule it out. If only one possibility survives, that’s your answer.' },
 });
-NOTE_ORDER.push('forms', 'consequent', 'antecedent', 'cases');
+notesFrom(4, 'forms', 'consequent', 'antecedent', 'cases');
 
 const vh = (id) => G.has(id), vf = (k) => G.f(k);
 const lgOpen = (k) => !!(G.S && G.S.lg && G.S.lg[k]);
@@ -400,15 +400,15 @@ const M4 = {
     return null;
   },
   hint() {
-    if (!vf('metQuist')) return 'Auditor Quist is by the west pillar. Find out what the Audit will ask.';
-    if (!vf('metVoss')) return 'Treasurer Voss is by the far west wall. Hear the Treasury’s side first.';
-    if (!lgOpen('watch')) return 'The Watch guards the inner door. Talk to Corra, on the left. Then suppose each answer in turn, and see which one survives.';
-    if (!lgOpen('lockIf')) return 'The left vault’s lock is the Lock of If and Or. Choose what must follow, and nothing that only might.';
-    if (!lgOpen('lockOnly')) return 'The right vault: the Lock of Only If. Is "only if" a condition that’s needed, or one that’s enough?';
-    if (!lgOpen('inner')) return 'Two plain doors at the back, two hooded clerks, and one question. Which questions give a useful answer whether you ask the truth-teller or the liar?';
-    if (!(vh('v_warden') && vh('v_minutes') && vh('v_yearbook') && vh('v_order14'))) return 'Read everything in the vaults: the letters, the minutes, the year-book, and order fourteen itself.';
-    if (!vh('v_delivery')) return 'The underclerk by the east wall drafted the orders. Ask him what fourteen saved.';
-    return 'I think we’re ready. Tell Auditor Quist when you want the Audit to sit.';
+    if (!vf('metQuist')) return pointTo('quist', 'Auditor Quist is by the west pillar. Find out what the Audit will ask.');
+    if (!vf('metVoss')) return pointTo('voss4', 'Treasurer Voss is by the far west wall. Hear the Treasury’s side first.');
+    if (!lgOpen('watch')) return pointTo('corra', 'The Watch guards the inner door. Talk to Corra, on the left. Then suppose each answer in turn, and see which one survives.');
+    if (!lgOpen('lockIf')) return pointTo('vlock1', 'The left vault’s lock is the Lock of If and Or. Choose what must follow, and nothing that only might.');
+    if (!lgOpen('lockOnly')) return pointTo('vlock2', 'The right vault has the Lock of Only If. Choose what must follow, and nothing that only might.');
+    if (!lgOpen('inner')) return pointTo('vin1', 'Two plain doors at the back, two hooded clerks, and one question. Which questions give a useful answer whether you ask the truth-teller or the liar?');
+    if (!(vh('v_warden') && vh('v_minutes') && vh('v_yearbook') && vh('v_order14'))) return pointTo(!vh('v_warden') ? 'vwarden' : !vh('v_minutes') ? 'vminutes' : !vh('v_yearbook') ? 'vyear' : 'vorder', 'Read everything in the vaults: the letters, the minutes, the year-book, and order fourteen itself.');
+    if (!vh('v_delivery')) return pointTo('penhallow', 'The underclerk by the east wall drafted the orders. Ask him what fourteen saved.');
+    return pointTo('quist', 'I think we’re ready. Tell Auditor Quist when you want the Audit to sit.');
   },
   tasks() {
     const L = [];

@@ -39,7 +39,7 @@ Object.assign(NOTES, {
   accountable: { kind: 'Move', title: 'Ask who checks',
     body: 'A promise about public money is worth what the checking is worth. Ask who will see the accounts, how often, and who they answer to.' },
 });
-NOTE_ORDER.push('steelman', 'tradeoff', 'accountable');
+notesFrom(7, 'steelman', 'tradeoff', 'accountable');
 
 const ch7 = (id) => G.has(id), cf = (k) => G.f(k);
 
@@ -306,14 +306,14 @@ const M7 = {
     return null;
   },
   hint() {
-    if (!cf('metTess7')) return 'Arbiter Tessaly is in the speaker’s chair. Find out how the House will run.';
-    if (!cf('metQuist7')) return 'Auditor Quist has the accounts at the east table. How much is there, really?';
-    if (!cf('budgetDone')) return 'Quist’s board: which packages fit the purse, and pay in full for what they start?';
-    if (!ch7('c_survey')) return 'Tamsin Rook surveyed Lowmarket’s drains. What did she find?';
-    if (!ch7('c_tax')) return 'Master Sallow says the drains are Lowmarket’s affair. Sabine would know who pays into the purse.';
-    if (!ch7('c_wall') || !ch7('c_fire')) return 'Gorran and the Warden have claims too. Hear them before you weigh anything.';
-    if (!cf('penCost')) return 'Penhallow has an idea about borrowing. Raise the lantern while he explains it.';
-    return 'I think we’re ready. Tell Arbiter Tessaly when you want the House to sit.';
+    if (!cf('metTess7')) return pointTo('tess7', 'Arbiter Tessaly is in the speaker’s chair. Find out how the House will run.');
+    if (!cf('metQuist7')) return pointTo('quist7', 'Auditor Quist has the accounts at the east table. How much is there, really?');
+    if (!cf('budgetDone')) return pointTo('qboard', 'Quist’s board: which packages fit the purse, and pay in full for what they start?');
+    if (!ch7('c_survey')) return pointTo('tamsin7', 'Tamsin Rook surveyed Lowmarket’s drains. What did she find?');
+    if (!ch7('c_tax')) return pointTo('sabine7', 'Master Sallow says the drains are Lowmarket’s affair. Hear what Sabine has to say about that.');
+    if (!ch7('c_wall') || !ch7('c_fire')) return pointTo(!ch7('c_wall') ? 'gorran7' : 'warden7', 'Gorran and the Warden have claims too. Hear them before you weigh anything.');
+    if (!cf('penCost')) return pointTo('pen7', 'Penhallow has an idea about borrowing. Raise the lantern while he explains it.');
+    return pointTo('tess7', 'I think we’re ready. Tell Arbiter Tessaly when you want the House to sit.');
   },
   tasks() {
     return [

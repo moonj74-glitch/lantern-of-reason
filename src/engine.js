@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -10,6 +10,8 @@ function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 214748
 
 /* ---------------- storage ---------------- */
 const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.save.backup.v1', PKEY = 'lantern.playtest.v1';
+/* replays: a separate save slot, mission-entry snapshots of the campaign, and their own playtest answers. A replay never writes GKEY or BKEY. */
+const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.playtest.replay.v1';
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
@@ -47,17 +49,29 @@ function save() {
   if (!S) return;
   let out = S;
   if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; if (S.tm) out.tm = S.tm; }
+  if (S.replay) { lsSet(RKEY, out); return; }
   const prev = lsGet(GKEY);
   if (prev) lsSet(BKEY, prev);
   lsSet(GKEY, out);
 }
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+const saveOk = (s) => s && s.v === 1 && typeof s.x === 'number' && s.flags;
 function loadSave() {
-  const ok = (s) => s && s.v === 1 && typeof s.x === 'number' && s.flags;
-  const a = lsGet(GKEY); if (ok(a)) return a;
-  const b = lsGet(BKEY); if (ok(b)) return b;
+  const a = lsGet(GKEY); if (saveOk(a) && !a.replay) return a;
+  const b = lsGet(BKEY); if (saveOk(b) && !b.replay) return b;
   return null;
 }
+function loadReplay() { const r = lsGet(RKEY); return saveOk(r) && r.replay ? r : null; }
+/* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
+function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
+function snapTake() {
+  if (!S || S.replay) return;
+  const live = JSON.parse(JSON.stringify(S)); delete live.resume;
+  const st = lsGet(NKEY); const out = st && st.seed === S.seed && st.snaps ? st : { seed: S.seed, snaps: {} };
+  out.snaps[S.mission || 1] = live;
+  lsSet(NKEY, out); // if storage is full this mission just can't be replayed; the campaign save is unaffected
+}
+function clearCampaign() { lsDel(GKEY); lsDel(BKEY); lsDel(NKEY); lsDel(RKEY); }
 
 const MIS = () => (S && S.mission) || 1;
 const MOD = () => MODS[MIS()] || null;
@@ -291,7 +305,7 @@ const G = window.G = {
   note(id, ex) {
     if (!NOTES[id]) return;
     const fresh = !S.notes[id];
-    if (fresh) { S.notes[id] = []; S.noteOrder.push(id); tmProgress(); }
+    if (fresh) { S.notes[id] = []; S.noteOrder.push(id); S.noteMis = S.noteMis || {}; S.noteMis[id] = MIS(); tmProgress(); }
     if (ex && !S.notes[id].includes(ex)) S.notes[id].push(ex);
     if (fresh) { SFX.note(); toast('New field note: ' + NOTES[id].title, 'note'); }
     saveSoon();
@@ -325,21 +339,22 @@ const G = window.G = {
   openWorkbench(id) { pendingAfter = () => openWorkbench(id); },
   openLogic(id) { pendingAfter = () => openLogic(id); },
   hint() {
+    HINT.at = null;
     if (MIS() >= 2) return MOD().hint();
-    if (!f('fennTalked')) return 'Fenn is by the fountain, just south of the ruins. Everyone’s hearing her poison story.';
-    if (!f('metSabine')) return 'Sabine’s house is east of the fountain, the one with the green roof.';
-    if (f('trace1') && !f('trace2')) return 'Ludo has the eel stall at the fish market, down the west lane.';
-    if (f('trace2') && !f('traced')) return 'Tobin mends nets on the west pier, past the Harbor Pump.';
-    if (f('traced') && !f('fennCorrected')) return 'We should tell Fenn what Tobin actually saw.';
-    if (!f('ledgerLent') && !(has('water') && has('firstcase'))) return 'Sabine keeps a ledger of every sick household. If we sorted it the right way, it might show us something.';
+    if (!f('fennTalked')) return pointTo('fenn', 'Fenn is by the fountain, just south of the ruins. Everyone’s hearing her poison story.');
+    if (!f('metSabine')) return pointTo('sabine', 'Sabine’s house is east of the fountain, the one with the green roof.');
+    if (f('trace1') && !f('trace2')) return pointTo('ludo', 'Ludo has the eel stall at the fish market, down the west lane.');
+    if (f('trace2') && !f('traced')) return pointTo('tobin', 'Tobin mends nets on the west pier, past the Harbor Pump.');
+    if (f('traced') && !f('fennCorrected')) return pointTo('fenn', 'We should tell Fenn what Tobin actually saw.');
+    if (!f('ledgerLent') && !(has('water') && has('firstcase'))) return pointTo('sabine', 'Sabine keeps a ledger of every sick household. If we sorted it the right way, it might show us something.');
     if (!has('water') || !has('firstcase')) return 'Sabine’s ledger is in your journal now. Try sorting it a different way, and ask what the sick have in common.';
-    if (!f('askedNotSick')) return 'We’ve looked hard at who’s sick. What about the people who aren’t? Sabine might know.';
-    if (!f('harborDone')) return 'There’s trouble at the harbor, by the Vessari ship. Gorran’s been shouting all morning.';
-    if (!has('brewery')) return 'Sabine said nobody at Hollis’s brewery is sick. The Copper Kettle is on Rope Street, west of the square.';
-    if (!has('fishmarket')) return 'Sabine said the fish-stall keepers are fine. Dell runs the stalls in the market.';
-    if (!f('stationOpen')) return 'The Harbor Pump draws from the old waterworks on the east quay. That door has some kind of puzzle lock.';
-    if (!has('log') || !has('seep')) return 'There’s more to see inside the waterworks. Keep the lantern up in there.';
-    let s = 'I think we’re ready for the hearing whenever you are. Talk to Hale at the fountain.';
+    if (!f('askedNotSick')) return pointTo('sabine', 'We’ve looked hard at who’s sick. What about the people who aren’t? Sabine might know.');
+    if (!f('harborDone')) return pointTo('gorran', 'There’s trouble at the harbor, by the Vessari ship. Gorran’s been shouting all morning.');
+    if (!has('brewery')) return pointTo('hollis', 'Sabine said nobody at Hollis’s brewery is sick. The Copper Kettle is on Rope Street, west of the square.');
+    if (!has('fishmarket')) return pointTo('dell', 'Sabine said the fish-stall keepers are fine. Dell runs the stalls in the market.');
+    if (!f('stationOpen')) return pointTo('stationdoor', 'The Harbor Pump draws from the old waterworks on the east quay. That door has some kind of puzzle lock.');
+    if (!has('log') || !has('seep')) return pointTo(S.map === 'station' ? (!has('log') ? 'desk' : 'stain') : 'stationdoor', 'There’s more to see inside the waterworks. Keep the lantern up in there.');
+    HINT.at = 'hale'; let s = 'I think we’re ready for the hearing whenever you are. Talk to Hale at the fountain.';
     if (!f('doorOpen')) s += ' Though that burned door at the ruins keeps nagging at me.';
     else if (!f('invoice')) s += ' Eudora used to hide things around the old grounds, you know. With her owl mark.';
     return s;
@@ -439,20 +454,32 @@ const ev = () => G.evidence();
 
 NODES['dock.idle'] = { sp: 'narr', t: 'The dockhand shrugs. "Gorran does the talking."', end: true };
 
+/* ---------------- screen-reader announcements ----------------
+   One polite live region (#sr). Lines are announced whole when they appear, never while typing, and
+   batched so a burst of changes is read once. Only what is already on screen is announced: no hidden
+   entities, no answer tiers, nothing from Looking back until the player opens it. */
+let srQ = [], srT = 0;
+function announce(t) {
+  if (!t) return; srQ.push(String(t)); clearTimeout(srT);
+  srT = setTimeout(() => { const el = $('#sr'); if (!el) return; const line = srQ.join(' '); srQ = []; (window.__LR_sr = window.__LR_sr || []).push(line); el.textContent = ''; setTimeout(() => { el.textContent = line; }, 40); }, 150);
+}
+
 /* ---------------- toast & hud ---------------- */
 let toastQ = [], toastBusy = false;
 function toast(msg, kind) { toastQ.push([msg, kind]); if (!toastBusy) nextToast(); }
 function nextToast() {
   const el = $('#toast'); const it = toastQ.shift();
   if (!it) { toastBusy = false; el.classList.remove('show'); return; }
-  toastBusy = true; el.textContent = it[0]; el.className = 'show ' + (it[1] || '');
+  toastBusy = true; el.textContent = it[0]; el.className = 'show ' + (it[1] || ''); announce(it[0]);
   setTimeout(() => { el.classList.remove('show'); setTimeout(nextToast, 200); }, toastQ.length ? 1300 : 2100);
 }
 function updateHud() {
   if (!S) return;
   const lamps = $('#trustLamps'); let h = '';
   for (let i = 0; i < 10; i++) h += '<i class="' + (i < S.trust ? 'on' : '') + '"></i>';
-  lamps.innerHTML = h;
+  lamps.innerHTML = h; lamps.setAttribute('aria-label', 'Trust: ' + S.trust + ' of 10');
+  const rt = $('#rtag'); if (rt) { rt.hidden = !S.replay; rt.textContent = S.replay ? 'Replay \u00b7 Mission ' + S.replay : ''; }
+  const ht = $('#hintTag'); if (ht) { ht.hidden = !hintMark || S.hearing; ht.textContent = hintMark ? 'Oren pointed: ' + hintMark.name : ''; }
   const ph = dayPhase();
   $('#place').textContent = S.hearing ? (MIS() >= 2 ? MOD().court.label : 'The hearing, at dusk') : MAPS[S.map].name + (daylit() ? ' \u00b7 ' + PHASES[ph] : '');
   const pu = $('#purse'); if (pu) { pu.hidden = !(MIS() >= 2 && MOD().purse); pu.textContent = (S.purse || 0) + (S.purse === 1 ? ' crown' : ' crowns'); }
@@ -479,6 +506,7 @@ function crowdReact(d) {
   if (!d || !S.scene) return;
   const pool = d >= 10 ? REACT.big : d > 0 ? REACT.up : d <= -8 ? REACT.bad : REACT.down;
   const el = $('#meterReact'); el.textContent = pool[Math.floor(Math.random() * pool.length)];
+  const v = S.scene === 'harbor' ? S.hcrowd : S.crowd; announce(el.textContent + ' ' + (S.scene === 'harbor' ? 'Dockhands' : S.scene === 'court' ? 'The gallery' : 'The square') + ' with you: ' + Math.round(v) + '.');
   el.className = d > 0 ? 'up' : 'down'; void el.offsetWidth; el.classList.add('pop');
   cheer = { t: nowT, d }; SFX.murmur(d > 0);
 }
@@ -528,6 +556,8 @@ function showNode(id) {
   $('#lanternBtnD').classList.toggle('glow', !!n.lantern);
   $('#dlgNext').hidden = true;
   updateMeter(!!n.crowd);
+  announce((sp === 'narr' ? '' : speakerName(sp) + ': ') + text.replace(/\s+/g, ' '));
+  if (id === 'oren.hint') setHintMark(HINT.at);
   typeText(text);
 }
 function typeText(text) {
@@ -626,7 +656,7 @@ function presentClue(id) {
     if (ok.fx) ok.fx();
     const why = resolve(ok.why);
     if (why) { S.stats[why.tone] = (S.stats[why.tone] || 0) + 1; logReflection(nodeId, 'You showed: ' + name, why); }
-    $('#dlgChoices').innerHTML = ''; if (ok.tier === 'strong') { slam(name); SFX.present(); } else SFX.blip(); saveSoon();
+    $('#dlgChoices').innerHTML = ''; if (ok.tier === 'strong') { slam(name); SFX.present(); } else SFX.blip(); announce('You showed: ' + name + '.'); saveSoon();
     setTimeout(() => { if (D && D.id === nodeId) showNode(resolve(ok.go)); }, ok.tier !== 'strong' || SET.reduced || SET.instant ? 120 : 700);
     return;
   }
@@ -640,7 +670,7 @@ function presentClue(id) {
   const nameEl = $('#dlgName'); nameEl.textContent = speakerName(sp); nameEl.style.color = (SPEAKERS[sp] || SPEAKERS.narr).c; nameEl.style.display = '';
   $('#dlgText').className = 'dlg-text'; $('#dlgChoices').innerHTML = '';
   D.lantern = false; $('#lanternBtnD').hidden = !D.node.lantern; $('#lanternBtnD').classList.remove('raised'); $('#dlgNote').hidden = true;
-  D.full = fillName(r.t); typeText(D.full); saveSoon();
+  D.full = fillName(r.t); announce('You showed: ' + name + '. ' + speakerName(sp) + ': ' + D.full); typeText(D.full); saveSoon();
 }
 function slam(name) {
   const el = $('#slam'); $('#slamName').textContent = name;
@@ -661,7 +691,7 @@ const TONE_HEAD = { good: 'Held up', ok: 'Worth a second look', bad: 'Fell short
 function showWhy(why, go) {
   const box = $('#dlgChoices');
   const head = { good: 'Why that worked', ok: 'Worth noticing', bad: 'Why that fell short' }[why.tone];
-  box.innerHTML = '<div class="why ' + why.tone + '"><div class="whyh">' + head + '</div><div class="whyt">' + esc(fillName(why.t)) + '</div></div>';
+  box.innerHTML = '<div class="why ' + why.tone + '"><div class="whyh">' + head + '</div><div class="whyt">' + esc(fillName(why.t)) + '</div></div>'; announce(head + '. ' + fillName(why.t));
   const b = document.createElement('button'); b.className = 'choice cont'; b.dataset.cid = '_cont'; b.textContent = 'Continue';
   b.onclick = go; box.appendChild(b); if (!isTouch) b.focus({ preventScroll: true });
 }
@@ -680,7 +710,7 @@ function toggleDialogLantern() {
   $('#lanternBtnD').classList.toggle('raised', D.lantern);
   $('#dlgText').innerHTML = renderText(D.full);
   const nb = $('#dlgNote');
-  if (D.lantern) { nb.hidden = false; nb.innerHTML = '<b>Lantern:</b> ' + esc(D.node.lantern.note); } else { nb.hidden = true; }
+  if (D.lantern) { nb.hidden = false; nb.innerHTML = '<b>Lantern:</b> ' + esc(D.node.lantern.note); announce('Lantern: ' + D.node.lantern.note); } else { nb.hidden = true; }
   if (D.node.ch) renderChoices();
 }
 function dropDialog() {
@@ -712,6 +742,7 @@ function openModal(html, cls) {
   stopMove();
   const m = $('#modal'); m.className = 'open ' + (cls || '');
   $('#modalBody').innerHTML = html; m.scrollTop = 0; $('#modalBody').scrollTop = 0;
+  const h2 = $('#modalBody h2'); m.setAttribute('aria-label', h2 ? h2.textContent : 'Panel');
   const c = $('#modalClose'); if (!isTouch) c.focus({ preventScroll: true });
 }
 function closeModal() { $('#modal').className = ''; $('#modalBody').innerHTML = ''; if (modalOnClose) { const c = modalOnClose; modalOnClose = null; c(); } checkTriggers(); }
@@ -736,10 +767,12 @@ function openJournal(tab) {
   } else if (jTab === 'notes') {
     h += '<p class="sub">You learn a move by doing it. Its name comes after.</p>';
     if (!S.noteOrder.length) h += '<p class="empty">Nothing yet.</p>';
-    for (const id of NOTE_ORDER) {
-      if (!S.notes[id]) continue; const nt = NOTES[id];
+    const home = (id) => (S.noteMis && S.noteMis[id]) || NOTE_HOME[id] || 1;
+    for (let n = 1; n <= 8; n++) for (const id of NOTE_ORDER.filter((k) => S.notes[k] && home(k) === n)) {
+      const nt = NOTES[id];
+      if (id === NOTE_ORDER.find((k) => S.notes[k] && home(k) === n)) h += '<h3 class="rplace">' + esc(misLabel(n)) + '</h3>';
       h += '<div class="card"><div class="kind ' + nt.kind.toLowerCase() + '">' + nt.kind + '</div><h3>' + esc(nt.title) + '</h3>' + (nt.latin ? '<p class="latin">' + esc(nt.latin) + '</p>' : '') + '<p>' + esc(nt.body) + '</p>' +
-        (S.notes[id].length ? '<div class="ex"><b>In Lowmarket:</b>' + S.notes[id].map((e) => '<p>' + esc(fillName(e)) + '</p>').join('') + '</div>' : '') + '</div>';
+        (S.notes[id].length ? '<div class="ex"><b>Where you used it:</b>' + S.notes[id].map((e) => '<p>' + esc(fillName(e)) + '</p>').join('') + '</div>' : '') + '</div>';
     }
   } else if (jTab === 'back') {
     h += '<p class="sub">Your choices, and what to notice about them. Nothing here is a score.</p>';
@@ -794,7 +827,8 @@ function openSettings() {
     '<label class="row"><span>Reduced motion</span><input type="checkbox" id="setReduced"' + (SET.reduced ? ' checked' : '') + '></label>' +
     '<label class="row"><span>Left-handed controls</span><input type="checkbox" id="setLeft"' + (SET.left ? ' checked' : '') + '></label>' +
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
-    (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button></div>' : '') +
+    (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
+    (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
     '<p class="sub small">Progress saves automatically on this device.</p>';
   openModal(h, 'settings');
   document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
@@ -803,6 +837,7 @@ function openSettings() {
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
   const tt = $('#toTitle'); if (tt) tt.onclick = () => { save(); dropDialog(); modalOnClose = null; closeModal(); showTitle(); };
+  const er = $('#endReplay'); if (er) er.onclick = () => { dropDialog(); modalOnClose = null; closeModal(); lsDel(RKEY); S = null; showTitle(); };
 }
 
 /* valve puzzle */
@@ -1044,9 +1079,16 @@ function nearestTarget() {
   }
   return best;
 }
+let hintMark = null; // { id, name }: what Oren's last hint pointed at
+function setHintMark(id) {
+  const e = id && allEnts().find((x) => x.id === id && entExists(x));
+  hintMark = e ? { id: e.id, name: e.name } : null; updateHud();
+  if (hintMark) setTimeout(() => announce('Oren pointed to ' + hintMark.name + '. It\u2019s marked on the map.'), 600);
+}
 function interact(e) {
   if (busy()) return;
   e = e || nearestTarget(); if (!e) return;
+  if (hintMark && e.id === hintMark.id) { hintMark = null; updateHud(); }
   if (e.oren) { startDialog('oren.hint'); return; }
   if (e.hidden && revealed(e) < 0.5) { if (e.id === 'stain') startDialog('stain.dark'); return; }
   const r = e.act ? e.act() : null;
@@ -1355,8 +1397,18 @@ function render(t) {
     let tx2, ty2; if (tg.oren) { tx2 = oren.x; ty2 = oren.y - 46; } else { const [ex, ey] = entPos(tg); tx2 = (ex + (tg.w || 1) / 2) * T; ty2 = ey * T - (tg.kind === 'npc' ? 18 : 2); }
     pr.style.transform = 'translate(' + Math.round((tx2 - camX) * zoom) + 'px,' + Math.round((ty2 - camY) * zoom) + 'px) translate(-50%,-100%)';
     pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : 'Look: ') + tg.name; pr.classList.add('show');
-    $('#talkBtn').classList.add('ready');
-  } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); }
+    $('#talkBtn').classList.add('ready'); $('#talkBtn').setAttribute('aria-label', (tg.kind === 'npc' || tg.oren ? 'Talk to ' : 'Look at ') + tg.name);
+  } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); $('#talkBtn').removeAttribute('aria-label'); }
+  // Oren's hint marker (its text equivalent is the "Oren pointed" tag in the HUD)
+  if (hintMark && !S.hearing) {
+    const he = allEnts().find((x) => x.id === hintMark.id);
+    if (!he || !entExists(he)) { hintMark = null; updateHud(); }
+    else if (he.map === S.map) {
+      const [ex, ey] = entPos(he); const cx = (ex + (he.w || 1) / 2) * T, cy = ey * T - (he.kind === 'npc' ? 30 : 10) - (SET.reduced ? 0 : Math.sin(t * 4) * 3);
+      ctx.save(); ctx.fillStyle = '#ffd27a'; ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx, cy + 8); ctx.lineTo(cx - 6, cy); ctx.lineTo(cx - 2.5, cy); ctx.lineTo(cx - 2.5, cy - 7); ctx.lineTo(cx + 2.5, cy - 7); ctx.lineTo(cx + 2.5, cy); ctx.lineTo(cx + 6, cy); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
   // lantern hint pulse
   let hint = false;
   if (!lantern) for (const e of allEnts()) { if (e.map !== S.map || !e.hidden) continue; if (e.id === 'owls' && f('secretOpen')) continue; if (e.id === 'owlsq' && f('owlsQ')) continue; if (e.id === 'graffiti' && f('sawGraffiti')) continue; if (e.id === 'stain' && has('seep')) continue; if (e.found && e.found()) continue; const [ex, ey] = entPos(e); if (Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y) < 4 * T) hint = true; }
@@ -1383,20 +1435,60 @@ function setScreen(s) {
   ['title', 'intro', 'end'].forEach((k) => $('#' + k).classList.toggle('open', k === s));
   document.body.classList.toggle('inworld', s === 'world');
 }
+const MISSION_NAMES = ['', 'The Wells', 'The Market of Promises', 'Temple of Syllogism', 'The Truth Vaults', 'The Grain Docks', 'The Academy Fire', 'The Common House', 'The Last Council'];
+const misLabel = (n) => 'Mission ' + n + ' \u00b7 ' + (MISSION_NAMES[n] || '');
 function showTitle() {
   setScreen('title'); titleSub();
-  const sv = loadSave();
+  const sv = loadSave(), rp = loadReplay();
   $('#continueBtn').hidden = !sv;
-  $('#continueBtn').textContent = sv ? (sv.done ? 'See your ending' : 'Continue as ' + sv.name) : 'Continue';
+  $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
+  $('#replayBtn').hidden = !(rp || replayList(sv).length);
+}
+/* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
+function replayList(sv) {
+  if (!sv) return [];
+  const snaps = snapsFor(sv), L = [];
+  for (let n = 1; n <= (sv.mission || 1); n++) {
+    const done = n < (sv.mission || 1) || sv.done; if (!done) continue;
+    const key = n === (sv.mission || 1) ? sv.ending : sv.history && sv.history['m' + n] && sv.history['m' + n].ending;
+    L.push({ n, title: (ENDING_TITLES[n] || {})[key] || '', ok: !!snaps[n] });
+  }
+  return L;
+}
+function openReplayMenu() {
+  const sv = loadSave(), rp = loadReplay(), L = replayList(sv);
+  let h = '<h2>Replay a mission</h2><p class="sub">A replay starts a finished mission from the moment it began, with the record and notebook you had then. It is saved separately. Nothing you do in a replay changes your campaign, its notebook, its endings or later missions.</p>';
+  if (rp) h += '<div class="row btns"><button class="btn primary" id="rpCont">Continue your replay of ' + esc(misLabel(rp.replay)) + '</button></div>';
+  h += '<div class="opts">' + L.map((r) => '<button class="choice" data-n="' + r.n + '"' + (r.ok ? '' : ' disabled') + '><span class="ct">' + esc(misLabel(r.n)) + '<small>' +
+    esc(r.ok ? 'Your campaign ending: ' + (r.title || 'finished') : 'Can\u2019t be replayed: finished before replays were saved (v0.6.0)') + '</small></span></button>').join('') + '</div>';
+  if (rp) h += '<p class="sub small">Starting another replay ends your unfinished replay of Mission ' + rp.replay + '.</p>';
+  openModal(h, 'replay');
+  const c = $('#rpCont'); if (c) c.onclick = () => { modalOnClose = null; closeModal(); resumeSaved(loadReplay()); };
+  document.querySelectorAll('#modalBody .opts .choice').forEach((b) => b.onclick = () => { modalOnClose = null; closeModal(); startReplay(+b.dataset.n); });
+}
+function startReplay(n) {
+  const sv = loadSave(); const sn = snapsFor(sv)[n]; if (!sn) return;
+  S = JSON.parse(JSON.stringify(sn)); S.replay = n; delete S.resume;
+  lsDel(RKEY); save();
+  const M = n >= 2 ? MODS[n] : null;
+  const first = 'Replay of ' + misLabel(n) + '. It starts where the mission began. Your campaign is saved separately, and nothing in this replay changes it.';
+  startIntro([first].concat(M ? M.intro : INTRO), M ? M.introLast || 'Begin' : 'Go down the hill');
+}
+function resumeSaved(sv) {
+  if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; }
+  const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() >= 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r);
 }
 function newGame() {
   const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Begin</button></div>' +
     (loadSave() ? '<p class="sub small">This replaces your saved game.</p>' : '');
   openModal(h, 'name');
   const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
-  const go = () => { const nm = (inp.value || '').replace(/[^\p{L}\p{N} '\-]/gu, '').trim().slice(0, 16) || 'Ari'; modalOnClose = null; closeModal(); S = newState(nm); save(); startIntro(); };
+  const go = () => { const nm = cleanName(inp.value); modalOnClose = null; closeModal(); clearCampaign(); S = newState(nm); snapTake(); save(); startIntro(); };
   $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
+/* letters (any script), digits, spaces, apostrophes and hyphens; Unicode property escapes need Safari 11.1, so older engines fall back to a plain list */
+let NAME_RE = null; try { NAME_RE = new RegExp('[^\\p{L}\\p{N} \'\\-]', 'gu'); } catch (e) { NAME_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF \'\-]/g; }
+function cleanName(v) { return String(v || '').replace(NAME_RE, '').trim().slice(0, 16) || 'Ari'; }
 const INTRO = [
   'The city of Aster sits on a bright island in a dark sea. For two hundred years its Academy taught people to reason together.',
   'Last winter, the Academy burned. Master Eudora, your teacher, vanished the same night.',
@@ -1405,7 +1497,7 @@ const INTRO = [
 ];
 let introI = 0; let introList = INTRO; let introLast = 'Go down the hill';
 function startIntro(list, last) { introI = 0; introList = list || INTRO; introLast = last || 'Go down the hill'; setScreen('intro'); showIntro(); }
-function showIntro() { $('#introText').textContent = fillName(introList[introI]); $('#introNext').textContent = introI < introList.length - 1 ? 'Next' : introLast; $('#introDots').innerHTML = introList.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
+function showIntro() { $('#introText').textContent = fillName(introList[introI]); announce(fillName(introList[introI])); $('#introNext').textContent = introI < introList.length - 1 ? 'Next' : introLast; $('#introDots').innerHTML = introList.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
 function introNext() { introI++; if (introI >= introList.length) return enterWorld(); showIntro(); }
 
 /* the campaign: finishing a mission archives it, the next one starts fresh; notebook, name, Oren and the record carry over */
@@ -1417,7 +1509,8 @@ function beginMission(n, skipIntro) {
     crowd: 35, hcrowd: 30, map: M.map, x: M.start.x * T + 16, y: M.start.y * T + 26, dir: M.start.dir || 'u', tm: newTm(), wb: {}, lg: {} });
   delete S.resume;
   S.trust = M.startTrust(); S.purse = M.startPurse ? M.startPurse() : (S.purse || 0);
-  save();
+  HINT.at = null; hintMark = null;
+  snapTake(); save();
   if (skipIntro) enterWorld(); else startIntro(M.intro, M.introLast || 'Begin');
 }
 function enterWorld(resumeAt) {
@@ -1435,15 +1528,40 @@ const ENDINGS = {
   long: ['The Long Wait', 'The expulsion failed, but the response didn’t fit the evidence.'],
   divided: ['Divided Square', 'The expulsion passed. The sickness stayed.'],
 };
+/* every mission's ending titles, for the campaign record and the replay menu (check_content.js checks they match each mission's end screen) */
+const ENDING_TITLES = {
+  1: { clear: ENDINGS.clear[0], careful: ENDINGS.careful[0], long: ENDINGS.long[0], divided: ENDINGS.divided[0] },
+  2: { kept: 'Promises in Writing', costly: 'The Library Waits', vague: 'Clear as Promised', stopgap: 'Sand and Hope' },
+  3: { open: 'A Door Left Open', notest: 'Not Established', blamed: 'The Easy Answer' },
+  4: { withdrawn: 'Read Aloud', quiet: 'Quietly Withdrawn', stands: 'The Orders Stand' },
+  5: { sound: 'An Honest Count', patched: 'Half Measures', banned: 'The Wrong Ban' },
+  6: { answered: 'As Far As It Goes', unresolved: 'Smoke', clamor: 'The Old Suspicion' },
+  7: { health: 'What It Costs', library: 'The Long Memory', start: 'A Start on Both', deadlock: 'Behind Closed Doors', unkept: 'Promises Unkept' },
+  8: { open: 'The Lantern Passed On', none: 'A Reading Room', old: 'The Old Academy', split: 'The Hill Decides' },
+};
+/* the end screen in a replay: labeled, no hand-off, back to the title instead of a new campaign */
+function endButtons(n, hasNext) {
+  if (S.replay) return '<p class="sub small replaynote">This was a replay. Your campaign is saved separately and hasn\u2019t changed.</p><div class="row btns"><button class="btn primary" id="endTitle">Back to the title</button><button class="btn" id="endNotes">Read your field notes</button></div>';
+  return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
+}
+function wireEndButtons() {
+  const t = $('#endTitle'); if (t) t.onclick = () => { lsDel(RKEY); S = null; showTitle(); };
+  const a = $('#endAgain'); if (a) a.onclick = () => { clearCampaign(); S = null; showTitle(); };
+  const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
+}
+function campaignRecord() {
+  const L = []; for (let n = 1; n <= 8; n++) { const key = n === MIS() ? (S.ending || (n >= 2 ? MODS[n].ending() : G.ending())) : S.history && S.history['m' + n] && S.history['m' + n].ending; L.push([n, (ENDING_TITLES[n] || {})[key] || 'Not played']); }
+  return '<div class="happened record"><h3>' + (S.replay ? 'The campaign record in this replay' : 'Your campaign') + '</h3><ol>' + L.map(([n, t]) => '<li><span>' + esc(misLabel(n)) + '</span> <b>' + esc(t) + '</b></li>').join('') + '</ol></div>';
+}
 function showEnd() {
   setScreen('end'); toastQ = []; $('#toast').classList.remove('show');
   if (MIS() >= 2) return showEndMod();
   const [title, sub] = ENDINGS[S.ending || G.ending()];
   const secrets = (f('page') ? 1 : 0) + (f('invoice') ? 1 : 0);
   const prop = { act: 'Close the pump and watch the counts to check yourself', precaution: 'Close the pump as a precaution, keep investigating', cautious: 'Boil water and keep investigating', overclaim: 'Close the pump (claimed as certain)', overreach: 'Close every pump', wait: 'Change nothing' }[f('proposal')] || '—';
-  const pt = lsGet(PKEY) || {};
+  const PK = S.replay ? PRKEY : PKEY; const pt = (S.replay ? (lsGet(PK) || {}).m1 : lsGet(PK)) || {};
   $('#endBody').innerHTML =
-    '<p class="kicker">Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
+    '<p class="kicker">' + (S.replay ? 'Replay \u00b7 ' : '') + 'Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
     '<div class="happened"><h3>What happened in Lowmarket</h3><ul>' + G.happened().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
     (nextTime().length ? '<div class="happened again"><h3>If you play again</h3><ul>' + nextTime().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
     '<div class="history"><h3>The real history</h3><p>' + esc(HISTORY_NOTE) + '</p><button class="btn ghost small" id="endSources">Sources and notes</button></div>' +
@@ -1453,15 +1571,16 @@ function showEnd() {
     '<label>Was exploring fun? What do you want more of?<textarea id="pt3" rows="2">' + esc(pt.more || '') + '</textarea></label>' +
     '<div class="q">Do you want to find out what happens in the next district?<div class="seg" id="ptNext">' + ['Yes', 'Maybe', 'No'].map((v) => '<button data-v="' + v + '" class="' + (pt.next === v ? 'on' : '') + '">' + v + '</button>').join('') + '</div></div>' +
     '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
-    '<div class="row btns"><button class="btn primary" id="endNext">Go on to Mission 2</button><button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
+    endButtons(1, true);
   let nextV = pt.next || '';
   document.querySelectorAll('#ptNext button').forEach((b) => b.onclick = () => { nextV = b.dataset.v; document.querySelectorAll('#ptNext button').forEach((x) => x.classList.toggle('on', x === b)); });
   const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString() });
-  $('#ptSave').onclick = () => { lsSet(PKEY, collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
+  const store1 = (a) => { if (!S.replay) return lsSet(PKEY, a); const all = lsGet(PRKEY) || {}; all.m1 = a; lsSet(PRKEY, all); };
+  $('#ptSave').onclick = () => { store1(collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
   $('#ptCopy').onclick = () => {
-    const a = collect(); lsSet(PKEY, a);
+    const a = collect(); store1(a);
     const rb = { repair: 'Repair the drain', board: 'Public Case Board', academy: 'Open the lecture room' }[f('rebuild')] || '\u2014';
-    const txt = 'Lantern of Reason, Mission 1 playtest (v' + VERSION + ')\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
+    const txt = 'Lantern of Reason, Mission 1 ' + (S.replay ? 'replay ' : '') + 'playtest (v' + VERSION + ')\nEnding: ' + title + '\nProposal: ' + prop + '\nRebuild: ' + rb +
       '\nEvidence gathered: ' + S.clueOrder.map((k) => CLUES[k].name).join('; ') + '\nBad-air idea at the market: ' + (f('belief') || 'never came up') + ' | Fire mystery threads: ' + secrets +
       '\n\nWhat happened:\n- ' + G.happened().join('\n- ') + '\n\nPacing: ' + paceText() +
       '\n\nWhy Hale’s argument failed (own words): ' + a.explain + '\nFelt like guessing: ' + a.guessing + '\nExploring / more of: ' + a.more + '\nWant the next district: ' + a.next;
@@ -1469,29 +1588,30 @@ function showEnd() {
   };
   $('#endNotes').onclick = () => openJournal('notes');
   $('#endSources').onclick = () => openSources();
-  $('#endNext').onclick = () => { ac(); beginMission(2); };
-  $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
+  const nx = $('#endNext'); if (nx) nx.onclick = () => { ac(); beginMission(2); };
+  wireEndButtons();
 }
 function showEndMod() {
-  const M = MOD(), n = MIS(), E = M.endInfo(); const pt = (lsGet(PKEY) || {})['m' + n] || {}; const nextM = MODS[n + 1];
+  const M = MOD(), n = MIS(), E = M.endInfo(); const PK = S.replay ? PRKEY : PKEY; const pt = (lsGet(PK) || {})['m' + n] || {}; const nextM = MODS[n + 1];
   $('#endBody').innerHTML =
-    '<p class="kicker">Mission ' + n + ' complete</p><h1>' + esc(E.title) + '</h1><p class="sub">' + esc(E.sub) + '</p>' +
+    '<p class="kicker">' + (S.replay ? 'Replay \u00b7 ' : '') + 'Mission ' + n + ' complete</p><h1>' + esc(E.title) + '</h1><p class="sub">' + esc(E.sub) + '</p>' +
     '<div class="happened"><h3>What happened</h3><ul>' + E.happened.map((x) => '<li>' + esc(fillName(x)) + '</li>').join('') + '</ul></div>' +
     (E.again.length ? '<div class="happened again"><h3>If you play again</h3><ul>' + E.again.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '') +
+    (nextM ? '' : campaignRecord()) +
     '<div class="history"><h3>Next</h3><p>' + esc(E.next) + '</p><button class="btn ghost small" id="endSources">Sources and notes</button></div>' +
     '<div class="playtest"><h3>Playtest questions</h3>' +
     '<label>' + esc(M.playtestQ) + '<textarea id="pt1" rows="3">' + esc(pt.explain || '') + '</textarea></label>' +
     '<label>Did any choice feel like guessing what the writer wanted? Which?<textarea id="pt2" rows="2">' + esc(pt.guessing || '') + '</textarea></label>' +
     '<label>Was it fun to explore? What do you want more of?<textarea id="pt3" rows="2">' + esc(pt.more || '') + '</textarea></label>' +
     '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
-    '<div class="row btns">' + (nextM ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
+    endButtons(n, !!nextM);
   const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString() });
-  const store = (a) => { const all = lsGet(PKEY) || {}; all['m' + n] = a; lsSet(PKEY, all); };
-  if (nextM) $('#endNext').onclick = () => { ac(); beginMission(n + 1); };
+  const store = (a) => { const all = lsGet(PK) || {}; all['m' + n] = a; lsSet(PK, all); };
+  const nx = $('#endNext'); if (nx) nx.onclick = () => { ac(); beginMission(n + 1); };
   $('#ptSave').onclick = () => { store(collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
   $('#ptCopy').onclick = () => {
     const a = collect(); store(a);
-    const txt = 'Lantern of Reason, Mission ' + n + ' playtest (v' + VERSION + ')\nOutcome: ' + E.title + (M.copyLine ? '\n' + M.copyLine() : '') +
+    const txt = 'Lantern of Reason, Mission ' + n + ' ' + (S.replay ? 'replay ' : '') + 'playtest (v' + VERSION + ')\nOutcome: ' + E.title + (M.copyLine ? '\n' + M.copyLine() : '') +
       '\nEvidence gathered: ' + S.clueOrder.map((k) => CLUES[k].name).join('; ') + '\nEarlier endings: ' + Object.keys(S.history || {}).map((k) => k + ' ' + S.history[k].ending).join(', ') +
       '\n\nWhat happened:\n- ' + E.happened.map(fillName).join('\n- ') + '\n\nPacing: ' + paceText() +
       '\n\n' + M.playtestQ + '\n' + a.explain + '\nFelt like guessing: ' + a.guessing + '\nExploring / more of: ' + a.more;
@@ -1499,7 +1619,7 @@ function showEndMod() {
   };
   $('#endNotes').onclick = () => openJournal('notes');
   $('#endSources').onclick = () => openSources();
-  $('#endAgain').onclick = () => { lsDel(GKEY); lsDel(BKEY); S = null; showTitle(); };
+  wireEndButtons();
 }
 
 /* argument workbench: find the unstated premise an argument needs, then judge whether it holds */
@@ -1535,7 +1655,7 @@ function openLogic(id) {
     (P.conclusion ? '<p class="concl"><b>So:</b> ' + esc(P.conclusion.t.replace(/^So,? /, '')) + '</p>' : '') + '</div>' : '') +
     (P.said ? '<div class="premises">' + P.said.map((x) => '<p><b>' + esc(x.who || x.by) + ':</b> “' + esc(x.t) + '”</p>').join('') + '</div>' : '');
   const success = (why, summary) => {
-    solved = true; P.done(); SFX.door(); saveSoon();
+    solved = true; P.done(); SFX.door(); saveSoon(); announce(why + ' ' + (P.opened || 'The door swings open.'));
     openModal('<h2>' + esc(P.title) + '</h2>' + argHtml() + '<p class="pmsg good">' + esc(why) + '</p>' + (summary || '') + '<p class="sub">' + esc(P.opened || 'The door swings open.') + '</p><button class="btn primary" id="lgDone">' + esc(P.goLabel || 'Go through') + '</button>', 'puzzle logic');
     $('#lgDone').onclick = closeModal; if (!isTouch) $('#lgDone').focus({ preventScroll: true });
   };
@@ -1672,7 +1792,8 @@ function wire() {
   });
   // title
   $('#newBtn').onclick = () => { ac(); newGame(); };
-  $('#continueBtn').onclick = () => { ac(); const sv = loadSave(); if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; } const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() >= 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r); };
+  $('#continueBtn').onclick = () => { ac(); resumeSaved(loadSave()); };
+  $('#replayBtn').onclick = () => { ac(); openReplayMenu(); };
   $('#settingsBtn').onclick = () => openSettings();
   $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
   $('#introNext').onclick = introNext;
@@ -1699,7 +1820,25 @@ window.__LR = {
   hiddenEnts() { return allEnts().filter((e) => e.map === S.map && e.hidden && entExists(e)).map((e) => e.id); },
   beginM2(m1flags, extra) { if (!S) S = newState('Tester'); S.flags = Object.assign({ introDone: true }, m1flags || {}); Object.assign(S, extra || {}); S.done = true; S.ending = S.ending || G.ending(); beginMission(2, true); },
   /* jump to mission n with earlier missions' records supplied: hist = { m1: {flags, ending}, m2: {...} } */
-  begin(n, hist, extra) { if (!S) S = newState('Tester'); S.history = Object.assign({}, S.history || {}, hist || {}); Object.assign(S, extra || {}); S.mission = n - 1; const keep = S.history['m' + (n - 1)]; if (keep) { S.flags = Object.assign({}, keep.flags); S.trust = keep.trust != null ? keep.trust : S.trust; S.ending = keep.ending; } beginMission(n, true); if (keep) S.history['m' + (n - 1)] = keep; save(); },
+  begin(n, hist, extra) { if (!S) S = newState('Tester'); S.history = Object.assign({}, S.history || {}, hist || {}); Object.assign(S, extra || {}); S.mission = n - 1; const keep = S.history['m' + (n - 1)]; if (keep) { S.flags = Object.assign({}, keep.flags); S.trust = keep.trust != null ? keep.trust : S.trust; S.ending = keep.ending; } beginMission(n, true); if (keep) S.history['m' + (n - 1)] = keep; snapTake(); save(); },
+  /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
+  hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
+  hintMark() { return hintMark; },
+  unreachable() {
+    const sx = Math.floor(S.x / T), sy = Math.floor((S.y - 4) / T); const out = [];
+    for (const e of allEnts()) {
+      if (e.map !== S.map || e.nointer || !entExists(e)) continue;
+      const [ex, ey] = entPos(e); const w = e.w || 1, h = e.h || 1; const goals = [];
+      for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) { if ((i === -1 || i === w) && (j === -1 || j === h)) continue; if (!solidAt(ex + i, ey + j)) goals.push([ex + i, ey + j]); }
+      if (!goals.length || !bfs(sx, sy, goals)) out.push(e.id);
+    }
+    return out;
+  },
+  sr() { return (window.__LR_sr || []).slice(); },
+  answers(id) { const P = MOD().logic[id]; return LOGIC.items(P).filter((it) => LOGIC.right(P, it)).map((it) => it.id); },
+  wbAnswers(id) { const W = MOD().workbench[id]; return [W.options.find((o) => o.ok).id, W.then.opts.find((o) => o.ok).id]; },
+  entMap(id) { const e = allEnts().find((x) => x.id === id); return e ? e.map : null; },
+  replayList() { return replayList(loadSave()); },
   version: VERSION,
 };
 

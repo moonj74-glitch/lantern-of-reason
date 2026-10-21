@@ -45,7 +45,7 @@ Object.assign(NOTES, {
   convert: { kind: 'Logic', title: 'Which statements turn around',
     body: '"Some A are B" means the same as "some B are A," and "no A are B" the same as "no B are A." But "all A are B" does not turn around: all keyholders may be masters without all masters being keyholders.' },
 });
-NOTE_ORDER.push('valid', 'counter', 'exist', 'convert');
+notesFrom(3, 'valid', 'counter', 'exist', 'convert');
 
 const th = (id) => G.has(id), tf = (k) => G.f(k);
 const doorOpen = (n) => !!(G.S && G.S.lg && G.S.lg['door' + n]);
@@ -377,17 +377,17 @@ const M3 = {
     return null;
   },
   hint() {
-    if (!tf('metWyn')) return 'Proctor Wyn is at the long table in the middle of the hall. Find out how the Inquiry works.';
-    if (!tf('metIone')) return 'Ione is on the bench by the west wall. She asked for you.';
-    if (!th('t_ione')) return 'Ask Ione about the night of the fire. All of it.';
-    if (!doorOpen(1)) return 'The First Door is on the north wall, far left. Its inscription is a puzzle: choose every conclusion that must follow, and nothing more.';
-    if (!doorOpen(2)) return 'The Second Door. Careful: does "all archivists study here" say any archivist exists?';
-    if (!doorOpen(3)) return 'The Third Door wants a counterexample: someone the premises fit, but the conclusion doesn’t.';
-    if (!doorOpen(4)) return 'The Fourth Door. What does the argument quietly assume exists?';
-    if (!th('t_dust')) return 'Before we read anything in there, hold the lantern to the Record Room’s threshold.';
-    if (!(th('t_keys') && th('t_night') && th('t_order'))) return 'Read everything in the Record Room: the key register, the night register, the Steward’s papers.';
-    if (!th('t_hesk')) return 'Hesk has worked this hill forever. Ask him about the week of the fire.';
-    return 'I think we’re ready. Tell Proctor Wyn when you want the Inquiry to sit.';
+    if (!tf('metWyn')) return pointTo('wyn', 'Proctor Wyn is at the long table in the middle of the hall. Find out how the Inquiry works.');
+    if (!tf('metIone')) return pointTo('ione', 'Ione is on the bench by the west wall. She asked for you.');
+    if (!th('t_ione')) return pointTo('ione', 'Ask Ione about the night of the fire. All of it.');
+    if (!doorOpen(1)) return pointTo('tdoor1', 'The First Door is on the north wall, far left. Its inscription is a puzzle: choose every conclusion that must follow, and nothing more.');
+    if (!doorOpen(2)) return pointTo('tdoor2', 'The Second Door, next along the north wall. Choose every conclusion that must follow, and only those.');
+    if (!doorOpen(3)) return pointTo('tdoor3', 'The Third Door wants a counterexample: someone the premises fit, but the conclusion doesn’t.');
+    if (!doorOpen(4)) return pointTo('tdoor4', 'The Fourth Door. What does the argument quietly assume exists?');
+    if (!th('t_dust')) return pointTo('tdust', 'Before we read anything in there, hold the lantern to the Record Room’s threshold.');
+    if (!(th('t_keys') && th('t_night') && th('t_order'))) return pointTo(!th('t_keys') ? 'tkeys' : !th('t_night') ? 'tnight' : 'torder', 'Read everything in the Record Room: the key register, the night register, the Steward’s papers.');
+    if (!th('t_hesk')) return pointTo('hesk', 'Hesk has worked this hill forever. Ask him about the week of the fire.');
+    return pointTo('wyn', 'I think we’re ready. Tell Proctor Wyn when you want the Inquiry to sit.');
   },
   tasks() {
     const L = [];

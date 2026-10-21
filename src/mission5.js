@@ -49,7 +49,7 @@ Object.assign(NOTES, {
   fairtest: { kind: 'Move', title: 'A fair test',
     body: 'To find out whether something works, compare doing it with not doing it. Split the cases by lot so the groups start alike, treat both the same in every other way, and judge without knowing which is which. A before-and-after can’t tell you which of two changes did it.' },
 });
-NOTE_ORDER.push('sample', 'baserate', 'fairtest');
+notesFrom(5, 'sample', 'baserate', 'fairtest');
 
 const dh = (id) => G.has(id), df = (k) => G.f(k);
 const BASK_LANTERN = { words: ['Thirty of forty'], note: 'Thirty of forty, against what? How much of Lowmarket’s bread is Vessari grain in the first place?' };
@@ -392,16 +392,16 @@ const M5 = {
   zone() { return null; },
   trigger() { return null; },
   hint() {
-    if (!df('metTess')) return 'Arbiter Tessaly is on the quay. Find out what the hearing will ask.';
-    if (!df('metGarrow')) return 'Dockmaster Garrow’s office is to the west. He says the grain is sound.';
-    if (!dh('d_tally')) return 'Garrow says twenty sacks were all sound. Which twenty? Raise the lantern while he talks.';
-    if (!df('sampleDone')) return 'The sample board is by the granary door. How would you pick twenty sacks so they speak for all two thousand?';
-    if (!df('metBask')) return 'Corder Bask is handing out flyers by the Tide Mill.';
-    if (!df('rateRead')) return 'Thirty of forty, against what? Miller Oda keeps the Tide Mill’s ledger.';
-    if (!dh('d_gorran')) return 'Gorran works the quay. He hauls those sacks. Ask him what the back of the granary is like.';
-    if (!dh('d_tansy')) return 'Tansy at the bakers’ hall would know what changed for the bakers lately.';
-    if (!df('testDone')) return 'Garrow says drying worked. Tansy has damp sacks, ovens and tasters. Could you test it fairly?';
-    return 'I think we’re ready. Tell Arbiter Tessaly when you want the hearing.';
+    if (!df('metTess')) return pointTo('tess5', 'Arbiter Tessaly is on the quay. Find out what the hearing will ask.');
+    if (!df('metGarrow')) return pointTo('garrow', 'Dockmaster Garrow’s office is to the west. He says the grain is sound.');
+    if (!dh('d_tally')) return pointTo('garrow', 'Garrow says twenty sacks were all sound. Which twenty? Raise the lantern while he talks.');
+    if (!df('sampleDone')) return pointTo('sampleboard', 'The sample board is by the granary door. How would you pick twenty sacks so they speak for all two thousand?');
+    if (!df('metBask')) return pointTo('bask', 'Corder Bask is handing out flyers by the Tide Mill.');
+    if (!df('rateRead')) return pointTo('oda', 'Bask’s flyer turns on one number. Miller Oda keeps the Tide Mill’s ledger, if you want to check it.');
+    if (!dh('d_gorran')) return pointTo('gorran5', 'Gorran hauls those sacks every day. Ask him about the granary.');
+    if (!dh('d_tansy')) return pointTo('tansy', 'Tansy at the bakers’ hall would know what changed for the bakers lately.');
+    if (!df('testDone')) return pointTo('tansy', 'Garrow says drying worked. Tansy has damp sacks, ovens and tasters. Could you test it fairly?');
+    return pointTo('tess5', 'I think we’re ready. Tell Arbiter Tessaly when you want the hearing.');
   },
   tasks() {
     return [

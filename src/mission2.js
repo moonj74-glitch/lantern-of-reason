@@ -83,7 +83,7 @@ Object.assign(NOTES, {
   misquote: { kind: 'Pattern', title: 'An expert, cut short', latin: 'quoting out of context',
     body: 'A real expert’s words, trimmed, can be made to say the opposite. Before you lean on a quotation, find the whole sentence.' },
 });
-NOTE_ORDER.push('define', 'hidden', 'expert', 'testimony', 'factvalue', 'straw', 'dilemma', 'misquote');
+notesFrom(2, 'define', 'hidden', 'expert', 'testimony', 'factvalue', 'straw', 'dilemma', 'misquote');
 
 /* ---------- helpers ---------- */
 const m1f = (k) => G.m1(k);
@@ -774,18 +774,18 @@ const M2 = {
     return null;
   },
   hint() {
-    if (!qf('metTessaly')) return 'Arbiter Tessaly is on the Market Court steps, west side of the square. She’ll tell us what the court wants.';
-    if (!qhas('q_lislebid') || !qhas('q_marrowbid')) return 'The two bids are pinned to the court board in the middle of the square. Read both.';
-    if (!qf('metLisle')) return 'Master Lisle is outside the Pumpwrights’ hall, east side. Hear the guild out.';
-    if (!qf('metMarrow')) return 'Pell Marrow’s stall is the one with the sand jars, just west of the court board.';
-    if (!qhas('q_marrowsafer')) return 'Marrow’s flyer makes a big promise. Try the lantern while she talks.';
-    if (!qf('metTamsin')) return 'There’s a scribe at a table south of the square who keeps glaring at the guild’s bid. She looks like she knows pumps.';
-    if (qf('heardFountainArg') && !qhas('q_gap') && !qhas('q_spring')) return 'Lisle’s Fountain argument is worth writing out step by step. Ask him to say it again.';
-    if ((qf('heardFountainArg') || qhas('q_gap')) && !qhas('q_spring')) return 'Where does the Fountain’s water come from? Someone who ran the old waterworks might know. So might the bookshop.';
-    if (!qf('metVoss')) return 'Treasurer Voss is by the court steps. Find out what the city can pay.';
-    if (!qhas('q_levy')) return qf('levyHint') ? 'Voss mentioned the Harbor Levy. The Customs House keeps those books.' : 'Is the council’s thousand really all the money there is for Lowmarket’s water? Clerks keep track of these things.';
-    if (!qf('metHale')) return 'Hale has a stand south-west of the square. He’ll speak at the hearing; hear him first.';
-    let s = 'I think we’re ready. Tell Tessaly when you want the hearing to start.';
+    if (!qf('metTessaly')) return pointTo('tessaly', 'Arbiter Tessaly is on the Market Court steps, west side of the square. She’ll tell us what the court wants.');
+    if (!qhas('q_lislebid') || !qhas('q_marrowbid')) return pointTo('courtboard', 'The two bids are pinned to the court board in the middle of the square. Read both.');
+    if (!qf('metLisle')) return pointTo('lisle', 'Master Lisle is outside the Pumpwrights’ hall, east side. Hear the guild out.');
+    if (!qf('metMarrow')) return pointTo('marrow', 'Pell Marrow’s stall is the one with the sand jars, just west of the court board.');
+    if (!qhas('q_marrowsafer')) return pointTo('marrow', 'Marrow’s flyer makes a big promise. Try the lantern while she talks.');
+    if (!qf('metTamsin')) return pointTo('tamsin', 'There’s a scribe at a table south of the square who keeps glaring at the guild’s bid. She looks like she knows pumps.');
+    if (qf('heardFountainArg') && !qhas('q_gap') && !qhas('q_spring')) return pointTo('lisle', 'Lisle’s Fountain argument is worth writing out step by step. Ask him to say it again.');
+    if ((qf('heardFountainArg') || qhas('q_gap')) && !qhas('q_spring')) return pointTo('tamsin', 'Lisle’s Fountain argument is written down now. Tamsin Rook knows the city’s pumps, and Vale Books keeps old records. Either might know more about the Fountain Pump.');
+    if (!qf('metVoss')) return pointTo('voss', 'Treasurer Voss is by the court steps. Find out what the city can pay.');
+    if (!qhas('q_levy')) return pointTo('amberly2', qf('levyHint') ? 'Voss mentioned the Harbor Levy. The Customs House keeps those books.' : 'Clerk Amberly keeps the books at the Customs House. Ask her about the harbor waterworks.');
+    if (!qf('metHale')) return pointTo('hale2', 'Hale has a stand south-west of the square. He’ll speak at the hearing; hear him first.');
+    HINT.at = 'tessaly'; let s = 'I think we’re ready. Tell Tessaly when you want the hearing to start.';
     if (!qf('metInes')) s += ' Though the bookshop south-west was Eudora’s favorite.';
     else if (!qf('owlsQ')) s += ' Eudora marked her hiding places with owls. I wonder if she left one up here.';
     return s;
