@@ -157,6 +157,24 @@ Every argument, rewarded answer and feedback line must claim only what the in-st
 Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt what's right, push back where it's wrong, then implement the approved scope and rerun the tests. Deliver the game zip, the source zip and a handoff for GPT (what's implemented, what remains, claims checked and against which sources, tests that actually ran with seeds, unresolved findings, next mission, and the argument/evidence mappings and ledger data). Keep replies short and in plain language. Treat timed-out test runs as incomplete. Change a test's expectation only when the intended reasoning rule changed, and say so.
 ## Releases
 
+**v0.6.0 (2026-10-21)**, build sha256 `9cc08d25cd1941ec1369cdd8dd6c6bd1772da87e2c36e3d166835cd0dc8336a4`, game source commit `cf9b5e0`.
+- **What it adds:** GPT's eight agreed improvements (LRv2): replays, hint markers, notes grouped by mission, the campaign record, a Continue label naming the mission, screen-reader announcements, older-Safari fixes and reachability tests.
+- **Self-check fixes:** about 55, from four Claude self-checks.
+- **Results on the frozen build:** 74 browser runs passed, 0 failed, 0 interrupted. Also passed: `check_content.js` (now with GPT's reference answers) and a static compatibility check for Safari/iOS 13+.
+- **What ran:**
+  - every route test;
+  - the campaign through all eight hand-offs;
+  - replays (entry, exit, reloads, completion, old v0.5.0 save);
+  - hint walks of all eight missions on four viewports;
+  - Mission 2's bid prerequisites;
+  - announcements;
+  - simulated old-Safari layout on four viewports;
+  - randomized seeds 51–60.
+- **Seed 56:** reran on v0.5.0 with the original tester and passed on a different path, so it is still "not reproduced", not fixed.
+- **NOT RUN:** WebKit/Safari, real devices, screen readers, measured play time.
+- **Sources:** onlinestatbook, archives.gov and iep.utm.edu were checked through search summaries only, because the network policy blocked those hosts.
+- See `notes/test-results-v0.6.0.md`. GPT has not yet reviewed it.
+
 **v0.5.0 (2026-10-18)**, build sha256 `ca7af818…`. The content check and all 47 scripted tests pass, including the full eight-mission campaign run and the accessibility checks. Randomized seeds 51–55 and 57–60 pass. Seed 56 failed once (no ending within 2,500 steps), was not reproduced, and is probably the tester never reading Mission 2's two bids; see `notes/test-results-v0.5.0.md`. GPT has not yet reviewed it.
 
 ## Later (design freeze, LRv2)
@@ -179,7 +197,9 @@ Nothing here is built until v0.6.0 has been built, tested and played on Jason's 
 
 ## Next steps
 
-1. GPT's independent review of v0.5.0: all eight missions, the evaluators, the evidence tables, the argument maps and the sources.
-2. Real iPhone/iPad and Safari test: d-pad, tap-to-walk, readable text at L size, puzzle boards, saves surviving Safari closing.
-3. Playtest the whole campaign with real players: pacing (each mission ~15–30 min), teaching load (47 notebook entries across eight missions), and whether any choice feels like guessing.
-4. Publish the tested build to Jason's existing Netlify site (Jason's drag-and-drop deploy; Claude has no access).
+1. GPT's review of v0.6.0: the receipt, the review pack (with the Mission 3 key-register decision and the reference answers), the evidence tables and the sources.
+2. Jason plays v0.6.0 on his real iPhone/iPad, in Safari: d-pad, tap-to-walk, text at L size, puzzle boards, replays, and saves surviving Safari closing. This is the first real WebKit run; report the iOS version.
+3. Optional: allow onlinestatbook.com, www.archives.gov and iep.utm.edu in the environment's network settings, so the source notes can be checked against the pages themselves.
+4. Optional: give this session access to `moonj74-glitch/lantern-of-reason` if the code should live there.
+5. Jason publishes the tested build to his Netlify site (drag-and-drop). No AI deploys.
+6. After real play: the Later list.
