@@ -5183,9 +5183,12 @@ function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 214748
 const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.save.backup.v1', PKEY = 'lantern.playtest.v1';
 /* replays: a separate save slot, mission-entry snapshots of the campaign, and their own playtest answers. A replay never writes GKEY or BKEY. */
 const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.playtest.replay.v1';
+const RESTORE_KEY='lantern.restore.recovery.v1';
+let restoreBlocked=false;
+try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+function lsSet(k, v) { if(restoreBlocked)return false;try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function lsDel(k) { if(restoreBlocked)return;try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
 
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
@@ -5228,11 +5231,12 @@ function save() {
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
 const saveOk = (s) => s && s.v === 1 && typeof s.x === 'number' && s.flags;
 function loadSave() {
+  if(restoreBlocked)return null;
   const a = lsGet(GKEY); if (saveOk(a) && !a.replay) return a;
   const b = lsGet(BKEY); if (saveOk(b) && !b.replay) return b;
   return null;
 }
-function loadReplay() { const r = lsGet(RKEY); return saveOk(r) && r.replay ? r : null; }
+function loadReplay() { if(restoreBlocked)return null;const r = lsGet(RKEY); return saveOk(r) && r.replay ? r : null; }
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
 function snapTake() {
@@ -5243,6 +5247,97 @@ function snapTake() {
   lsSet(NKEY, out); // if storage is full this mission just can't be replayed; the campaign save is unaffected
 }
 function clearCampaign() { lsDel(GKEY); lsDel(BKEY); lsDel(NKEY); lsDel(RKEY); }
+
+/* Portable backups: explicit typed validation before any stored progress changes. */
+const BACKUP_LIMIT = 16000000;
+function validateBackup(value) {
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const bad = () => { throw new Error('Invalid Lantern backup'); };
+  const num = (lo=0,hi=1e12) => v => { if(typeof v!=='number'||!Number.isFinite(v)||v<lo||v>hi)bad();return v; };
+  const integer = (lo,hi) => v => { num(lo,hi)(v);if(!Number.isInteger(v))bad();return v; };
+  const bool = v => { if(typeof v!=='boolean')bad();return v; };
+  const text = (max=4000) => v => { if(typeof v!=='string'||v.length>max)bad();return v; };
+  const id = v => { if(typeof v!=='string'||!/^[A-Za-z0-9_.:#-]{1,160}$/.test(v)||['__proto__','constructor','prototype'].includes(v))bad();return v; };
+  const choice = a => v => { if(!a.includes(v))bad();return v; };
+  const known = o => v => { if(typeof v!=='string'||!own(o,v))bad();return v; };
+  const nullable = f => v => v===null?null:f(v);
+  const object = (v,spec,required=[]) => { if(!v||typeof v!=='object'||Array.isArray(v))bad();const out={};for(const k of Object.keys(v)){if(!own(spec,k)||['__proto__','prototype','constructor'].includes(k))bad();out[k]=spec[k](v[k]);}if(required.some(k=>!own(v,k)))bad();return out; };
+  const rec = (spec,required) => v => object(v,spec,required);
+  const dict = (key,val,max=5000) => v => { if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>max)bad();const out={};for(const k of Object.keys(v)){id(k);key(k);out[k]=val(v[k]);}return out; };
+  const array = (f,max=5000) => v => { if(!Array.isArray(v)||v.length>max)bad();return v.map(f); };
+  const flags = dict(id,v=>typeof v==='boolean'?v:typeof v==='number'?num(-1e9,1e9)(v):id(v));
+  const picked = dict(id,bool);
+  const tmSpec = Object.fromEntries(Object.keys(newTm()).filter(k=>k!=='tabs').map(k=>[k,num()]));
+  tmSpec.tabs=dict(id,num(),30);const timing=rec(tmSpec);
+  const history = dict(choice(['m1','m2','m3','m4','m5','m6','m7','m8']),rec({flags,clues:array(known(CLUES)),ending:id,trust:num(0,10),crowd:num(0,100),bond:num(-3,5),picked,tm:timing}),8);
+  function state(v) {
+    const spec={v:choice([1]),name:text(100),map:known(MAPS),x:num(),y:num(),dir:choice(['u','d','l','r']),
+      flags,clues:dict(known(CLUES),bool),clueOrder:array(known(CLUES)),notes:dict(known(NOTES),array(text(),1000)),noteOrder:array(known(NOTES)),picked,
+      trust:num(0,10),crowd:num(0,100),hcrowd:num(0,100),bond:num(-3,5),scene:nullable(choice(['hearing','harbor','court'])),hearing:bool,done:bool,
+      stats:rec({good:integer(0,1e9),ok:integer(0,1e9),bad:integer(0,1e9)},['good','ok','bad']),started:num(0,1e14),tm:timing,seed:integer(0,1e9),
+      ledger:dict(id,bool),tried:dict(known(NODES),array(known(CLUES),1000)),mission:integer(1,8),history,purse:integer(0,1e9),
+      noteMis:dict(known(NOTES),integer(1,8)),replay:integer(1,8),resume:known(NODES),ending:nullable(id),wb:dict(id,integer(0,100)),lg:dict(id,bool),lgTry:dict(id,integer(0,1e9)),
+      refl:array(rec({p:text(),c:text(),tone:choice(['good','ok','bad']),t:text()},['p','c','tone','t']),20000),reflNew:bool};
+    const out=object(v,spec,['v','name','map','x','y','dir','flags','clues','clueOrder','notes','noteOrder','picked','trust','crowd','hcrowd','bond','scene','hearing','done','stats','started','tm','seed','ledger','tried','mission','history','purse']);
+    const map=MAPS[out.map];if(out.x>=map.W*T||out.y>=map.H*T)bad();
+    if(out.replay&&out.replay!==out.mission)bad();
+    if(out.done&&(!out.ending||!own(ENDING_TITLES[out.mission]||{},out.ending)))bad();
+    for(const [k,h] of Object.entries(out.history)){if(h.ending&&!own(ENDING_TITLES[+k.slice(1)]||{},h.ending))bad();}
+    return out;
+  }
+  const settings=rec({text:choice(['s','m','l']),instant:bool,reduced:bool,left:bool,sound:num(0,1)},['text','instant','reduced','left','sound']);
+  const bundle=object(value,{app:choice(['lantern-of-reason']),format:choice([1]),campaign:nullable(state),previous:nullable(state),replay:nullable(state),
+    starts:nullable(rec({seed:integer(0,1e9),snaps:dict(choice(['1','2','3','4','5','6','7','8']),state,8)},['seed','snaps'])),settings},['app','format','campaign','previous','replay','starts','settings']);
+  if(!bundle.campaign&&!bundle.replay)bad();
+  if(bundle.campaign&&bundle.campaign.replay||bundle.previous&&bundle.previous.replay||bundle.replay&&!bundle.replay.replay)bad();
+  if(bundle.starts){if(!bundle.campaign||bundle.starts.seed!==bundle.campaign.seed)bad();for(const [n,s] of Object.entries(bundle.starts.snaps))if(s.replay||s.seed!==bundle.starts.seed||s.mission!==+n)bad();}
+  return bundle;
+}
+function backupSnapshot() {
+  let current=S;
+  if(S&&D&&D.ck){current=JSON.parse(D.ck.json);current.resume=D.ck.node;current.tm=S.tm;}
+  const campaign=current&&!current.replay?current:loadSave();
+  const previous=lsGet(BKEY),replay=current&&current.replay?current:loadReplay();
+  return validateBackup(JSON.parse(JSON.stringify({app:'lantern-of-reason',format:1,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET})));
+}
+function downloadBackup() {
+  try {
+    const json=JSON.stringify(backupSnapshot()),blob=new Blob([json],{type:'application/json'});
+    if(blob.size>BACKUP_LIMIT)throw new Error('Too large');
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Lantern-of-Reason-save-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    toast('Backup download requested. Keep the file outside the browser.');
+  } catch(e) { toast('A restorable backup could not be created. Existing progress has not changed.'); }
+}
+function restoreBackup(bundle) {
+  if(restoreBlocked)throw new Error('Recovery must finish first');
+  const b=validateBackup(bundle),entries=[[GKEY,b.campaign],[BKEY,b.previous],[RKEY,b.replay],[NKEY,b.starts],[SKEY,b.settings]];
+  const previous=entries.map(([k])=>[k,localStorage.getItem(k)]);
+  // Store a durable rollback record before the first replacement. Each storage write is atomic.
+  localStorage.setItem(RESTORE_KEY,JSON.stringify(previous));
+  try {
+    for(const [k,v] of entries){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}
+    for(const [k,v] of entries)if(localStorage.getItem(k)!==(v===null?null:JSON.stringify(v)))throw new Error('Restore verification failed');
+    localStorage.removeItem(RESTORE_KEY);
+  } catch(e) { try{recoverInterruptedRestore();}catch(recoveryError){restoreBlocked=true;}throw e; }
+  clearTimeout(saveTimer);dropDialog();S=null;Object.assign(SET,b.settings);applySettings();modalOnClose=null;closeModal();showTitle();
+}
+function recoverInterruptedRestore() {
+  let raw;try{raw=localStorage.getItem(RESTORE_KEY);}catch(e){return;}if(!raw)return;
+  const rows=JSON.parse(raw),keys=[GKEY,BKEY,RKEY,NKEY,SKEY];
+  if(!Array.isArray(rows)||rows.length!==keys.length||rows.some((r,i)=>!Array.isArray(r)||r.length!==2||r[0]!==keys[i]||(r[1]!==null&&typeof r[1]!=='string')))throw new Error('Invalid restore recovery record');
+  for(const [k,v] of rows){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}
+  localStorage.removeItem(RESTORE_KEY);
+}
+async function chooseBackup(file) {
+  if(!file)return;if(file.size>BACKUP_LIMIT){toast('That backup is too large. Nothing has changed.');return;}
+  try {
+    const raw=await file.text();if(raw.length>BACKUP_LIMIT)throw new Error('Too large');
+    const b=validateBackup(JSON.parse(raw));
+    openModal('<h2>Restore backup</h2><p>'+esc(b.campaign?'Campaign: '+b.campaign.name+', mission '+b.campaign.mission:'Replay backup')+'</p><p class="sub">This replaces the campaign, replay checkpoints and settings on this device. Download your current backup first if you want to keep it.</p><button class="btn primary" id="restoreBackupGo">Restore this backup</button>','backup');
+    $('#restoreBackupGo').onclick=()=>{if(!confirm('Replace this device’s Lantern progress with the selected backup?'))return;try{restoreBackup(b);toast('Backup restored. Choose Continue or Replay.');}catch(e){toast('Restore could not finish. Existing progress was kept for recovery.');}};
+  } catch(e) { toast('That is not a valid Lantern of Reason backup. Nothing has changed.'); }
+}
 
 const MIS = () => (S && S.mission) || 1;
 const MOD = () => MODS[MIS()] || null;
@@ -6007,13 +6102,16 @@ function openSettings() {
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
     (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
-    '<p class="sub small">Progress saves automatically on this device.</p>';
+    '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p>' +
+    '<button id="downloadBackup" class="btn">Download save backup</button><label class="row"><span>Restore a downloaded backup</span><input id="backupFile" type="file" accept=".json,application/json"></label>';
   openModal(h, 'settings');
   document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
   $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; applySettings(); };
   $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
+  $('#downloadBackup').onclick=downloadBackup;
+  $('#backupFile').onchange=e=>chooseBackup(e.target.files[0]);
   const tt = $('#toTitle'); if (tt) tt.onclick = () => { save(); dropDialog(); modalOnClose = null; closeModal(); showTitle(); };
   const er = $('#endReplay'); if (er) er.onclick = () => { dropDialog(); modalOnClose = null; closeModal(); lsDel(RKEY); S = null; showTitle(); };
 }
@@ -6617,6 +6715,7 @@ const MISSION_NAMES = ['', 'The Wells', 'The Market of Promises', 'Temple of Syl
 const misLabel = (n) => 'Mission ' + n + ' \u00b7 ' + (MISSION_NAMES[n] || '');
 function showTitle() {
   setScreen('title'); titleSub();
+  if(restoreBlocked){toast('An interrupted restore needs recovery. Free some storage and reload before playing. Your recovery copy has been kept.');$('#newBtn').disabled=true;}
   const sv = loadSave(), rp = loadReplay();
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
