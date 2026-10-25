@@ -1,0 +1,4 @@
+tests/shots/
+tests/out_*.txt
+__pycache__/
+*.zip
