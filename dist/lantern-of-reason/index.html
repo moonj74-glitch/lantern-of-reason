@@ -5798,7 +5798,7 @@ function updateMeter(show, d) {
 let D = null; // { id, node, typing, full, lantern, onEnd }
 let pendingAfter = null;
 let typeTimer = 0;
-function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', S.name); }
+function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', () => S.name); }
 function fillName(t) { return String(t).replace(/\{name\}/g, () => S.name); }
 function startDialog(id, onEnd) {
   if (!NODES[id]) { console.warn('missing node', id); return; }

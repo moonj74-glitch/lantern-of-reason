@@ -11,7 +11,7 @@ const ctx=vm.createContext({console,Blob,Date,Math,performance:{now:()=>0},navig
 const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0])].map(read).join('\n');
 let engine=read('engine.js');assert(engine.includes('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);'));
 engine=engine.replace('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);',`
-globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,fillName,
+globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,fillName,speakerName,
 get S(){return S},set S(v){S=v},keys:{GKEY,BKEY,RKEY,NKEY,SKEY,RESTORE_KEY},MAPS,NOTES,CLUES,NODES,ENDING_TITLES,MODS};
 enterWorld=()=>{};showTitle=()=>{};toast=()=>{};closeModal=()=>{};dropDialog=()=>{D=null};
 `);
@@ -60,7 +60,7 @@ async function main(){
  for(const name of ['$`',"$'",'$&','$$',"$`$'".repeat(20)]){
    a.S=clone(full.campaign);a.S.name=name;
    const input='{name}'.repeat(600);
-   assert.equal(a.fillName(input),name.repeat(600));checks++;
+   assert.equal(a.fillName(input),name.repeat(600));assert.equal(a.speakerName('you'),name);checks++;
  }
  a.S=clone(full.campaign);
  // Exercise the real journal renderer at the maximum accepted collection sizes.
