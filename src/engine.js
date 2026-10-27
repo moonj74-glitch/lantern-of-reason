@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -852,7 +852,19 @@ let modalOnClose = null;
 
 /* journal */
 let jTab = 'evidence';
-function openJournal(tab) {
+const JOURNAL_PAGE_SIZE = 12;
+// Bound DOM work without discarding any imported notes or history. A note's
+// examples are paged too; limiting only the number of note cards is insufficient.
+function journalWindow(total, requested) {
+  const pages = Math.max(1, Math.ceil(total / JOURNAL_PAGE_SIZE));
+  const page = clamp(Number.isSafeInteger(requested) ? requested : 0, 0, pages - 1);
+  return { page, pages, start: page * JOURNAL_PAGE_SIZE, end: Math.min(total, (page + 1) * JOURNAL_PAGE_SIZE) };
+}
+function journalPager(w) {
+  if (w.pages < 2) return '';
+  return '<nav aria-label="Journal pages"><button class="btn ghost" data-jpage="' + (w.page - 1) + '"' + (w.page === 0 ? ' disabled' : '') + '>Previous page</button> <span>Page ' + (w.page + 1) + ' of ' + w.pages + '</span> <button class="btn ghost" data-jpage="' + (w.page + 1) + '"' + (w.page + 1 === w.pages ? ' disabled' : '') + '>Next page</button></nav>';
+}
+function openJournal(tab, page = 0) {
   if (tab) jTab = tab;
   if (S && S.tm) S.tm.tabs[jTab] = (S.tm.tabs[jTab] || 0) + 1;
   const tabs = [['evidence', 'Evidence'], ['notes', 'Field notes'], ['back', 'Looking back'], ['eudora', 'Eudora’s pages'], ['tasks', 'Tasks']];
@@ -870,22 +882,34 @@ function openJournal(tab) {
     h += '<p class="sub">You learn a move by doing it. Its name comes after.</p>';
     if (!S.noteOrder.length) h += '<p class="empty">Nothing yet.</p>';
     const home = (id) => (S.noteMis && S.noteMis[id]) || NOTE_HOME[id] || 1;
-    for (let n = 1; n <= 8; n++) for (const id of NOTE_ORDER.filter((k) => S.notes[k] && home(k) === n)) {
-      const nt = NOTES[id];
-      if (id === NOTE_ORDER.find((k) => S.notes[k] && home(k) === n)) h += '<h3 class="rplace">' + esc(misLabel(n)) + '</h3>';
-      h += '<div class="card"><div class="kind ' + nt.kind.toLowerCase() + '">' + nt.kind + '</div><h3>' + esc(nt.title) + '</h3>' + (nt.latin ? '<p class="latin">' + esc(nt.latin) + '</p>' : '') + '<p>' + esc(nt.body) + '</p>' +
-        (S.notes[id].length ? '<div class="ex"><b>Where you used it:</b>' + S.notes[id].map((e) => '<p>' + esc(fillName(e)) + '</p>').join('') + '</div>' : '') + '</div>';
+    const groups = [];
+    let count = 0;
+    for (let n = 1; n <= 8; n++) for (const id of NOTE_ORDER.filter(k => S.notes[k] && home(k) === n)) {
+      const size = Math.max(1, S.notes[id].length);
+      groups.push({ id, n, start: count, end: count + size }); count += size;
     }
+    const w = journalWindow(count, page);
+    for (const g of groups) {
+      const lo = Math.max(w.start, g.start), hi = Math.min(w.end, g.end);
+      if (lo >= hi) continue;
+      const nt = NOTES[g.id];
+      h += '<h3 class="rplace">' + esc(misLabel(g.n)) + '</h3><div class="card"><div class="kind ' + nt.kind.toLowerCase() + '">' + nt.kind + '</div><h3>' + esc(nt.title) + '</h3>' + (nt.latin ? '<p class="latin">' + esc(nt.latin) + '</p>' : '') + '<p>' + esc(nt.body) + '</p>';
+      if (S.notes[g.id].length) h += '<div class="ex"><b>Where you used it:</b>' + S.notes[g.id].slice(lo - g.start, hi - g.start).map(e => '<p>' + esc(fillName(e)) + '</p>').join('') + '</div>';
+      h += '</div>';
+    }
+    h += journalPager(w);
   } else if (jTab === 'back') {
     h += '<p class="sub">Your choices, and what to notice about them. Nothing here is a score.</p>';
     const R = S.refl || [];
     if (!R.length) h += '<p class="empty">Nothing yet.</p>';
+    const w = journalWindow(R.length, page);
     let last = null;
-    for (let i = R.length - 1; i >= 0; i--) {
+    for (let i = R.length - 1 - w.start; i >= R.length - w.end; i--) {
       const r = R[i];
       if (r.p !== last) { h += '<h3 class="rplace">' + esc(r.p) + '</h3>'; last = r.p; }
       h += '<div class="card refl ' + r.tone + '"><p class="said">\u201c' + esc(r.c) + '\u201d</p><p class="rh">' + TONE_HEAD[r.tone] + '</p><p>' + esc(fillName(r.t)) + '</p></div>';
     }
+    h += journalPager(w);
   } else if (jTab === 'eudora') {
     h += '<p class="sub">Your teacher’s unfinished notebook.</p>';
     for (const p of EUDORA) {
@@ -902,6 +926,7 @@ function openJournal(tab) {
   h += '</div>';
   openModal(h, 'journal');
   document.querySelectorAll('#modalBody .tab').forEach((b) => b.onclick = () => openJournal(b.dataset.tab));
+  document.querySelectorAll('#modalBody [data-jpage]').forEach(b => b.onclick = () => openJournal(jTab, Number(b.dataset.jpage)));
   const lb = $('#openLedgerBtn'); if (lb) lb.onclick = () => openLedger();
 }
 function tasks() {
