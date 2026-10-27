@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 with sync_playwright() as pw:
     r = Run('touch', pw=pw)

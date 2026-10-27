@@ -6,7 +6,7 @@ T: the real hand-off from Mission 1's end screen, reloads before and during Miss
 H: Hale admitted his error in Mission 1; a fair portrait owned; partial and crowd-pleasing evidence at the hearing
 P: the hearing's prerequisite, both bids read: with neither, with each one alone (guild first in one game, Marrow first in another),
    with a reload between the two, and then both. Tessaly won't open the hearing and Oren keeps pointing at the board until both are read."""
-import sys, json; sys.path.insert(0, 'tests')
+import sys, json; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def boot(r, m1, extra):

@@ -1,7 +1,7 @@
 """Full campaign progression: one new game played from Mission 1 to the end of Mission 8 through the real end-screen hand-offs
 ("Go on to Mission N"), using each mission's thorough route, with a reload between missions. Slow: allow 40+ minutes.
 Usage: python3 tests/campaign.py"""
-import sys, time; sys.path.insert(0, 'tests')
+import sys, time; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def next_mission(r, n):

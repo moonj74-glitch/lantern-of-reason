@@ -25,6 +25,27 @@ async function main(){
  }
  const note=Object.keys(a.NOTES)[0],clue=Object.keys(a.CLUES)[0];a.S.notes[note]=['Quoted "text" & Unicode 星 preserved.'];a.S.noteOrder=[note];a.S.clues[clue]=true;a.S.clueOrder=[clue];a.S.refl=[{p:'The square',c:'A choice',tone:'good',t:'Reasoning & evidence'}];a.S.reflNew=true;a.save();
  const full=clone(a.backupSnapshot());assert.equal(Object.keys(full.starts.snaps).length,8);a.downloadBackup();assert.equal(downloads,1);assert.deepEqual(clone(a.validateBackup(JSON.parse(await blob.text()))),full);checks++;
+ // Complete histories and mission-owned, phase-compatible continuations in every slot.
+ const rejectUnchanged=(b,label)=>{const prior=new Map(store),count=writes;assert.throws(()=>a.restoreBackup(b),label);assert.equal(writes,count);assert.deepEqual(store,prior);checks++;};
+ const historySlots=[b=>b.campaign,b=>b.previous,b=>{b.replay=clone(b.campaign);b.replay.replay=8;return b.replay;},b=>b.starts.snaps[8]];
+ for(const select of historySlots)for(const field of [null,...Object.keys(full.campaign.history.m1)]){
+   const b=clone(full),s=select(b);if(field===null)s.history.m1={};else delete s.history.m1[field];rejectUnchanged(b,'incomplete archived record '+field);
+ }
+ for(const select of historySlots)for(const change of [s=>delete s.history.m1,s=>s.history.m8=clone(s.history.m1),s=>s.map='district',s=>{s.done=false;s.resume='m2.c.7';},s=>{s.done=false;s.resume='m8.c.0';},s=>{s.done=false;s.hearing=true;s.scene='court';s.resume='m8.intro.1';}]){
+   const b=clone(full);change(select(b));rejectUnchanged(b,'invalid campaign chronology or continuation');
+ }
+ for(let n=1;n<=8;n++){
+   const base=clone(full.starts.snaps[n]);
+   for(const suffix of ['intro.1','oren.hint','court','epilogue']){
+     const s=clone(base);s.resume=suffix==='oren.hint'?suffix:n===1?(suffix==='court'?'hear.0':suffix==='epilogue'?'epi':suffix):'m'+n+'.'+(suffix==='court'?'c.0':suffix==='epilogue'?'epi':suffix);
+     if(suffix==='court'||suffix==='epilogue'){s.hearing=true;s.scene=n===1?'hearing':'court';}
+     const b=clone(full);b.campaign=s;b.starts=null;assert(a.validateBackup(b));
+     a.S=s;const t=a.NODES[s.resume].t;assert.doesNotThrow(()=>typeof t==='function'?t():t);checks++;
+   }
+ }
+ const reported=clone(full);reported.campaign=clone(full.starts.snaps[2]);reported.starts=null;reported.campaign.history.m1={};reported.campaign.resume='m2.c.7';rejectUnchanged(reported,'reported Mission 2 soft lock');
+ const validM2=clone(full);validM2.campaign=clone(full.starts.snaps[2]);validM2.starts=null;Object.assign(validM2.campaign,{hearing:true,scene:'court',resume:'m2.c.7'});assert(a.validateBackup(validM2));a.S=validM2.campaign;assert.doesNotThrow(()=>a.NODES['m2.c.7'].t());checks++;
+ a.S=clone(full.campaign);
  // Imported timing must be complete in every slot before any storage write.
  const slots=[
    ['campaign',b=>b.campaign],['previous',b=>b.previous],
