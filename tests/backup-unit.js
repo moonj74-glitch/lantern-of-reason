@@ -25,6 +25,22 @@ async function main(){
  }
  const note=Object.keys(a.NOTES)[0],clue=Object.keys(a.CLUES)[0];a.S.notes[note]=['Quoted "text" & Unicode 星 preserved.'];a.S.noteOrder=[note];a.S.clues[clue]=true;a.S.clueOrder=[clue];a.S.refl=[{p:'The square',c:'A choice',tone:'good',t:'Reasoning & evidence'}];a.S.reflNew=true;a.save();
  const full=clone(a.backupSnapshot());assert.equal(Object.keys(full.starts.snaps).length,8);a.downloadBackup();assert.equal(downloads,1);assert.deepEqual(clone(a.validateBackup(JSON.parse(await blob.text()))),full);checks++;
+ // Imported timing must be complete in every slot before any storage write.
+ const slots=[
+   ['campaign',b=>b.campaign],['previous',b=>b.previous],
+   ['replay',b=>{b.replay=clone(b.campaign);b.replay.replay=b.replay.mission;return b.replay;}],
+   ['history',b=>b.campaign.history.m1],['snapshot',b=>b.starts.snaps[1]]
+ ];
+ for(const [label,select] of slots){
+   for(const field of [null,...Object.keys(a.newTm())]){
+     const b=clone(full),record=select(b),prior=new Map(store),writeCount=writes;
+     assert(record&&record.tm,label+' has a timing record');
+     if(field===null)record.tm={};else delete record.tm[field];
+     assert.throws(()=>a.restoreBackup(b),label+': missing '+(field||'all timing fields'));
+     assert.equal(writes,writeCount,label+': no storage writes');
+     assert.deepEqual(store,prior,label+': existing progress unchanged');checks++;
+   }
+ }
  for(const [label,mutate] of [
  ['HTML tone',b=>b.campaign.refl[0].tone='good"><img src=x>'],['HTML coordinate',b=>b.campaign.x='<img>'],['bad setting',b=>b.settings.sound='0" autofocus'],
  ['prototype',b=>b.campaign.flags=JSON.parse('{"__proto__":true}')],['unknown field',b=>b.campaign.unexpected=true],['unknown map',b=>b.campaign.map='unknown'],
@@ -41,6 +57,7 @@ async function main(){
  // Simulate a crash after one replacement and recover on the next startup.
  const keys=[a.keys.GKEY,a.keys.BKEY,a.keys.RKEY,a.keys.NKEY,a.keys.SKEY],prior=keys.map(k=>[k,store.get(k)||null]);store.set(a.keys.RESTORE_KEY,JSON.stringify(prior));store.set(a.keys.GKEY,'partial');a.recoverInterruptedRestore();assert.equal(store.get(a.keys.GKEY),prior[0][1]);assert(!store.has(a.keys.RESTORE_KEY));checks++;
  const html=fs.readFileSync(path.join(root,'dist/lantern-of-reason/index.html'),'utf8');for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);checks++;
+ assert.equal(html,read('index.html').replace('/*CSS*/',()=>read('style.css')).replace('/*JS*/',()=>data+'\n'+read('engine.js')),'bundle exactly matches source');checks++;
  console.log(JSON.stringify({status:'PASS',checks,missions:8,scope:'Typed backups, exact progress round trips, malformed input and interrupted/quota restore in Node VM; no browser/device tests'}));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

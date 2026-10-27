@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -97,7 +97,7 @@ function validateBackup(value) {
   const flags = dict(id,v=>typeof v==='boolean'?v:typeof v==='number'?num(-1e9,1e9)(v):id(v));
   const picked = dict(id,bool);
   const tmSpec = Object.fromEntries(Object.keys(newTm()).filter(k=>k!=='tabs').map(k=>[k,num()]));
-  tmSpec.tabs=dict(id,num(),30);const timing=rec(tmSpec);
+  tmSpec.tabs=dict(id,num(),30);const timing=rec(tmSpec,Object.keys(tmSpec));
   const history = dict(choice(['m1','m2','m3','m4','m5','m6','m7','m8']),rec({flags,clues:array(known(CLUES)),ending:id,trust:num(0,10),crowd:num(0,100),bond:num(-3,5),picked,tm:timing}),8);
   function state(v) {
     const spec={v:choice([1]),name:text(100),map:known(MAPS),x:num(),y:num(),dir:choice(['u','d','l','r']),
