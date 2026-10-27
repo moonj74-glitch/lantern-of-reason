@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.2';
+const VERSION = '0.6.3';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -627,8 +627,8 @@ function updateMeter(show, d) {
 let D = null; // { id, node, typing, full, lantern, onEnd }
 let pendingAfter = null;
 let typeTimer = 0;
-function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', S.name); }
-function fillName(t) { return String(t).replace(/\{name\}/g, S.name); }
+function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', () => S.name); }
+function fillName(t) { return String(t).replace(/\{name\}/g, () => S.name); }
 function startDialog(id, onEnd) {
   if (!NODES[id]) { console.warn('missing node', id); return; }
   if (id === 'oren.hint' && S && S.tm) S.tm.hints++;

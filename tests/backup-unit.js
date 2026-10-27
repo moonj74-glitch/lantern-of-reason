@@ -11,7 +11,7 @@ const ctx=vm.createContext({console,Blob,Date,Math,performance:{now:()=>0},navig
 const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0])].map(read).join('\n');
 let engine=read('engine.js');assert(engine.includes('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);'));
 engine=engine.replace('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);',`
-globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,
+globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,fillName,speakerName,
 get S(){return S},set S(v){S=v},keys:{GKEY,BKEY,RKEY,NKEY,SKEY,RESTORE_KEY},MAPS,NOTES,CLUES,NODES,ENDING_TITLES,MODS};
 enterWorld=()=>{};showTitle=()=>{};toast=()=>{};closeModal=()=>{};dropDialog=()=>{D=null};
 `);
@@ -56,6 +56,13 @@ async function main(){
  store.clear();a.restoreBackup(full);assert.deepEqual(JSON.parse(store.get(a.keys.GKEY)),full.campaign);assert.deepEqual(JSON.parse(store.get(a.keys.NKEY)),full.starts);assert(!store.has(a.keys.RESTORE_KEY));checks++;
  // Simulate a crash after one replacement and recover on the next startup.
  const keys=[a.keys.GKEY,a.keys.BKEY,a.keys.RKEY,a.keys.NKEY,a.keys.SKEY],prior=keys.map(k=>[k,store.get(k)||null]);store.set(a.keys.RESTORE_KEY,JSON.stringify(prior));store.set(a.keys.GKEY,'partial');a.recoverInterruptedRestore();assert.equal(store.get(a.keys.GKEY),prior[0][1]);assert(!store.has(a.keys.RESTORE_KEY));checks++;
+ // Imported names are literal text, never replacement-string instructions.
+ for(const name of ['$`',"$'",'$&','$$',"$`$'".repeat(20)]){
+   a.S=clone(full.campaign);a.S.name=name;
+   const input='{name}'.repeat(600);
+   assert.equal(a.fillName(input),name.repeat(600));assert.equal(a.speakerName('you'),name);checks++;
+ }
+ a.S=clone(full.campaign);
  // Exercise the real journal renderer at the maximum accepted collection sizes.
  const large=clone(full),ids=Object.keys(a.NOTES);
  large.campaign.notes=Object.fromEntries(ids.map((id,n)=>[id,Array.from({length:1000},(_,i)=>'NOTE_'+n+'_'+i)]));
