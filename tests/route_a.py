@@ -1,5 +1,5 @@
 """Route A: thorough, best-reasoning playthrough. Every clue, both secrets, tentative->help revise, strong evidence, The Rope Goes Up."""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 with sync_playwright() as pw:

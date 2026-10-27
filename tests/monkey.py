@@ -4,7 +4,7 @@ Plays with random choices, random wandering, menus, puzzles, and random reloads.
 Oren's hint (what a player who asks Oren would do), more often late in a run, and records its path to tests/shots/monkey-SEED.trace.json.
 Fails on: page errors, console warnings/errors (e.g. a missing dialogue node), out-of-range values,
 a dialogue that can't be advanced, or never reaching the end screen."""
-import sys, random, time, json; sys.path.insert(0, 'tests')
+import sys, random, time, json; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 from playwright.sync_api import TimeoutError as PWTimeout
 

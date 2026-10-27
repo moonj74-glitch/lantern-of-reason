@@ -4,7 +4,7 @@ A: a strong campaign record; Hale's criticism granted with its evidence, the Las
 B: a weak record; the criticism denied, the Academy as it was -> The Old Academy
 C: Eudora never found (Wyn carries her plan); granted plainly; no Academy -> A Reading Room (or the hill decides, if the vote fails)
 T: the real hand-off from Mission 7's end screen, a reload with the lesson solved, a mid-council resume, the title screen after the campaign"""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 GOOD = {'m1': 'clear', 'm2': 'kept', 'm3': 'open', 'm4': 'withdrawn', 'm5': 'sound', 'm6': 'answered', 'm7': 'health'}

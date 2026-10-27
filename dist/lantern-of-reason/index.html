@@ -382,7 +382,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
         <button id="settingsBtn" class="btn ghost">Settings</button>
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
-      <p class="tfoot">Prototype v0.6.3</p>
+      <p class="tfoot">Prototype v0.6.4</p>
     </div>
   </section>
 
@@ -5173,7 +5173,7 @@ MODS[8] = M8;
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.3';
+const VERSION = '0.6.4';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -5269,7 +5269,8 @@ function validateBackup(value) {
   const picked = dict(id,bool);
   const tmSpec = Object.fromEntries(Object.keys(newTm()).filter(k=>k!=='tabs').map(k=>[k,num()]));
   tmSpec.tabs=dict(id,num(),30);const timing=rec(tmSpec,Object.keys(tmSpec));
-  const history = dict(choice(['m1','m2','m3','m4','m5','m6','m7','m8']),rec({flags,clues:array(known(CLUES)),ending:id,trust:num(0,10),crowd:num(0,100),bond:num(-3,5),picked,tm:timing}),8);
+  const historySpec={flags,clues:array(known(CLUES)),ending:id,trust:num(0,10),crowd:num(0,100),bond:num(-3,5),picked,tm:timing};
+  const history = dict(choice(['m1','m2','m3','m4','m5','m6','m7','m8']),rec(historySpec,Object.keys(historySpec)),8);
   function state(v) {
     const spec={v:choice([1]),name:text(100),map:known(MAPS),x:num(),y:num(),dir:choice(['u','d','l','r']),
       flags,clues:dict(known(CLUES),bool),clueOrder:array(known(CLUES)),notes:dict(known(NOTES),array(text(),1000)),noteOrder:array(known(NOTES)),picked,
@@ -5282,7 +5283,23 @@ function validateBackup(value) {
     const map=MAPS[out.map];if(out.x>=map.W*T||out.y>=map.H*T)bad();
     if(out.replay&&out.replay!==out.mission)bad();
     if(out.done&&(!out.ending||!own(ENDING_TITLES[out.mission]||{},out.ending)))bad();
-    for(const [k,h] of Object.entries(out.history)){if(h.ending&&!own(ENDING_TITLES[+k.slice(1)]||{},h.ending))bad();}
+    // Archived records are complete and contiguous: only earlier missions belong here.
+    if(Object.keys(out.history).length!==out.mission-1)bad();
+    for(let n=1;n<out.mission;n++)if(!own(out.history,'m'+n))bad();
+    for(const [k,h] of Object.entries(out.history)){if(!own(ENDING_TITLES[+k.slice(1)]||{},h.ending))bad();}
+    const missionMap=out.mission===1?['district','station']:[MODS[out.mission].map];
+    if(!missionMap.includes(out.map))bad();
+    if(out.hearing){if(out.scene!==(out.mission===1?'hearing':'court'))bad();}
+    else if(out.scene!==null&&!(out.mission===1&&out.scene==='harbor'&&out.map==='district'))bad();
+    if(out.resume){
+      if(out.done)bad();
+      const node=out.resume.replace(/^p\./,''),owner=/^m([2-8])\./.exec(node);
+      const shared=node==='oren.hint'||node==='poster.look'&&out.mission===2;
+      if(!shared&&(owner?+owner[1]:1)!==out.mission)bad();
+      const court=/^m[2-8]\.(c|epi)(\.|$)/.test(node)||/^(hear|rebuild|epi)(\.|$)/.test(node);
+      if(!shared&&court!==out.hearing)bad();
+      if(out.mission===1&&court&&out.map!=='district')bad();
+    }
     return out;
   }
   const settings=rec({text:choice(['s','m','l']),instant:bool,reduced:bool,left:bool,sound:num(0,1)},['text','instant','reduced','left','sound']);

@@ -5,7 +5,7 @@ B: a straw man of Hale, "do everything" -> Promises Unkept
 C: a promise to Oren kept: the library first, honestly costed, after stating Hale's case -> The Long Memory
 D: no steelman: a defensible plan the House won't carry -> Behind Closed Doors
 T: the real hand-off from Mission 6's end screen, a reload after the budget board, a mid-House resume"""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def hist(m6finding='answered', trust=6, public=True):

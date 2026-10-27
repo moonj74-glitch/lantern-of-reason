@@ -3,7 +3,7 @@ A: thorough best route (lantern on Garrow and Bask, the sample board, the mill l
 B: straight to the hearing, the crowd-pleasing answers, a ban -> The Wrong Ban
 C: the right evidence, then an overreaction (burn it all) -> Half Measures
 T: the real hand-off from Mission 4's end screen, a reload with a solved puzzle, a mid-hearing resume"""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def hist(m4finding='withdrawn', trust=6):

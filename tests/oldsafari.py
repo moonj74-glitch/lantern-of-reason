@@ -4,7 +4,7 @@ strips those three from its CSS (and applies the game's `@supports not (inset: 0
 would), and checks in Chromium that full-screen layers still cover the screen, the end screen still scrolls to its
 buttons, pop-ups still fit, and stacked buttons still have space between them.
 This is a simulation of two missing CSS features in Chromium. It is not Safari, and it says nothing else about Safari."""
-import sys, re, os, pathlib, tempfile; sys.path.insert(0, 'tests')
+import sys, re, os, pathlib, tempfile; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import harness
 from harness import *
 

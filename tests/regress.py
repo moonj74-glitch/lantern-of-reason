@@ -1,7 +1,7 @@
 """Targeted regression checks for v0.3.0 risks. Usage: python3 tests/regress.py
 Double taps on evidence, the lantern after a miss, partial answers, old (v0.2.2-shaped) saves,
 encounter checkpoints after a miss, stable choice order, and every ending-summary combination."""
-import sys, json, itertools; sys.path.insert(0, 'tests')
+import sys, json, itertools; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def new_game(r):
