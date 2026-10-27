@@ -11,7 +11,7 @@ const ctx=vm.createContext({console,Blob,Date,Math,performance:{now:()=>0},navig
 const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0])].map(read).join('\n');
 let engine=read('engine.js');assert(engine.includes('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);'));
 engine=engine.replace('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);',`
-globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,
+globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,
 get S(){return S},set S(v){S=v},keys:{GKEY,BKEY,RKEY,NKEY,SKEY,RESTORE_KEY},MAPS,NOTES,CLUES,NODES,ENDING_TITLES,MODS};
 enterWorld=()=>{};showTitle=()=>{};toast=()=>{};closeModal=()=>{};dropDialog=()=>{D=null};
 `);
@@ -56,6 +56,33 @@ async function main(){
  store.clear();a.restoreBackup(full);assert.deepEqual(JSON.parse(store.get(a.keys.GKEY)),full.campaign);assert.deepEqual(JSON.parse(store.get(a.keys.NKEY)),full.starts);assert(!store.has(a.keys.RESTORE_KEY));checks++;
  // Simulate a crash after one replacement and recover on the next startup.
  const keys=[a.keys.GKEY,a.keys.BKEY,a.keys.RKEY,a.keys.NKEY,a.keys.SKEY],prior=keys.map(k=>[k,store.get(k)||null]);store.set(a.keys.RESTORE_KEY,JSON.stringify(prior));store.set(a.keys.GKEY,'partial');a.recoverInterruptedRestore();assert.equal(store.get(a.keys.GKEY),prior[0][1]);assert(!store.has(a.keys.RESTORE_KEY));checks++;
+ // Exercise the real journal renderer at the maximum accepted collection sizes.
+ const large=clone(full),ids=Object.keys(a.NOTES);
+ large.campaign.notes=Object.fromEntries(ids.map((id,n)=>[id,Array.from({length:1000},(_,i)=>'NOTE_'+n+'_'+i)]));
+ large.campaign.noteOrder=ids;
+ large.campaign.refl=Array.from({length:20000},(_,i)=>({p:'Place '+(i%2),c:'REF_'+i,tone:'good',t:'Reflection '+i}));
+ assert(a.validateBackup(large));checks++;
+ a.S=clone(large.campaign);
+ const noteBefore=JSON.stringify(a.S.notes),reflBefore=JSON.stringify(a.S.refl);
+ for(const [tab,total,pattern] of [['notes',ids.length*1000,/NOTE_\d+_\d+/g],['back',20000,/REF_\d+/g]]){
+   const seen=new Set(),pages=Math.ceil(total/a.JOURNAL_PAGE_SIZE);
+   for(let page=0;page<pages;page++){
+     a.openJournal(tab,page);
+     const matches=node.innerHTML.match(pattern)||[];
+     assert.equal(matches.length,Math.min(a.JOURNAL_PAGE_SIZE,total-page*a.JOURNAL_PAGE_SIZE));
+     assert(matches.length<=12,'bounded imported records per render');
+     assert((node.innerHTML.match(/<(?:p|div|h[23]|button|nav|span|b)\b/g)||[]).length<220,'bounded DOM elements');
+     for(const value of matches){assert(!seen.has(value),'record appears once');seen.add(value);}
+   }
+   assert.equal(seen.size,total,'all journal records reachable');checks++;
+ }
+ assert.equal(JSON.stringify(a.S.notes),noteBefore);assert.equal(JSON.stringify(a.S.refl),reflBefore);checks++;
+ a.S=clone(full.campaign);a.S.notes[note]=['<img src=x onerror=alert(1)> {name}'];
+ a.S.refl=[{p:'<p>',c:'<script>',tone:'good',t:'<img> {name}'}];
+ for(const tab of ['notes','back']){a.openJournal(tab);assert(!/<(?:img|script)[ >]/.test(node.innerHTML));assert(node.innerHTML.includes('&lt;'));checks++;}
+ assert.deepEqual(clone(a.journalWindow(13,999)),{page:1,pages:2,start:12,end:13});
+ assert.deepEqual(clone(a.journalWindow(0,-1)),{page:0,pages:1,start:0,end:0});checks++;
+ a.S=clone(full.campaign);
  const html=fs.readFileSync(path.join(root,'dist/lantern-of-reason/index.html'),'utf8');for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);checks++;
  assert.equal(html,read('index.html').replace('/*CSS*/',()=>read('style.css')).replace('/*JS*/',()=>data+'\n'+read('engine.js')),'bundle exactly matches source');checks++;
  console.log(JSON.stringify({status:'PASS',checks,missions:8,scope:'Typed backups, exact progress round trips, malformed input and interrupted/quota restore in Node VM; no browser/device tests'}));
