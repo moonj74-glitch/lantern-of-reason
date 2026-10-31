@@ -51,6 +51,7 @@ python3 tests/hintwalk.py N [device]   # reachability: follow only Oren's hints 
 python3 tests/replay.py R|F|O   # replays: entry, early exit, reloads, completion, campaign storage byte-identical (R); final campaign record (F); a v0.5.0 save loads (O, needs the frozen v0.5.0 build; LR_V050)
 python3 tests/mission2.py P     # the hearing's prerequisite: neither bid, each bid alone, a reload between, both
 python3 tests/a11y.py S         # screen-reader announcements (no screen reader is run)
+python3 tests/savefail.py       # a failed save is reported once, with a notice on recovery
 python3 tests/oldsafari.py [device]   # simulated old Safari: strips inset, flex gap and :focus-visible in Chromium. Not Safari
 ```
 Static compatibility check (not in tests/, needs npm): eslint 8.57.1 + eslint-plugin-compat 4.2.0 (ES2019 parser) and doiuse 6.0.6, both on caniuse-lite 1.0.30001817, targeting `safari >= 13, ios_saf >= 13`. Setup is in the v0.6.0 test results.
@@ -156,6 +157,11 @@ Every argument, rewarded answer and feedback line must claim only what the in-st
 
 Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt what's right, push back where it's wrong, then implement the approved scope and rerun the tests. Deliver the game zip, the source zip and a handoff for GPT (what's implemented, what remains, claims checked and against which sources, tests that actually ran with seeds, unresolved findings, next mission, and the argument/evidence mappings and ledger data). Keep replies short and in plain language. Treat timed-out test runs as incomplete. Change a test's expectation only when the intended reasoning rule changed, and say so.
 ## Releases
+
+**v0.6.1 (2026-10-31)**: v0.6.0 plus two bounded changes and nothing else.
+- **Graphics:** ground tile variation, soft wall shadows, a screen-edge vignette.
+- **Save-failure notice (Claude's own patch):** a failed save (storage full or blocked) is reported once, with another notice when saving works again. The Settings and playtest "Saved" messages now report failure. This is NOT the LR-PLANv11 "two-replacement" candidate (`57c0ec1f…`), whose code was never supplied to this session; it is not integrated. The replay-exit changes and section 6 are also not integrated. Test: `tests/savefail.py` (mutation-checked).
+- Test results: `notes/test-results-v0.6.1.md`.
 
 **v0.6.0 (2026-10-21)**, build sha256 `9cc08d25cd1941ec1369cdd8dd6c6bd1772da87e2c36e3d166835cd0dc8336a4`, game source commit `cf9b5e0`.
 - **What it adds:** GPT's eight agreed improvements (LRv2): replays, hint markers, notes grouped by mission, the campaign record, a Continue label naming the mission, screen-reader announcements, older-Safari fixes and reachability tests.

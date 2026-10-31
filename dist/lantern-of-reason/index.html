@@ -5220,10 +5220,16 @@ function save() {
   if (!S) return;
   let out = S;
   if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; if (S.tm) out.tm = S.tm; }
-  if (S.replay) { lsSet(RKEY, out); return; }
-  const prev = lsGet(GKEY);
-  if (prev) lsSet(BKEY, prev);
-  lsSet(GKEY, out);
+  let ok;
+  if (S.replay) ok = lsSet(RKEY, out);
+  else { const prev = lsGet(GKEY); if (prev) lsSet(BKEY, prev); ok = lsSet(GKEY, out); }
+  saveReport(ok);
+}
+/* v0.6.1: a failed save (storage full, blocked, private mode) is no longer silent. The player is told once, and again only after it has worked in between. */
+let saveBad = false;
+function saveReport(ok) {
+  if (!ok && !saveBad) { saveBad = true; toast('Couldn\u2019t save on this device. Your progress is kept only while this page stays open.', 'note'); }
+  else if (ok && saveBad) { saveBad = false; toast('Saving works again.', 'clue'); }
 }
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
 const saveOk = (s) => s && s.v === 1 && typeof s.x === 'number' && s.flags;
@@ -6770,7 +6776,7 @@ function showEnd() {
   document.querySelectorAll('#ptNext button').forEach((b) => b.onclick = () => { nextV = b.dataset.v; document.querySelectorAll('#ptNext button').forEach((x) => x.classList.toggle('on', x === b)); });
   const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString() });
   const store1 = (a) => { if (!S.replay) return lsSet(PKEY, a); const all = lsGet(PRKEY) || {}; all.m1 = a; lsSet(PRKEY, all); };
-  $('#ptSave').onclick = () => { store1(collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
+  $('#ptSave').onclick = () => { $('#ptMsg').textContent = store1(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
   $('#ptCopy').onclick = () => {
     const a = collect(); store1(a);
     const rb = { repair: 'Repair the drain', board: 'Public Case Board', academy: 'Open the lecture room' }[f('rebuild')] || '\u2014';
@@ -6800,9 +6806,9 @@ function showEndMod() {
     '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
     endButtons(n, !!nextM);
   const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString() });
-  const store = (a) => { const all = lsGet(PK) || {}; all['m' + n] = a; lsSet(PK, all); };
+  const store = (a) => { const all = lsGet(PK) || {}; all['m' + n] = a; return lsSet(PK, all); };
   const nx = $('#endNext'); if (nx) nx.onclick = () => { ac(); beginMission(n + 1); };
-  $('#ptSave').onclick = () => { store(collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
+  $('#ptSave').onclick = () => { $('#ptMsg').textContent = store(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
   $('#ptCopy').onclick = () => {
     const a = collect(); store(a);
     const txt = 'Lantern of Reason, Mission ' + n + ' ' + (S.replay ? 'replay ' : '') + 'playtest (v' + VERSION + ')\nOutcome: ' + E.title + (M.copyLine ? '\n' + M.copyLine() : '') +
@@ -7018,6 +7024,7 @@ window.__LR = {
   /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
   hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
   hintMark() { return hintMark; },
+  saveFailing() { return saveBad; },
   askOren() { if (!busy() && f('introDone') && !S.hearing) interact({ id: 'oren', name: 'Oren', oren: true }); },
   unreachable() {
     const sx = Math.floor(S.x / T), sy = Math.floor((S.y - 4) / T); const out = [];
