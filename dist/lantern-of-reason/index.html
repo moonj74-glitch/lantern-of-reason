@@ -382,7 +382,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
         <button id="settingsBtn" class="btn ghost">Settings</button>
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
-      <p class="tfoot">Prototype v0.6.0</p>
+      <p class="tfoot">Prototype v0.6.1</p>
     </div>
   </section>
 
@@ -5173,7 +5173,7 @@ MODS[8] = M8;
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -6296,6 +6296,17 @@ function base(mapId) {
   if (baseCache[mapId]) return baseCache[mapId];
   const m = MAPS[mapId]; const c = document.createElement('canvas'); c.width = m.W * T; c.height = m.H * T; const g = c.getContext('2d');
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) drawTile(g, m, x, y);
+  // v0.6.1: break up the tile grid (patchy light and wear) and give walls a soft shadow on the floor beside them
+  for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+    const t = m.g[y][x], px = x * T, py = y * T, h = hash(x, y, 77), h2 = hash(x, y, 91);
+    if (!SOLID_TILES.has(t) && t !== 2 && t !== 3 && t !== 11) {
+      g.fillStyle = h > 0.5 ? 'rgba(255,240,200,' + ((h - 0.5) * 0.05).toFixed(3) + ')' : 'rgba(30,20,10,' + ((0.5 - h) * 0.06).toFixed(3) + ')'; g.fillRect(px, py, T, T);
+      if (h2 > 0.93 && (t === 7 || t === 9 || t === 0)) { g.fillStyle = 'rgba(40,28,16,.10)'; g.beginPath(); g.ellipse(px + 6 + h * 20, py + 6 + h2 * 20, 5, 3, h * 3, 0, 7); g.fill(); }
+      const wallN = y > 0 && SOLID_TILES.has(m.g[y - 1][x]) && m.g[y - 1][x] !== 2, wallW = x > 0 && SOLID_TILES.has(m.g[y][x - 1]) && m.g[y][x - 1] !== 2;
+      if (wallN) { const gr = g.createLinearGradient(0, py, 0, py + 10); gr.addColorStop(0, 'rgba(10,6,2,.30)'); gr.addColorStop(1, 'rgba(10,6,2,0)'); g.fillStyle = gr; g.fillRect(px, py, T, 10); }
+      if (wallW) { const gr = g.createLinearGradient(px, 0, px + 7, 0); gr.addColorStop(0, 'rgba(10,6,2,.20)'); gr.addColorStop(1, 'rgba(10,6,2,0)'); g.fillStyle = gr; g.fillRect(px, py, 7, T); }
+    }
+  }
   for (const b of m.B) drawBuilding(g, b);
   baseCache[mapId] = c; return c;
 }
@@ -6592,7 +6603,12 @@ function render(t) {
   if (!lantern) for (const e of allEnts()) { if (e.map !== S.map || !e.hidden) continue; if (e.id === 'owls' && f('secretOpen')) continue; if (e.id === 'owlsq' && f('owlsQ')) continue; if (e.id === 'graffiti' && f('sawGraffiti')) continue; if (e.id === 'stain' && has('seep')) continue; if (e.found && e.found()) continue; const [ex, ey] = entPos(e); if (Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y) < 4 * T) hint = true; }
   if (m.dark && !lantern) hint = true;
   $('#lanternBtn').classList.toggle('pulse', hint && !SET.reduced);
+  // v0.6.1: soft vignette; darker and warmer at the edges indoors and at dusk
+  { ctx.setTransform(1, 0, 0, 1, 0, 0); const W = cv.width, H = cv.height, d = Math.hypot(W, H) / 2;
+    if (!vigC || vigC.w !== W || vigC.h !== H) { vigC = { w: W, h: H, g: ctx.createRadialGradient(W / 2, H / 2, d * 0.45, W / 2, H / 2, d) }; vigC.g.addColorStop(0, 'rgba(12,8,4,0)'); vigC.g.addColorStop(1, 'rgba(12,8,4,.46)'); }
+    ctx.fillStyle = vigC.g; ctx.fillRect(0, 0, W, H); }
 }
+let vigC = null;
 let darkC = null;
 function darkCanvas() { if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) { darkC = document.createElement('canvas'); darkC.width = cv.width; darkC.height = cv.height; } return darkC; }
 function drawPlayer(t) {

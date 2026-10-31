@@ -168,7 +168,7 @@ with sync_playwright() as pw:
         snaps = r.js("() => Object.keys((JSON.parse(localStorage.getItem('lantern.starts.v1') || '{}').snaps) || {})")
         checks = [
             ('the old save came from v0.5.0, with no snapshots', old_version == '0.5.0' and old[0] and old[1] is None),
-            ('this build is v0.6.0', new_version == '0.6.0'),
+            ('this build is v0.6.1', new_version == '0.6.1'),
             ('title continues the old save and names its mission', t['cont'] and 'Mission 3' in t['cont']),
             ('finished missions listed but not replayable', m['items'] and not any(i['on'] for i in m['items']) and 'Can’t be replayed' in m['text']),
             ('the old save resumes in Mission 3 with its progress', S['mission'] == 3 and S['flags'].get('metIone') is not None or S['clues'].get('t_ione')),
