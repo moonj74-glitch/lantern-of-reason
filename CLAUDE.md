@@ -165,7 +165,7 @@ Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt w
 
 **v0.6.1 (2026-10-31)**: v0.6.0 plus two bounded changes and nothing else.
 - **Graphics:** ground tile variation, soft wall shadows, a screen-edge vignette.
-- **Save-failure notice (Claude's own patch):** a failed save (storage full or blocked) is reported once, with another notice when saving works again. The Settings and playtest "Saved" messages now report failure. This is NOT the LR-PLANv11 "two-replacement" candidate (`57c0ec1f…`), whose code was never supplied to this session; it is not integrated. The replay-exit changes and section 6 are also not integrated. Test: `tests/savefail.py` (mutation-checked).
+- **Save-failure notice (Claude's own patch):** a failed save (storage full or blocked) is reported once, with another notice when saving works again. The Settings and playtest "Saved" messages now report failure. This is NOT the LR-PLANv11 "two-replacement" candidate (`57c0ec1f…`), whose code was never supplied to this session; it is not integrated. The replay-exit changes and section 6 are also not integrated. Test: `tests/savefail.py` (mutation-checked). Superseded in v0.6.2, which implements the handoff's behaviour and replaces that test with `persist.py`.
 - Test results: `notes/test-results-v0.6.1.md`.
 
 **v0.6.0 (2026-10-21)**, build sha256 `9cc08d25cd1941ec1369cdd8dd6c6bd1772da87e2c36e3d166835cd0dc8336a4`, game source commit `cf9b5e0`.
