@@ -660,6 +660,7 @@ function choiceList() {
 function heldClues() { return MCLUES().filter((id) => has(id)); }
 function renderChoices() {
   const box = $('#dlgChoices'); box.innerHTML = '';
+  if (D) D.view = (D.view || 0) + 1;
   if (D.locked) return;
   for (const c of choiceList()) {
     const b = document.createElement('button');
@@ -673,7 +674,8 @@ function renderChoices() {
       b.onclick = () => pick(c);
     }
     if (c.lan) b.classList.add('lan');
-    { const inner = b.onclick, nid = D.id; b.onclick = (ev) => { if (!D || D.id !== nid || b.dataset.used) return; if (!c.present) b.dataset.used = '1'; inner(ev); }; }
+    // one view, one activation: a button from an earlier view (even of the same node, like a hub) or a repeated delivery does nothing
+    { const inner = b.onclick, nid = D.id, view = D.view; b.onclick = (ev) => { if (!D || D.id !== nid || D.view !== view || !b.isConnected || b.dataset.used) return; if (!c.present) b.dataset.used = '1'; inner(ev); }; }
     box.appendChild(b);
   }
   const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });

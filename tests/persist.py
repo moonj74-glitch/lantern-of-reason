@@ -1,10 +1,14 @@
-"""Persistence regressions (v0.6.2). Usage: python3 tests/persist.py S|R|C
+"""Persistence regressions (v0.6.2). Usage: python3 tests/persist.py S|R|C|M
 S: save failures: campaign primary, replay primary, backup-only, combined, repeated, recovery, new episode after recovery, circular state
    (serialization failure), Settings status open during failure and recovery, Save-and-return failing and retrying with state/modal kept.
 R: replay exit: Settings "End this replay" and the finished replay's "Back to the title" fail then succeed; state, screen and modal kept on
    failure; RKEY removed on success; an absent key counts as removed; campaign storage bytes and existence unchanged; no autosave recreates RKEY.
 C: unusable saves: unsupported schema, nonexistent mission, invalid map, malformed collection, missing resume node, replay marker in the campaign
    slot; each is refused without changing storage and told apart from absence; a legacy v1 save with no mission/history still loads.
+M: per mission 1-8, with the retained concrete action (M1 fenn.start>trace, M2 m2.board>guild, M3 m3.wyn.hub>records, M4 m4.quist.hub>orders,
+   M5 m5.garrow.hub>board, M6 m6.mabry.hub>when, M7 m7.tamsin.1>stake, M8 m8.hale.1>why): the node and enabled choice are asserted first; one activation is
+   compared with duplicate delivery of the same click (state must be identical); a stale button from the previous view does nothing; and a reload right after
+   the action restores the checkpoint, after which the action is earned once, giving the same state as the uninterrupted reference.
 Storage failures are injected by replacing Storage.prototype.setItem in the page (restored in finally). Real controls only; chromium emulation."""
 import sys, json; sys.path.insert(0, 'tests')
 from harness import *
@@ -32,6 +36,95 @@ def to_replay(r):
         if r.js('() => window.__LR.screen') != 'intro': break
         r.click('#introNext'); r.page.wait_for_timeout(80)
     r.page.wait_for_timeout(600); r.plan = {}; r.dialog(); r.settle()
+
+ENDS = {1: 'clear', 2: 'kept', 3: 'open', 4: 'withdrawn', 5: 'sound', 6: 'answered', 7: 'health'}
+def hist_to(n):
+    h = {}
+    for k, e in ENDS.items():
+        if k >= n: continue
+        fl = {'finding': e}
+        if k == 1: fl = {'proposal': 'act', 'invoice': True, 'page': True, 'doorOpen': True}
+        if k == 2: fl = {'ruling': 'guild', 'rec': 'guild', 'levyShown': True, 'defined': True, 'm2letter': True}
+        if k == 6: fl.update({'foundEudora': True, 'eudoraRevised': True})
+        h['m%d' % k] = {'flags': fl, 'clues': [], 'ending': e, 'trust': 7, 'picked': {}}
+    return h
+BIND = {1: ('fenn', 'fenn.start', 'trace'), 2: ('courtboard', 'm2.board', 'guild'), 3: ('wyn', 'm3.wyn.hub', 'records'), 4: ('quist', 'm4.quist.hub', 'orders'),
+        5: ('garrow', 'm5.garrow.hub', 'board'), 6: ('mabry', 'm6.mabry.hub', 'when'), 7: ('tamsin7', 'm7.tamsin.1', 'stake'), 8: ('hale8', 'm8.hale.1', 'why')}
+PROJ = """() => { const S = JSON.parse(JSON.stringify(window.__LR.S)); for (const k of ['tm', 'x', 'y', 'dir', 'started', 'seed', 'resume', 'ledgerTry', 'lgTry']) delete S[k];
+  const sort = (o) => Array.isArray(o) ? o.map(sort) : (o && typeof o === 'object') ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, sort(o[k])])) : o; return JSON.stringify(sort(S)); }"""
+def reach(r, ent, node, choice):
+    """walk to the entity and play forward until `node` shows with `choice` enabled; other choice nodes take their exit or first option"""
+    for attempt in range(4):
+        r.js(f"() => window.__LR.walkTo('{ent}')")
+        for _ in range(80):
+            r.page.wait_for_timeout(100)
+            if not r.js('() => window.__LR.walking()'): break
+        r.page.wait_for_timeout(250)
+        if not r.dstate()['open'] and not r.dstate()['modal']: r.click('#talkBtn'); r.page.wait_for_timeout(250)
+        for _ in range(60):
+            st = r.dstate()
+            if not st['open']: break
+            if st['typing']: r.click('#dlgText'); continue
+            cids = [c['cid'] for c in st['ch'] if not c['dis']]
+            if st['id'] == node and choice in cids: return True
+            if '_cont' in cids: r.click('#dlgChoices button[data-cid="_cont"]'); continue
+            if cids:
+                pick = next((c for c in ('leave', 'no', 'back') if c in cids), cids[0]); r.click(f'#dlgChoices button[data-cid="{pick}"]'); r.page.wait_for_timeout(40); continue
+            if st['next']: r.click('#dlgNext'); r.page.wait_for_timeout(30); continue
+            r.page.wait_for_timeout(60)
+        r.settle()
+    return False
+def setup(r, n):
+    new_game(r)
+    if n > 1:
+        r.js("(a) => window.__LR.begin(a.n, a.h, {})", {'n': n, 'h': hist_to(n)}); r.page.wait_for_timeout(700); r.plan = {}; r.dialog(); r.settle()
+def variant(pw, n, mode):
+    ent, node, choice = BIND[n]; r = Run(f'MX{n}-{mode}', pw=pw)
+    try:
+        setup(r, n)
+        if n == 2: r.js("() => { window.__LR.S.flags.metTessaly = true; }")
+        ok = reach(r, ent, node, choice)
+        out = {'reach': ok}
+        if not ok: return out
+        out['pre'] = r.js(PROJ)
+        # a stale button: another choice of this view, captured now and fired after the view has moved on
+        r.js("(c) => { const bs = [...document.querySelectorAll('#dlgChoices button')].filter((b) => b.dataset.cid !== c && b.dataset.cid !== 'show'); window.__stale = bs[0] || null; }", choice)
+        sel = f'#dlgChoices button[data-cid="{choice}"]'
+        if mode == 'dup': r.js("(s) => { const b = document.querySelector(s); b.click(); b.click(); b.click(); }", sel)
+        else: r.click(sel)
+        r.page.wait_for_timeout(500)
+        out['post'] = r.js(PROJ)
+        if mode == 'single':
+            # play on to a different view, then fire the stale button: nothing may change
+            for _ in range(40):
+                st = r.dstate()
+                if not st['open']: break
+                if st['typing']: r.click('#dlgText'); continue
+                if '_cont' in [c['cid'] for c in st['ch']]: r.click('#dlgChoices button[data-cid="_cont"]'); continue
+                if st['ch']: break
+                if st['next']: r.click('#dlgNext'); r.page.wait_for_timeout(30); continue
+            moved = r.js('() => window.__LR.D && window.__LR.D.id')
+            before = r.js(PROJ); r.js("() => { if (window.__stale) window.__stale.click(); }"); r.page.wait_for_timeout(300)
+            out['stale'] = (bool(r.js('() => !window.__stale || !window.__stale.isConnected')), before == r.js(PROJ))   # the old view's button is gone from the page; firing it anyway changes nothing
+        out['errs'] = list(r.errors)
+        return out
+    finally: r.close()
+def interrupted(pw, n):
+    ent, node, choice = BIND[n]; r = Run(f'MXR{n}', pw=pw)
+    try:
+        setup(r, n)
+        if n == 2: r.js("() => { window.__LR.S.flags.metTessaly = true; }")
+        if not reach(r, ent, node, choice): return {'reach': False}
+        r.click(f'#dlgChoices button[data-cid="{choice}"]'); r.page.wait_for_timeout(400); r.js("() => window.dispatchEvent(new Event('pagehide'))")
+        r.page.reload(); r.page.wait_for_timeout(600); r.click('#continueBtn'); r.page.wait_for_timeout(900)
+        resumed = r.dstate()
+        # the encounter restarts from its checkpoint; the action is earned once more
+        if not reach(r, ent, node, choice): r.page.wait_for_timeout(200)
+        mid = resumed['id']
+        if r.dstate()['open'] and r.dstate()['id'] == node and choice in [c['cid'] for c in r.dstate()['ch']]: r.click(f'#dlgChoices button[data-cid="{choice}"]')
+        r.page.wait_for_timeout(500)
+        return {'reach': True, 'resumed_id': mid, 'post': r.js(PROJ), 'errs': list(r.errors)}
+    finally: r.close()
 
 which = sys.argv[1]
 with sync_playwright() as pw:
@@ -161,6 +254,19 @@ with sync_playwright() as pw:
                        ('a legacy v1 save with no mission, history or purse still loads into Mission 1', lcont and lst[0] == 'world' and lst[2] == 'district'),
                        ('no page errors', not r.errors)]
         if which == 'S': print('DEBUG', dict(n1=n1,n1b=n1b,kept=kept,n2=n2,n3=n3,rec=rec,ep_rec=ep_rec,n4=n4,n5=n5,epc=epc,epc2=epc2,nb=nb,epb=epb,prim=prim,n6=n6,nb6=nb6))
+        elif which == 'M':
+            r.close()
+            checks = []
+            for n in range(1, 9):
+                ref = variant(pw, n, 'single'); dup = variant(pw, n, 'dup'); rel = interrupted(pw, n)
+                nm = f'M{n} {BIND[n][1]} > {BIND[n][2]}'
+                checks += [(f'{nm}: the node and the enabled choice were reached', ref['reach'] and dup['reach'] and rel['reach']),
+                           (f'{nm}: one activation changes state', ref.get('post') != ref.get('pre')),
+                           (f'{nm}: duplicate delivery gives the same state as one activation', ref.get('post') == dup.get('post')),
+                           (f'{nm}: a stale button from the previous view changes nothing', ref.get('stale') == (True, True)),
+                           (f'{nm}: reload at the checkpoint, then the action once more, equals the uninterrupted reference', rel.get('post') == ref.get('post')),
+                           (f'{nm}: no page errors', not ref.get('errs') and not dup.get('errs') and not rel.get('errs'))]
+            r = Run('PERSIST-M-done', pw=pw)
         ok = report(r, checks)
     finally:
         try: heal(r)
