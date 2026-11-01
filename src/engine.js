@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -14,7 +14,7 @@ const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.sa
 const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.playtest.replay.v1';
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+function lsDel(k) { try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
 
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
@@ -45,23 +45,70 @@ function tmTick(dt) {
   if (!S.hearing) t.toHearing += dt;
 }
 let saveTimer = 0;
-function save() {
-  if (!S) return;
+/* Save status. Runtime bookkeeping only (no save schema change). Three independent failure episodes, each tied to the run it happened in:
+   camp = campaign primary, replay = replay primary, backup = the campaign's backup copy. Only a successful write of the same slot clears its episode:
+   a Settings write, another slot's save or a no-state save is no evidence of recovery. */
+const SAVEFAIL = { camp: null, replay: null, backup: null };
+const saveCtx = () => (S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
+function saveStatusText() {
+  if (SAVEFAIL.camp || SAVEFAIL.replay) return 'Your ' + (SAVEFAIL.replay ? 'replay progress' : 'progress') + ' could not be saved on this device. Keep this page open, and try Save and return to title again later, or keep playing.';
+  if (SAVEFAIL.backup) return 'Your latest progress is saved, but the backup copy could not be updated.';
+  return 'Saving on this device is working.';
+}
+function refreshSaveStatus() { const el = $('#saveStatus'); if (el) el.textContent = saveStatusText(); }
+/* one primary write attempt finished: returns ok. A background failure warns once per episode; an explicit failed attempt always warns, once. */
+function savePrimary(slot, ok, ctx, explicit) {
+  const cur = SAVEFAIL[slot];
+  if (ok) { if (cur) { SAVEFAIL[slot] = null; toast('Saving works again.', 'clue'); } return true; }
+  const warn = explicit || !cur || cur.ctx !== ctx;
+  SAVEFAIL[slot] = { ctx };
+  if (warn) toast('Could not save ' + (slot === 'replay' ? 'replay progress' : 'your progress') + '. Keep this page open and try again.', 'bad');
+  return false;
+}
+function save(explicit = false) {
+  if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
+  const slot = S.replay ? 'replay' : 'camp', key = S.replay ? RKEY : GKEY, ctx = saveCtx();
   let out = S;
-  if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; if (S.tm) out.tm = S.tm; }
-  let ok;
-  if (S.replay) ok = lsSet(RKEY, out);
-  else { const prev = lsGet(GKEY); if (prev) lsSet(BKEY, prev); ok = lsSet(GKEY, out); }
-  saveReport(ok);
+  if (D && D.ck) {
+    // prepare from the active checkpoint before touching storage; a malformed checkpoint must not fall back to the later live state
+    try { out = JSON.parse(D.ck.json); out.resume = D.ck.node; if (S.tm) out.tm = S.tm; }
+    catch (e) { const r = savePrimary(slot, false, ctx, explicit); refreshSaveStatus(); return r; }
+  }
+  let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
+  if (!S.replay) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
+  const ok = lsSet(key, out);
+  savePrimary(slot, ok, ctx, explicit);
+  if (backupOk === true) SAVEFAIL.backup = null;
+  else if (backupOk === false) {
+    const cur = SAVEFAIL.backup; SAVEFAIL.backup = { ctx };
+    // the more serious primary failure is reported first and is never hidden by the backup notice
+    if (ok && (!cur || cur.ctx !== ctx)) toast('Your progress is saved, but the backup copy could not be updated.', 'note');
+  }
+  refreshSaveStatus();
+  return ok;
 }
-/* v0.6.1: a failed save (storage full, blocked, private mode) is no longer silent. The player is told once, and again only after it has worked in between. */
-let saveBad = false;
-function saveReport(ok) {
-  if (!ok && !saveBad) { saveBad = true; toast('Couldn\u2019t save on this device. Your progress is kept only while this page stays open.', 'note'); }
-  else if (ok && saveBad) { saveBad = false; toast('Saving works again.', 'clue'); }
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), 300); }
+const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+/* A saved game is checked as detached data before anything adopts it. Older v1 saves are fine: mission, history, purse and the like may be absent.
+   What is present must be the right kind of thing and must point at something that exists. */
+function saveOk(s) {
+  if (!isObj(s) || s.v !== 1 || typeof s.x !== 'number' || typeof s.y !== 'number' || !isObj(s.flags)) return false;
+  const n = s.mission == null ? 1 : s.mission;
+  if (!Number.isInteger(n) || n < 1 || (n > 1 && !MODS[n])) return false;
+  if (s.clues != null && !isObj(s.clues)) return false;
+  if (s.notes != null && !isObj(s.notes)) return false;
+  if (s.history != null && !isObj(s.history)) return false;
+  for (const k of ['clueOrder', 'noteOrder']) if (s[k] != null && !Array.isArray(s[k])) return false;
+  if (typeof s.map !== 'string' || !MAPS[s.map]) return false;
+  if (s.resume != null && !NODES[s.resume]) return false;
+  if (s.replay != null && !(Number.isInteger(s.replay) && s.replay >= 1 && (s.replay === 1 || MODS[s.replay]))) return false;
+  return true;
 }
-function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
-const saveOk = (s) => s && s.v === 1 && typeof s.x === 'number' && s.flags;
+/* unreadable (stored but not usable) is told apart from absent (nothing stored) */
+function savedButUnusable() {
+  const raw = (k) => { try { return localStorage.getItem(k) !== null; } catch (e) { return false; } };
+  return (raw(GKEY) || raw(BKEY)) && !loadSave();
+}
 function loadSave() {
   const a = lsGet(GKEY); if (saveOk(a) && !a.replay) return a;
   const b = lsGet(BKEY); if (saveOk(b) && !b.replay) return b;
@@ -626,6 +673,7 @@ function renderChoices() {
       b.onclick = () => pick(c);
     }
     if (c.lan) b.classList.add('lan');
+    { const inner = b.onclick, nid = D.id; b.onclick = (ev) => { if (!D || D.id !== nid || b.dataset.used) return; if (!c.present) b.dataset.used = '1'; inner(ev); }; }
     box.appendChild(b);
   }
   const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
@@ -842,15 +890,21 @@ function openSettings() {
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
     (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
-    '<p class="sub small">Progress saves automatically on this device.</p>';
+    '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>';
   openModal(h, 'settings');
   document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
   $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; applySettings(); };
   $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
-  const tt = $('#toTitle'); if (tt) tt.onclick = () => { save(); dropDialog(); modalOnClose = null; closeModal(); showTitle(); };
-  const er = $('#endReplay'); if (er) er.onclick = () => { dropDialog(); modalOnClose = null; closeModal(); lsDel(RKEY); S = null; showTitle(); };
+  const tt = $('#toTitle'); if (tt) tt.onclick = () => {
+    if (!save(true)) return;
+    dropDialog(); modalOnClose = null; closeModal(); showTitle();
+  };
+  const er = $('#endReplay'); if (er) er.onclick = () => {
+    if (!lsDel(RKEY)) { toast('Could not remove the replay save. You can keep playing or try again.', 'bad'); return; }
+    dropDialog(); modalOnClose = null; closeModal(); S = null; showTitle();
+  };
 }
 
 /* valve puzzle */
@@ -1472,6 +1526,7 @@ function showTitle() {
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
+  const un = $('#saveNote'); if (un) { un.hidden = !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. Starting a new game will replace it.'; }
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
 function replayList(sv) {
@@ -1489,7 +1544,7 @@ function openReplayMenu() {
   let h = '<h2>Replay a mission</h2><p class="sub">A replay starts a finished mission from the moment it began, with the record and notebook you had then. It is saved separately. Nothing you do in a replay changes your campaign, its notebook, its endings or later missions.</p>';
   if (rp) h += '<div class="row btns"><button class="btn primary" id="rpCont">Continue your replay of ' + esc(misLabel(rp.replay)) + '</button></div>';
   h += '<div class="opts">' + L.map((r) => '<button class="choice" data-n="' + r.n + '"' + (r.ok ? '' : ' disabled') + '><span class="ct">' + esc(misLabel(r.n)) + '<small>' +
-    esc(r.ok ? 'Your campaign ending: ' + (r.title || 'finished') : 'Can\u2019t be replayed: finished before replays were saved (v0.6.0)') + '</small></span></button>').join('') + '</div>';
+    esc(r.ok ? 'Your campaign ending: ' + (r.title || 'finished') : 'Replay unavailable: no entry snapshot was found for this mission.') + '</small></span></button>').join('') + '</div>';
   if (rp) h += '<p class="sub small">Starting another replay ends your unfinished replay of Mission ' + rp.replay + '.</p>';
   openModal(h, 'replay');
   const c = $('#rpCont'); if (c) c.onclick = () => { modalOnClose = null; closeModal(); resumeSaved(loadReplay()); };
@@ -1509,7 +1564,7 @@ function resumeSaved(sv) {
 }
 function newGame() {
   const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Begin</button></div>' +
-    (loadSave() ? '<p class="sub small">This replaces your saved game.</p>' : '');
+    (loadSave() || savedButUnusable() ? '<p class="sub small">This replaces your saved game.</p>' : '');
   openModal(h, 'name');
   const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
   const go = () => { const nm = cleanName(inp.value); modalOnClose = null; closeModal(); clearCampaign(); S = newState(nm); snapTake(); save(); startIntro(); };
@@ -1574,7 +1629,10 @@ function endButtons(n, hasNext) {
   return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
 }
 function wireEndButtons() {
-  const t = $('#endTitle'); if (t) t.onclick = () => { lsDel(RKEY); S = null; showTitle(); };
+  const t = $('#endTitle'); if (t) t.onclick = () => {
+    if (!lsDel(RKEY)) { toast('Could not remove the replay save. Try again.', 'bad'); return; }
+    S = null; showTitle();
+  };
   const a = $('#endAgain'); if (a) a.onclick = () => { clearCampaign(); S = null; showTitle(); };
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
@@ -1853,7 +1911,8 @@ window.__LR = {
   /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
   hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
   hintMark() { return hintMark; },
-  saveFailing() { return saveBad; },
+  saveFailing() { return !!(SAVEFAIL.camp || SAVEFAIL.replay); },
+  saveEpisodes() { return { camp: !!SAVEFAIL.camp, replay: !!SAVEFAIL.replay, backup: !!SAVEFAIL.backup }; },
   askOren() { if (!busy() && f('introDone') && !S.hearing) interact({ id: 'oren', name: 'Oren', oren: true }); },
   unreachable() {
     const sx = Math.floor(S.x / T), sy = Math.floor((S.y - 4) / T); const out = [];
