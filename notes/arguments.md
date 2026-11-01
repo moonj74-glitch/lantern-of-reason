@@ -136,7 +136,7 @@ For each important argument in the game: the claim, its premises, the evidence a
 
 ### 22. Sallow: "Whoever had the chance and a motive set the fire; Ione had both; so Ione set it." (`m3.c.3`)
 - **Form:** valid. **Weak point:** the first premise.
-- **Evidence:** the night register: strong. Sallow himself was signed in that night and was one of the masters Ione had quarreled with for months, so by his own rule he would be guilty too, which shows the premise is false. Ione's account, the oil order and Hesk's account are partial: they raise another explanation without showing the rule false.
+- **Evidence:** the night register: strong. Sallow himself was signed in that night and was one of the masters Ione had quarreled with for months, so by his own rule he would be a perpetrator too. That does not show him guilty or the rule false (more than one person could have set a fire, and his innocence is not established); it shows the rule is unsupported and doesn't single Ione out. v0.6.2 replaced the earlier reductio ("absurd") with this. Ione's account, the oil order and Hesk's account are partial: they raise another explanation without showing the rule false.
 - **The key register (decision for v0.6.0, changed from miss to partial):**
   - *The claim it meets:* "whoever had the chance and a motive set the fire." In Sallow's own first argument (`m3.c.2`), "the chance" means being in the Archive that night.
   - *What the register establishes:* six people held keys (Eudora, Sallow, Brannock, Ilse, Ione, Mabry). Ione wasn't the only one who could get in, and Sallow was one who could.
@@ -197,8 +197,8 @@ For each important argument in the game: the claim, its premises, the evidence a
 - **Penalized:** "check a thousand" (size doesn't fix where the sample was drawn).
 - **Limits:** a sample of twenty is an estimate; the text says another draw might find one or four.
 
-### 34. Bask: "In thirty of forty sour households the sour loaf was Vessari grain; ban it." (`m5.c.3`)
-- **Base rate, in matching units:** three loaves in four were Vessari grain, and three sour loaves in four were Vessari grain, which is exactly what you'd expect (Tide Mill ledger: strong). Gorran's damp wall is partial: a good alternative explanation that doesn't answer the count.
+### 34. Bask: "Thirty of the forty sour loaves were Vessari grain; ban it." (`m5.c.3`)
+- **Base rate, in one unit (loaves; v0.6.2 removed the earlier switch between households and loaves):** three loaves in four were Vessari grain, and three sour loaves in four were Vessari grain, which is exactly what you'd expect (Tide Mill ledger: strong). Gorran's damp wall is partial: a good alternative explanation that doesn't answer the count.
 - **Penalized:** the motive jab (he sells inland grain), even though the quay laughs.
 - **Limits:** no difference shown isn't "safe."
 
@@ -218,7 +218,7 @@ For each important argument in the game: the claim, its premises, the evidence a
 ## Mission 6: The Academy Fire
 
 ### 38. Mabry: "My log shows the oil was moved days before, and every lamp was out." (`m6.c.2`)
-- **Source reliability:** the ink runs over the scorch, so the log was written after the fire (strong). Eudora's account (she signed in at the ninth bell to move the oil, and all twelve jars were still there) is strong **if she has agreed to testify**: a witness the Inquiry can question. If she hasn't (v0.6.0), the player is relaying a missing woman's word that nobody can question, so it is partial; it still keeps the Inquiry from accepting the log as written.
+- **Source reliability:** the ink runs over the scorch, so the log was written after the fire (strong). That dates the writing, not the event: it takes away the log's power to prove the oil was moved, without by itself showing it wasn't (v0.6.2). Eudora's account (she signed in at the ninth bell to move the oil, and all twelve jars were still there) is strong **if she has agreed to testify**: a witness the Inquiry can question. If she hasn't (v0.6.0), the player is relaying a missing woman's word that nobody can question, so it is partial; it still keeps the Inquiry from accepting the log as written.
 - **Partial:** the Warden's report, the night register, the lantern.
 - **Penalized:** "it's written down, so it's settled."
 
@@ -295,3 +295,19 @@ For each important argument in the game: the claim, its premises, the evidence a
 - **Accepted as a value choice:** not rebuilding (it costs what the Academy could have been).
 - **Penalized:** "as it was," and "wait."
 - **Hale joins** if his criticism was granted and either Mission 7's steelman happened or the hill is with you (60 or more).
+
+
+## v0.6.2 reasoning corrections (LR-PLANv11 section 3)
+
+- **Mission 3, Sallow's chance-and-motive rule (`m3.c.3`).** Sallow's own presence and motive do not disprove the universal rule "whoever had both set the fire". His innocence is not established, and more than one person can set a fire. The night register is therefore *strong* because it shows the rule is unsupported and doesn't single Ione out (it implicates Sallow too), not because it yields a counterexample. The key register stays *partial*: holding a key is access, not presence that night.
+- **Mission 6, the Warden's board (`M6_LOGIC.fits`).** Each rejected account now contradicts an explicit observation, not a general rule:
+  - "no glass lay inside the stair" (the Warden's finding), and "the Watch log has the Clamor gone from the gate by the eighth bell";
+  - "the jars were in the stair" and "the fire began at the foot of the north stair";
+  - "Lightning" was removed: clear weather alone does not exclude it. In its place is a cellar-fire account that contradicts the Warden's observations.
+  - The accident and deliberate-fire accounts both fit; the board says they may not be the only accounts that fit.
+  - The rejected torch account is the specific one (the crowd still at the gate threw it, breaking the glass inward). Nothing here clears every Clamor member.
+- **Mission 6, Eudora.** She withdraws a certainty she hadn't earned; she does not claim the Clamor innocent. "Heat bursts glass outward" is gone from her lines and the Warden's.
+- **Mission 6, the late ink.** It dates the writing, not the event the log describes.
+- **Mission 6 notebook, independence.** Dependence is about where the information came from. A shared interest (two Clamor members each speaking of their own evening) can make sources less reliable without making them dependent. A new pair on Ione's board, `f`, teaches this; the independent pairs are now b, d and f.
+- **Mission 5 notebook.** The base-rate count is in sour loaves throughout.
+- **Snow vs. Lowmarket:** unchanged. The numbers here are invented; none is Snow's data.

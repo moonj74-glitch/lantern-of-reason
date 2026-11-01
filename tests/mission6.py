@@ -35,7 +35,7 @@ with sync_playwright() as pw:
         r.visit('nstair', 'm6.stair2')
         r.visit('warden', 'm6.warden.b'); m_fits = r.logic('fits', ['c', 'd'], ['a', 'c'])
         r.visit('tull', 'm6.tull.1'); r.visit('hale6', 'm6.hale.c')
-        r.visit('ione6', 'm6.ione.s'); m_src = r.logic('sources', ['b', 'd'], ['a', 'b'])
+        r.visit('ione6', 'm6.ione.s'); m_src = r.logic('sources', ['b', 'd', 'f'], ['a', 'b'])
         r.visit('ines6', 'm6.ines.wrong'); r.visit('ines6', 'm6.ines.f')
         r.visit('eudora', 'm6.eudora.t')
         r.click('#journalBtn'); r.page.wait_for_timeout(150); r.click('.tab[data-tab="eudora"]'); r.page.wait_for_timeout(100); pages = r.page.inner_text('#modalBody'); r.click('#modalClose')
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
         checks = [
             ('all seven Mission 6 clues', len(S0['clueOrder']) == 7),
             ('both boards solved', S0['lg'].get('fits') and S0['lg'].get('sources')),
-            ('fits wrong try: glass outward', 'glass blew outward' in m_fits),
+            ('fits wrong try: glass outward', 'no glass lay inside' in m_fits),
             ('sources wrong try: one source said twice', 'said twice' in m_src),
             ('Ines tests the Temple lesson, and a wrong answer is refused', 'm6.ines.wrong' in log and S0['flags'].get('foundEudora')),
             ('Eudora: asked what would change her mind, then shown it, then revised', S0['flags'].get('askedChange') and S0['flags'].get('eudoraRevised') and S0['flags'].get('eudoraTestifies')),

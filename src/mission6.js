@@ -14,17 +14,17 @@ Object.assign(SPEAKERS, {
 
 Object.assign(CLUES, {
   f_ink: { name: 'The ink in the Steward’s log', short: 'The fire week’s entries ("oil moved to the cellar") are written over a scorch mark. They went on after the fire.',
-    text: 'The Steward’s log says the oil was moved from the north stair to the cellar three days before the fire, and that every lamp was out at the ninth bell. Under the lantern, the ink of that week’s entries runs over a scorch mark at the page’s edge. Ink that crosses a scorch went on after the scorch.',
+    text: 'The Steward’s log says the oil was moved from the north stair to the cellar three days before the fire, and that every lamp was out at the ninth bell. Under the lantern, the ink of that week’s entries runs over a scorch mark at the page’s edge. Ink that crosses a scorch went on after the scorch. That dates the writing, not the thing it describes.',
     bears: [['The Steward’s log', 'written after the fire, not at the time'], ['"The oil was moved"', 'only the log says so']] },
-  f_warden2: { name: 'The Fire Warden’s report', short: 'Deepest charring at the foot of the north stair; the stair drew the fire up like a chimney. The stair window’s glass lay on the street, blown outward.',
-    text: 'Warden Brede’s report on the Archive fire: the deepest charring is at the foot of the north stair, where the fire began; the stair drew it upward like a chimney. The glass of the stair window lay on the street outside, blown outward by the heat.',
-    bears: [['Where the fire began', 'the foot of the north stair'], ['A torch through the window', 'the glass fell outward, not in']] },
+  f_warden2: { name: 'The Fire Warden’s report', short: 'Deepest charring at the foot of the north stair; the stair drew the fire up like a chimney. The stair window’s glass lay on the street outside; none lay inside the stair.',
+    text: 'Warden Brede’s report on the Archive fire: the deepest charring is at the foot of the north stair, where the fire began; the stair drew it upward like a chimney. The glass of the stair window lay on the street outside. She found none inside the stair.',
+    bears: [['Where the fire began', 'the foot of the north stair'], ['A torch thrown in through the window', 'no glass lay inside the stair; it was on the street']] },
   f_lantern: { name: 'The Steward’s lantern', short: 'Found at the foot of the north stair: a lantern, glass cracked, with the Steward’s office mark on its base.',
     text: 'Warden Brede found a lantern at the foot of the north stair, its glass cracked, the Steward’s office mark stamped on its base. She kept it.',
     bears: [['Who was at the foot of the stair', 'the Steward’s lantern was'], ['How the fire could have started', 'a lantern among the oil']] },
   f_watch: { name: 'The Night Watch log', short: 'Tull: the Clamor crowd left the Archive gate by the eighth bell. Gate quiet after. Smoke from the north stair at the tenth.',
     text: 'Tull’s Night Watch log: "Clamor crowd at the Archive gate from dusk. Dispersed by the eighth bell. Gate quiet. Clear night. Smoke from the north stair, tenth bell; bell rung."',
-    bears: [['"The Clamor burned it"', 'they had left two bells before the smoke'], ['A source with no stake in the Clamor', 'Tull has no love for them']] },
+    bears: [['"The Clamor burned it"', 'the Watch log has them gone from the gate two bells before the smoke'], ['A source with no stake in the Clamor', 'Tull has no love for them']] },
   f_roll: { name: 'The Civic Renewal roll', short: 'Hale’s hall roll: forty names, present from the eighth bell to the eleventh, the night of the fire.',
     text: 'The Civic Renewal’s attendance roll for the night of the fire: forty names, present at the hall from the eighth bell to the eleventh. Kept by Hale’s own hall-keeper.',
     bears: [['"The Clamor burned it"', 'they say they were at their hall'], ['How far to trust it', 'it is their own record']] },
@@ -41,7 +41,7 @@ Object.assign(NOTES, {
   reliable: { kind: 'Move', title: 'Weigh a source',
     body: 'When was it written, by whom, with what at stake, and can it be checked against something else? A record written after the fact, by someone with a reason to tidy it, counts for less than it looks.' },
   independent: { kind: 'Move', title: 'Two sources, or one?',
-    body: 'Two sources that got their story from the same place are one source said twice. Corroboration counts when the sources are independent: different people, different ways of knowing, no shared stake.' },
+    body: 'Two sources that got their story from the same place are one source said twice. Corroboration counts when the sources are independent: each learned it for themselves, by different routes. A shared interest is a different matter. It can make sources less reliable, so weigh it, but people who each saw something for themselves are still two sources.' },
   alternatives: { kind: 'Move', title: 'List what else fits',
     body: 'Before settling on an explanation, list every account that fits what you know. If two accounts both fit, the evidence can’t choose between them yet. Look for something one predicts and the other doesn’t.' },
   against: { kind: 'Move', title: 'Look hardest at what you want to be true',
@@ -84,7 +84,7 @@ Object.assign(NODES, {
       { id: 'ink', lan: true, if: () => !fh('f_ink'), t: 'The ink runs over the scorch.', go: 'm6.log.ink' },
       { id: 'leave', t: 'Close the log.', go: null },
     ] },
-  'm6.log.ink': { sp: 'oren', t: 'Written over the burn. So he wrote it after the fire. "Each day, as is proper."', fx: () => { G.clue('f_ink'); G.note('reliable', 'Steward Mabry’s log said the oil was moved days before the fire. Its ink ran over a scorch mark: the entries were written after the fire, by the man with most reason to tidy them.'); }, end: true },
+  'm6.log.ink': { sp: 'oren', t: 'Written over the burn. So he wrote it after the fire. "Each day, as is proper."', fx: () => { G.clue('f_ink'); G.note('reliable', 'Steward Mabry’s log said the oil was moved days before the fire. Its ink ran over a scorch mark: the entries were written after the fire, so the log is not a record made at the time. That dates the writing, not the event it describes.'); }, end: true },
   'm6.office': { sp: 'narr', t: 'The Steward’s office survived the worst of it. Soot on every shelf.', end: true },
 
   /* the north stair */
@@ -100,7 +100,7 @@ Object.assign(NODES, {
       { id: 'board', if: () => fh('f_warden2') && fh('f_lantern') && !ff('fitsDone'), t: 'Which explanations fit what you found?', go: 'm6.warden.b' },
       { id: 'leave', t: 'Thank you, Warden.', go: null },
     ] },
-  'm6.warden.r': { sp: 'warden', t: 'Foot of the north stair. Deepest char there, thinning as it climbs: the stair drew it up like a chimney. And the stair window’s glass was on the street, outside. Heat blows glass outward.', fx: () => G.clue('f_warden2'), next: 'm6.warden.hub' },
+  'm6.warden.r': { sp: 'warden', t: 'Foot of the north stair. Deepest char there, thinning as it climbs: the stair drew it up like a chimney. And the stair window’s glass was on the street, outside. None of it inside the stair.', fx: () => G.clue('f_warden2'), next: 'm6.warden.hub' },
   'm6.warden.l': { sp: 'warden', t: 'A lantern, glass cracked, lying among what was left of the jars. The Steward’s office mark is on its base. I kept it.', fx: () => G.clue('f_lantern'), next: 'm6.warden.hub' },
   'm6.warden.b': { sp: 'warden', t: 'I chalk every account on my board, and cross out the ones the evidence rules out. Try it.', fx: () => G.openLogic('fits'), end: true },
 
@@ -159,11 +159,11 @@ Object.assign(NODES, {
       { id: 'testify', if: () => ff('eudoraRevised') && !ff('eudoraTestifies'), t: 'Will you tell the Inquiry what you’ve told me?', go: 'm6.eudora.t' },
       { id: 'leave', t: 'Rest, Master. I’ll be back.', go: null },
     ] },
-  'm6.eudora.c': { sp: 'eudora', t: 'If the stair window’s glass fell inward, onto the stair, something came through it. If it fell outward, onto the street, that was the heat. And if the crowd had gone before the smoke... then I was wrong.', fx: () => G.set('askedChange'), next: 'm6.eudora.hub' },
+  'm6.eudora.c': { sp: 'eudora', t: 'If the stair window’s glass lay inside, on the stair, I would say something came through it. If it lay outside, on the street... and if the crowd had gone before the smoke... then I had no ground to be sure.', fx: () => G.set('askedChange'), next: 'm6.eudora.hub' },
   'm6.eudora.s': { sp: 'eudora', t: 'Smoke on the stair. The window bursting. Shouting at the gate earlier, hours earlier. ...I didn’t see a torch. I saw a window break and I knew who to blame.', fx: () => G.set('eudoraSeen'), next: 'm6.eudora.hub' },
-  'm6.eudora.half': { sp: 'eudora', t: () => (fh('f_warden2') ? 'The glass fell outward. That counts against a torch. But glass does strange things in a fire.' : 'The crowd was gone by the eighth bell, Tull says. They could have come back.') + ' Show me the rest, and I’ll listen.', next: 'm6.eudora.hub' },
-  'm6.eudora.ev': { sp: 'eudora', t: 'Outward, onto the street. Heat bursts glass outward. And the crowd gone two bells before the smoke... I wrote "I am sure of it." I was afraid of them, and I let being afraid do my reasoning. Write that down, {name}. Under my name.',
-    fx: () => { G.set('eudoraRevised'); G.bond(1); G.note('against', 'Eudora was sure a Clamor torch came through the stair window. The glass fell outward and the crowd had gone two bells before. Shown the evidence, she changed her mind.'); G.note('revise', 'Master Eudora, shown the Warden’s report and the Watch log, revised her own certainty about the Clamor, and asked you to record it under her name.'); },
+  'm6.eudora.half': { sp: 'eudora', t: () => (fh('f_warden2') ? 'The glass lay outside. That counts against a torch coming in, though it doesn’t settle every way a window can break.' : 'The crowd was gone by the eighth bell, Tull says. They could have come back.') + ' Show me the rest, and I’ll listen.', next: 'm6.eudora.hub' },
+  'm6.eudora.ev': { sp: 'eudora', t: 'None inside; all of it on the street. And the Watch log has the crowd gone two bells before the smoke... I wrote "I am sure of it." I had nothing that made me sure. I was afraid of them, and I let being afraid do my reasoning. That doesn’t clear them, and it doesn’t convict anyone else; it means I had no right to be certain. Write that down, {name}. Under my name.',
+    fx: () => { G.set('eudoraRevised'); G.bond(1); G.note('against', 'Eudora was sure a Clamor torch came through the stair window. No glass lay inside the stair, and the Watch log had the crowd gone two bells before the smoke. Shown that, she withdrew her certainty. That doesn’t show the Clamor innocent; it shows she had no ground to be sure.'); G.note('revise', 'Master Eudora, shown the Warden’s report and the Watch log, revised her own certainty about the Clamor, and asked you to record it under her name.'); },
     next: 'm6.eudora.hub' },
   'm6.eudora.b': { sp: 'eudora', t: 'Perhaps. Is that an argument, {name}, or an accusation? I’d rather see the evidence.', next: 'm6.eudora.hub' },
   'm6.eudora.t': { sp: 'eudora', t: 'Yes. I’ve hidden long enough. I owe it to Ione, and to the people I blamed.', fx: () => G.set('eudoraTestifies'), next: 'm6.eudora.hub' },
@@ -200,7 +200,7 @@ Object.assign(NODES, {
   'm6.c.3w': { sp: 'you', crowd: true, t: 'The Night Watch log: the Clamor crowd left the gate by the eighth bell. The gate was quiet. The smoke came at the tenth. Tull keeps that log, and he has no love for the Clamor.', next: 'm6.c.3r' },
   'm6.c.3r': { sp: 'wyn', crowd: true, t: 'Two bells before the smoke, by a witness with no reason to cover for them. Noted.', fx: () => G.set('clamorShown'), next: 'm6.c.3e' },
   'm6.c.3e': { sp: () => ff('eudoraTestifies') ? 'eudora' : 'narr', crowd: true, t: () => ff('eudoraTestifies')
-    ? (ff('eudoraNamed') ? 'Yes, Proctor. I am Eudora. ' : 'Proctor. I am Eudora, and I am not dead. ') + 'I believed what Master Sallow says. I wrote it down: "I am sure of it." I was wrong. The stair glass went out, not in, and the crowd had gone two bells before. I let fear do my reasoning. I am sorry, to Ione and to them.'
+    ? (ff('eudoraNamed') ? 'Yes, Proctor. I am Eudora. ' : 'Proctor. I am Eudora, and I am not dead. ') + 'I believed what Master Sallow says. I wrote it down: "I am sure of it." I was not entitled to be sure. No glass lay inside the stair, and the Watch log has the crowd gone two bells before the smoke. I let fear do my reasoning. That does not clear the Clamor, and I should not have accused them. I am sorry, to Ione and to them.'
     : 'A murmur goes round the courtyard. Hale doesn’t move.',
     fx: () => { if (ff('eudoraTestifies')) { G.set('eudoraPublic'); G.crowd(10); } }, next: 'm6.c.4' },
 
@@ -224,7 +224,7 @@ Object.assign(NODES, {
       { id: 'arson', t: () => M6.bits() + (fh('f_ink') ? ' He rewrote his log to hide what he did.' : ' His log doesn’t hold.') + ' Steward Mabry set the fire on purpose, and lied to cover it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'arson'); G.crowd(6); G.trust(-1); },
         why: () => ({ tone: 'bad', t: (fh('f_ink') || fh('f_lantern') ? 'What you found points to carelessness' + (fh('f_ink') ? ' and a cover-up' : '') + '. ' : '') + 'Setting it on purpose needs evidence you don’t have.' }) },
       { id: 'clamor', t: 'The Clamor were at the gate that night, shouting, and they hated the Academy. Whatever the glass did, the Clamor burned it.', go: 'm6.c.rule', fx: () => { G.set('concl', 'clamor'); G.crowd(4); G.trust(-2); },
-        why: { tone: 'bad', t: 'The crowd had gone two bells before the smoke, and the glass fell outward. Nothing you found supports it.' } },
+        why: { tone: 'bad', t: 'The Watch log has the crowd gone two bells before the smoke, and no glass lay inside the stair. That doesn’t prove no Clamor member was involved, but nothing you found supports it.' } },
       { id: 'accident', t: () => M6.bits() + (fh('f_lantern') ? ' A lantern fell among the oil.' : ' Something caught the oil.') + ' It was an accident, and nobody is to blame for an accident.', go: 'm6.c.rule', fx: () => G.set('concl', 'accident'),
         why: () => ({ tone: 'bad', t: 'Even if the spark was an accident, oil was stored in that stair against a warning' + (fh('f_ink') ? ', and a log was rewritten afterwards' : '') + '. That is someone’s doing.' }) },
       { id: 'unknown', t: 'The fire destroyed most of the evidence, the Steward rewrote what was left, and nobody saw it start. We’ll never know what happened.', go: 'm6.c.rule', fx: () => G.set('concl', 'unknown'),
@@ -245,7 +245,7 @@ Object.assign(PRESENT, {
     retort: { sp: 'mabry', t: 'That has nothing to do with my log.' },
     ok: {
       f_ink: { tier: 'strong', go: 'm6.c.2i', fx: () => { G.set('inkShown'); G.crowd(8); G.trust(1); G.note('reliable', 'At the Inquiry, the Steward’s log was shown to have been written after the fire: the ink ran over the scorch.'); },
-        why: { tone: 'good', t: 'You didn’t argue with what the log says. You showed when it was written.' } },
+        why: { tone: 'good', t: 'You didn’t argue with what the log says. You showed when it was written: after the fire, so it is not a record made at the time. That doesn’t by itself show the oil wasn’t moved; it takes away the log’s power to prove it.' } },
       f_eudora: { tier: 'strong', go: 'm6.c.2e', fx: () => { G.crowd(6); G.trust(1); G.set('eudoraNamed'); },
         why: { tone: 'good', t: 'A witness who came to move the oil herself, because it was still there, contradicts the log’s date directly, and she is here to be questioned.' },
         /* if she hasn't agreed to speak, you are relaying a missing woman's word: it can't be questioned, so it only chips at the log */
@@ -275,9 +275,9 @@ Object.assign(PRESENT, {
     ok: {
       f_watch: { tier: 'strong', go: 'm6.c.3w', fx: () => { G.crowd(8); G.trust(1); G.note('independent', 'Hale’s roll said the Clamor were at their hall; the Night Watch log, kept by a man with no love for them, separately recorded them gone from the gate by the eighth bell.'); },
         why: { tone: 'good', t: 'A record of when they left, from a source without their stake.' } },
-      f_warden2: { tier: 'partial', fx: () => G.crowd(4), say: 'The stair window’s glass lay on the street, blown outward by the heat. Nothing came in through it.',
+      f_warden2: { tier: 'partial', fx: () => G.crowd(4), say: 'The stair window’s glass lay on the street outside. None lay inside the stair.',
         reply: { sp: 'sallow', t: 'Then they used the door.' },
-        why: { tone: 'ok', t: 'It rules out a torch through the window, and Sallow shifts to the door. When they left the gate would answer that.' } },
+        why: { tone: 'ok', t: 'It goes against a torch thrown in through that window, and Sallow shifts to the door. It doesn’t say who was or wasn’t there. When they left the gate would answer that.' } },
       f_roll: { tier: 'partial', fx: () => G.crowd(5), say: 'Forty of them signed the Civic Renewal roll at their hall, from the eighth bell to the eleventh.',
         reply: { sp: 'sallow', t: 'Hale’s own list. How convenient.' },
         why: { tone: 'ok', t: 'The hall cheered, but Sallow has a point: it’s their own record. A source without their stake would make it count.' } },
@@ -319,26 +319,27 @@ const M6_LOGIC = {
     intro: 'The Inquiry will ask whether a Clamor torch came through the stair window. Choose every pair that gives two independent reasons to doubt it: sources that didn’t get their story from the same place.',
     statements: [
       { id: 'a', t: 'Hale’s word, and Hale’s own attendance roll.', origins: ['hale', 'hale'], why: 'Not independent: both come from Hale. One source, said twice.' },
-      { id: 'b', t: 'Hale’s attendance roll, and the Night Watch log.', origins: ['hale', 'watch'], why: 'Independent: Hale’s people and the Watch kept their records separately, and Tull has no reason to cover for the Clamor.' },
+      { id: 'b', t: 'Hale’s attendance roll, and the Night Watch log.', origins: ['hale', 'watch'], why: 'Independent: Hale’s people and the Watch kept their records separately. Tull has no love for the Clamor, which makes his log harder for them to dismiss, but independence is about where each record came from.' },
       { id: 'c', t: 'Two Clamor members who each say Hale told them everyone went home.', origins: ['hale', 'hale'], why: 'Not independent: both heard it from Hale. Two voices, one source.' },
       { id: 'd', t: 'The Night Watch log, and the Warden’s report that the glass fell outward.', origins: ['watch', 'warden'], why: 'Independent: different people, and different kinds of evidence, a record of the gate and the glass on the street.' },
+      { id: 'f', t: 'Two Clamor members who each say they were already home by the eighth bell, each speaking of their own evening.', origins: ['clamor1', 'clamor2'], why: 'Independent: each is speaking from their own evening. They share a stake, so weigh what they say with care, but a shared interest is not a shared source.' },
       { id: 'e', t: 'Eudora’s note, "I am sure of it," and the porter who heard her say so.', origins: ['eudora', 'eudora'], why: 'Not independent, and not a reason to doubt the torch either: both are Eudora’s belief.' },
     ],
     yes: 'Independent', no: 'Not independent', checkLabel: 'Sort them', solvedLine: 'Exactly the independent pairs.', tooFew: 'Every pair you chose is independent. Another one is too.',
     opened: 'Ione nods. "Two, and independent. Write it in the catalogue."', goLabel: 'Back to the courtyard',
     done() { lgDone('sources'); G.set('sourcesDone'); G.note('independent', 'Ione’s board: Hale’s roll with Hale’s word is one source; Hale’s roll with the Night Watch log is two. So is the Watch log with the Warden’s glass.'); } },
   fits: { type: 'fits', title: 'The Warden’s board',
-    intro: 'What you know: the fire began at the foot of the north stair, where the oil stood; the stair glass blew outward; the Clamor had left the gate by the eighth bell; the Steward’s lantern lay among the jars; the night was clear. Choose every account that fits all of it.',
-    observations: { stair: 'began at the foot of the north stair', glass: 'glass blew outward', gate: 'Clamor gone by the eighth bell', lantern: 'the Steward’s lantern among the jars', clear: 'a clear night' },
+    intro: 'What you know, as the Warden and the Watch recorded it: the fire began at the foot of the north stair; no glass lay inside the stair, it was on the street; the Watch log has the Clamor gone from the gate by the eighth bell; the Steward’s lantern lay among the jars, and the jars were in the stair. Choose every account on the board that fits all of it.',
+    observations: { stair: 'began at the foot of the north stair', glass: 'no glass inside the stair', gate: 'Watch log: Clamor gone by the eighth bell', lantern: 'the Steward’s lantern among the jars', jars: 'the jars were in the stair' },
     statements: [
-      { id: 'a', t: 'A Clamor torch thrown through the stair window.', contradicts: ['glass', 'gate'], why: 'Doesn’t fit: the glass blew outward, and the crowd had gone two bells before the smoke.' },
+      { id: 'a', t: 'The crowd still at the gate threw a torch in through the stair window at the tenth bell, breaking the glass inward.', contradicts: ['glass', 'gate'], why: 'Doesn’t fit: no glass lay inside the stair, and the Watch log has no Clamor at the gate after the eighth bell. It doesn’t rule out every Clamor member, only this account.' },
       { id: 'b', t: 'A lamp left burning in the catalogue room.', contradicts: ['stair'], why: 'Doesn’t fit: the fire began at the foot of the north stair, not in the catalogue room.' },
       { id: 'c', t: 'The Steward’s lantern, knocked over among the oil at the foot of the stair.', contradicts: [], why: 'Fits: it explains where the fire began and why his lantern was there.' },
       { id: 'd', t: 'Someone set the oil alight on purpose, at the foot of the stair.', contradicts: [], why: 'Fits too: nothing here rules it out. These clues can’t tell an accident from a deliberate fire.' },
-      { id: 'e', t: 'Lightning.', contradicts: ['clear'], why: 'Doesn’t fit: it was a clear night.' },
+      { id: 'e', t: 'The oil caught in the cellar, where the Steward’s log says it was moved, and the fire climbed from there.', contradicts: ['stair', 'jars'], why: 'Doesn’t fit: the fire began at the foot of the north stair, and the jars were found there.' },
     ],
-    yes: 'Fits', no: 'Doesn’t fit', checkLabel: 'Cross out the rest', solvedLine: 'Exactly the accounts that fit. Two of them.', tooFew: 'Everything you chose fits. Something else does too.',
-    opened: 'The Warden taps the two accounts left standing. "Accident, or on purpose. The board can’t choose between them. Tell the Inquiry that much, and no more."', goLabel: 'Back to the courtyard',
+    yes: 'Fits', no: 'Doesn’t fit', checkLabel: 'Cross out the rest', solvedLine: 'Exactly the accounts on this board that fit. Two of them.', tooFew: 'Everything you chose fits. Something else does too.',
+    opened: 'The Warden taps the two accounts left standing. "Accident, or on purpose. The board can’t choose between them, and these may not be the only accounts that fit. Tell the Inquiry that much, and no more."', goLabel: 'Back to the courtyard',
     done() { lgDone('fits'); G.set('fitsDone'); G.note('alternatives', 'The Warden’s board: an accident with the Steward’s lantern and a deliberate fire both fit everything you knew. The evidence couldn’t choose between them.'); } },
 };
 
@@ -430,7 +431,7 @@ const M6 = {
   },
   pages(fl = ff) {
     const out = [];
-    if (fl('eudoraRevised')) out.push({ lbl: 'Under her own name, in your hand', t: 'I wrote "I am sure of it" about the Clamor. The glass fell outward and the crowd had gone two bells before the smoke. I was afraid, and I let fear do my reasoning. — Eudora' });
+    if (fl('eudoraRevised')) out.push({ lbl: 'Under her own name, in your hand', t: 'I wrote "I am sure of it" about the Clamor. No glass lay inside the stair and the Watch log has the crowd gone two bells before the smoke. I had no ground to be sure. I was afraid, and I let fear do my reasoning. — Eudora' });
     return out;
   },
   bits() {

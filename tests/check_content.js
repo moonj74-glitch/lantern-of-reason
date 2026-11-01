@@ -85,6 +85,24 @@ if (R.filter((r) => r[1] === 'fountain' && /docks/.test(r[3])).length !== 2) pro
   // optional fixture: 9 spoiled crates among 108 flagged is 8⅓ %; against a base rate of one in twelve, that is no difference
   if (Math.abs(9 / 108 - 1 / 12) > 1e-12 || LOGIC.rateClaim({ observed: { n: 9, of: 108 }, base: 1 / 12 }) !== 'same') problems.push('reference: 9 of 108 is 8⅓%, the same as a one-in-twelve base rate');
   if (LOGIC.rateClaim({ observed: { n: 30, of: 40 }, base: 0.75 }) !== 'same') problems.push('reference: 30 of 40 against a base rate of three in four is no difference'); }
+// v0.6.2 reasoning corrections, with expected answers worked out by hand (not read from the evaluators)
+{ const L6 = MODS[6].logic, byId = (P, id) => LOGIC.items(P).find((x) => x.id === id);
+  // sources: two sources are independent when they have different origins; a shared interest alone does not make them dependent
+  const expectIndep = { a: false, b: true, c: false, d: true, e: false, f: true };
+  for (const [id, want] of Object.entries(expectIndep)) { const it = byId(L6.sources, id); if (!it) problems.push('M6 sources: missing pair ' + id); else if (LOGIC.right(L6.sources, it) !== want) problems.push('M6 sources: pair ' + id + ' should be ' + (want ? 'independent' : 'not independent')); }
+  // fits: no account is excluded by weather alone, and each excluded account contradicts an explicit observation
+  const F = L6.fits;
+  if (F.statements.some((x) => /lightning/i.test(x.t) && x.contradicts.length)) problems.push('M6 fits: lightning must not be excluded by the weather');
+  if (Object.keys(F.observations).some((k) => /clear|night|weather/i.test(F.observations[k]))) problems.push('M6 fits: weather must not be used as an observation');
+  for (const x of F.statements) if (x.contradicts.some((k) => !F.observations[k])) problems.push('M6 fits: ' + x.id + ' contradicts an unknown observation');
+  const fitting = F.statements.filter((x) => !x.contradicts.length).map((x) => x.id).sort().join();
+  if (fitting !== 'c,d') problems.push('M6 fits: the accident (c) and the deliberate fire (d) should be the accounts that fit; got ' + fitting);
+  // the glass and crowd are stated as observations, not as general rules about heat or crowds
+  const everyM6 = Object.values(NODES).filter((n) => n && typeof n.t === 'string').map((n) => n.t).join(' ') + JSON.stringify(Object.values(CLUES).map((c) => c.text + c.short));
+  if (/Heat (blows|bursts) glass outward/i.test(everyM6)) problems.push('M6: a general rule about heat and glass is still stated');
+  // Mission 3: no line claims Sallow's own presence disproves the rule
+  const m3 = JSON.stringify(Object.entries(NODES).filter(([k]) => k.startsWith('m3.c.3')).map(([, v]) => v.t));
+  if (/absurd|would convict you too/i.test(m3)) problems.push('M3: Sallow\u2019s presence must not be presented as disproving his rule'); }
 // logic doors and locks: every authored verdict must agree with the exact evaluators (LOGIC / PROP / KK)
 let doors = 0;
 for (const M of Object.values(MODS)) for (const [id, P] of Object.entries(M.logic || {})) {
