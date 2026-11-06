@@ -191,12 +191,12 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 
 | Clue | Tier | Crowd effect | Why (shown in Looking back) |
 |---|---|---|---|
-| Ione’s account | partial | 3 | It raises another explanation, which matters, but it’s her own account and it leaves his rule standing. Showing who else the rule would convict would land harder. |
-| The Archive key register | partial | 2 | It widens who could get in, and it includes Sallow. But his rule is about who was there that night, and a key doesn’t show that. The night register does, and it would convict him too. |
-| The night register | strong | 8 | You attacked the premise, not the form. His rule would convict him too: he was signed in that night, and he’d quarreled with her for months. |
-| The Steward’s copy of the oil order | partial | 4 | A real alternative explanation, on paper. It doesn’t yet show his chance-plus-motive rule is false; the night register, with Sallow’s own quarrel, would. |
+| Ione’s account | partial | 3 | It raises another explanation, which matters, but it’s her own account and it leaves his rule standing. Showing who else the rule would implicate would land harder. |
+| The Archive key register | partial | 2 | It widens who could get in, and it includes Sallow. But his rule is about who was there that night, and a key doesn’t show that. The night register does, and it implicates him too. |
+| The night register | strong | 8 | You attacked the premise, not the form. Sallow himself was signed in that night and had quarreled with her for months, so his rule implicates him as well. That doesn’t prove him guilty, and it doesn’t prove the rule false: nothing shows he is innocent, and more than one person could have set a fire. It shows the rule is unsupported and doesn’t single out Ione. |
+| The Steward’s copy of the oil order | partial | 4 | A real alternative explanation, on paper. It doesn’t yet show his chance-plus-motive rule is unsupported; the night register, with Sallow’s own quarrel, would. |
 | The Record Room threshold | miss | -4 | The soot shows nobody has read the records since the fire. It doesn’t touch his rule about chance and motive. |
-| Hesk’s account | partial | 3 | An alternative explanation from someone in a position to know. It doesn’t yet show his rule is false. |
+| Hesk’s account | partial | 3 | An alternative explanation from someone in a position to know. It doesn’t yet show his rule is unsupported. |
 
 ## m3.c.4 — Master Sallow: all keyholders were masters; Ione was no master; so Ione held no key.
 
@@ -275,7 +275,7 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 | Tansy’s fair test | miss | -4 | The test is about drying, not about which sacks Garrow checked. |
 | Tansy’s account | partial | 3 | It points at the back stacks, but it’s read from complaints, not counted from sacks. A fairly drawn sample would show it. |
 
-## m5.c.3 — Corder Bask: in thirty of forty sour households the sour loaf was Vessari grain; so ban Vessari grain.
+## m5.c.3 — Corder Bask: thirty of the forty sour loaves were Vessari grain; so ban Vessari grain.
 
 | Clue | Tier | Crowd effect | Why (shown in Looking back) |
 |---|---|---|---|
@@ -301,7 +301,7 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 
 | Clue | Tier | Crowd effect | Why (shown in Looking back) |
 |---|---|---|---|
-| The ink in the Steward’s log | strong | 8 | You didn’t argue with what the log says. You showed when it was written. |
+| The ink in the Steward’s log | strong | 8 | You didn’t argue with what the log says. You showed when it was written: after the fire, so it is not a record made at the time. That doesn’t by itself show the oil wasn’t moved; it takes away the log’s power to prove it. |
 | The Fire Warden’s report | partial | 3 | It fits the oil being there, but it doesn’t touch the log’s claim directly. When the log was written, or a witness who saw the oil, would. |
 | The Steward’s lantern | partial | 3 | It puts his lantern among jars his log says were gone, and he backs off a little. When the log was written would settle it. |
 | The Night Watch log | miss | -4 | The Watch log is about the gate, not the Steward’s log. |
@@ -315,7 +315,7 @@ Tiers: **strong** answers the specific claim; **partial** is relevant but insuff
 | Clue | Tier | Crowd effect | Why (shown in Looking back) |
 |---|---|---|---|
 | The ink in the Steward’s log | miss | -4 | The log’s ink is about the Steward, not the Clamor. |
-| The Fire Warden’s report | partial | 4 | It rules out a torch through the window, and Sallow shifts to the door. When they left the gate would answer that. |
+| The Fire Warden’s report | partial | 4 | It goes against a torch thrown in through that window, and Sallow shifts to the door. It doesn’t say who was or wasn’t there. When they left the gate would answer that. |
 | The Steward’s lantern | miss | -4 | The lantern is about who was in the stair, not where the Clamor were. |
 | The Night Watch log | strong | 8 | A record of when they left, from a source without their stake. |
 | The Civic Renewal roll | partial | 5 | The hall cheered, but Sallow has a point: it’s their own record. A source without their stake would make it count. |
@@ -571,7 +571,7 @@ Two thousand sacks: six hundred in the front stacks, eight hundred in the middle
 
 ### Mission 5 — The Tide Mill’s ledger (`rate`, rate)
 
-Corder Bask: in thirty of the forty households with sour bread, the sour loaf was Vessari grain. The mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. What does Bask’s count show?
+Corder Bask: thirty of the forty sour loaves were Vessari grain. The mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. What does Bask’s count show?
 
 - ✘ Vessari grain goes sour more often. Most of the sour bread was Vessari. — Three loaves in four were Vessari grain, and three sour loaves in four were Vessari grain. That’s what you’d expect if both grains went sour at the same rate.
 - ✔ No difference shows. It’s the share you’d expect anyway. — Yes. Compared with how much of it Lowmarket eats, Vessari grain turns up among the sour loaves no more often than you’d expect.
@@ -594,20 +594,21 @@ Dockmaster Garrow dried some damp sacks, and complaints halved. Does drying the 
 The Inquiry will ask whether a Clamor torch came through the stair window. Choose every pair that gives two independent reasons to doubt it: sources that didn’t get their story from the same place.
 
 - ✘ Hale’s word, and Hale’s own attendance roll. — Not independent: both come from Hale. One source, said twice.
-- ✔ Hale’s attendance roll, and the Night Watch log. — Independent: Hale’s people and the Watch kept their records separately, and Tull has no reason to cover for the Clamor.
+- ✔ Hale’s attendance roll, and the Night Watch log. — Independent: Hale’s people and the Watch kept their records separately. Tull has no love for the Clamor, which makes his log harder for them to dismiss, but independence is about where each record came from.
 - ✘ Two Clamor members who each say Hale told them everyone went home. — Not independent: both heard it from Hale. Two voices, one source.
 - ✔ The Night Watch log, and the Warden’s report that the glass fell outward. — Independent: different people, and different kinds of evidence, a record of the gate and the glass on the street.
+- ✔ Two Clamor members who each say they were already home by the eighth bell, each speaking of their own evening. — Independent: each is speaking from their own evening. They share a stake, so weigh what they say with care, but a shared interest is not a shared source.
 - ✘ Eudora’s note, "I am sure of it," and the porter who heard her say so. — Not independent, and not a reason to doubt the torch either: both are Eudora’s belief.
 
 ### Mission 6 — The Warden’s board (`fits`, fits)
 
-What you know: the fire began at the foot of the north stair, where the oil stood; the stair glass blew outward; the Clamor had left the gate by the eighth bell; the Steward’s lantern lay among the jars; the night was clear. Choose every account that fits all of it.
+What you know, as the Warden and the Watch recorded it: the fire began at the foot of the north stair; no glass lay inside the stair, it was on the street; the Watch log has the Clamor gone from the gate by the eighth bell; the Steward’s lantern lay among the jars, and the jars were in the stair. Choose every account on the board that fits all of it.
 
-- ✘ A Clamor torch thrown through the stair window. — Doesn’t fit: the glass blew outward, and the crowd had gone two bells before the smoke.
+- ✘ The crowd still at the gate threw a torch in through the stair window at the tenth bell, breaking the glass inward. — Doesn’t fit: no glass lay inside the stair, and the Watch log has no Clamor at the gate after the eighth bell. It doesn’t rule out every Clamor member, only this account.
 - ✘ A lamp left burning in the catalogue room. — Doesn’t fit: the fire began at the foot of the north stair, not in the catalogue room.
 - ✔ The Steward’s lantern, knocked over among the oil at the foot of the stair. — Fits: it explains where the fire began and why his lantern was there.
 - ✔ Someone set the oil alight on purpose, at the foot of the stair. — Fits too: nothing here rules it out. These clues can’t tell an accident from a deliberate fire.
-- ✘ Lightning. — Doesn’t fit: it was a clear night.
+- ✘ The oil caught in the cellar, where the Steward’s log says it was moved, and the fire climbed from there. — Doesn’t fit: the fire began at the foot of the north stair, and the jars were found there.
 
 ### Mission 7 — Quist’s board (`budget`, budget)
 

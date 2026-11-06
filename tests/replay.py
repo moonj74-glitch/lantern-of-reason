@@ -9,6 +9,8 @@ O: a save written by the frozen v0.5.0 build loads in this build: Continue resum
    finished missions are listed but marked as not replayable (no snapshot), and the next hand-off takes a snapshot."""
 import sys, os, json, pathlib; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
+import re as _re
+EXPECT_VERSION = _re.search(r"const VERSION = '([^']+)'", (pathlib.Path(__file__).resolve().parent.parent / 'src/engine.js').read_text(encoding='utf-8')).group(1)
 
 KEYS = ['lantern.save.v1', 'lantern.save.backup.v1', 'lantern.starts.v1', 'lantern.playtest.v1']
 def store(r): return r.js("(ks) => ks.map(k => localStorage.getItem(k))", KEYS)
@@ -168,7 +170,7 @@ with sync_playwright() as pw:
         snaps = r.js("() => Object.keys((JSON.parse(localStorage.getItem('lantern.starts.v1') || '{}').snaps) || {})")
         checks = [
             ('the old save came from v0.5.0, with no snapshots', old_version == '0.5.0' and old[0] and old[1] is None),
-            ('this build is v0.6.2', new_version == '0.6.2'),
+            ('this build is the version in src/engine.js (' + EXPECT_VERSION + ')', new_version == EXPECT_VERSION),
             ('title continues the old save and names its mission', t['cont'] and 'Mission 3' in t['cont']),
             ('finished missions listed but not replayable', m['items'] and not any(i['on'] for i in m['items']) and 'Replay unavailable' in m['text']),
             ('the old save resumes in Mission 3 with its progress', S['mission'] == 3 and S['flags'].get('metIone') is not None or S['clues'].get('t_ione')),
