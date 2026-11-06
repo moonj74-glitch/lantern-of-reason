@@ -38,7 +38,7 @@ Repository: private `moonj74-glitch/lantern-of-reason`. **Two lines existed unti
 - This project's local line: v0.6.1 (graphics, save-failure notice) and v0.6.2 (LR-PLANv11). Delivered to Jason as zips.
 The same numbers 0.6.1-0.6.4 therefore name different builds on the two lines. v0.6.5 is a three-way merge of both on the shared v0.6.0 source and is the first number used by one combined game. It is pushed to GitHub as branch `claude/lantern-v065-complete`, a merge commit with both histories as parents (not merged into `main`; that is Jason's decision).
 
-Delivery to Jason (from v0.6.0, GPT's names): `Lantern of Reason vX.Y.Z.zip` containing **only** `lantern-of-reason/index.html` (earlier releases called it `Lantern of Reason Game vX.Y.Z.zip`), plus `Lantern of Reason Source vX.Y.Z.zip` of this folder (no `.git`, no `tests/shots`), plus `index.html` and `CLAUDE.md` as separate files. Check the packaged `index.html` is byte-identical to the tested build. Bump `VERSION` in `engine.js` and the title footer in `src/index.html` whenever text or behavior changes; an unchanged resend keeps its version. Never invent or reuse a version number.
+Delivery to Jason (from v0.6.0, GPT's names): `Lantern of Reason vX.Y.Z.zip` containing **only** the deploy folder `lantern-of-reason/` (`index.html`, and from v0.6.5 `_headers`) (earlier releases called it `Lantern of Reason Game vX.Y.Z.zip`), plus `Lantern of Reason Source vX.Y.Z.zip` of this folder (no `.git`, no `tests/shots`), plus `index.html` and `CLAUDE.md` as separate files. Check the packaged `index.html` is byte-identical to the tested build. Bump `VERSION` in `engine.js` and the title footer in `src/index.html` whenever text or behavior changes; an unchanged resend keeps its version. Never invent or reuse a version number.
 
 ## Testing
 
@@ -172,7 +172,7 @@ Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt w
 - **Merge:** three-way, on the shared v0.6.0 source (`b23430f` here = GitHub `ec46c70`, identical `src`/`tests`). Only `src/engine.js` (4 conflicts) and `src/index.html` (1) conflicted; resolved by keeping both (both storage guards; both Settings sections; the gated Save-and-return and replay exit from v0.6.2 plus the backup buttons).
 - **Merge defect found and fixed:** the Settings text lost its backup section (a `;` from one side ended the string), and the missing buttons made the next lines throw, so "Save and return to title" did nothing. Found by `persist.py S`; `backup_browser.py` now covers it.
 - **Improvements:** long-line paging; a notice when a mission's starting point can't be stored (it won't be replayable); the unreadable-save note points to restoring a backup and is hidden while a restore needs recovery.
-- **Tests:** see `notes/test-results-v0.6.5.md`.
+- **Tests:** 80 browser runs passed, 0 failed, 0 interrupted, plus `check_content.js`, `backup-unit.js` (215 checks) and the static compatibility checks; build sha256 `3173f1aa642a0010e601b7c906a93b41f56f34ccc257d9feb6073795e5f38ec9`, game source `0a87438`. NOT RUN: WebKit, real devices, screen readers. See `notes/test-results-v0.6.5.md`.
 
 **v0.6.2 (2026-11-02)**: LR-PLANv11 integration, written by Claude from the handoff text.
 - **Source commit** `f2495d5`; build sha256 `1523bd9aa66475428fc1bd2dbd852caa6df0faa94d491da38006a4d6a6e99053`. Not packaged: the handoff doesn't authorize new release artifacts.
@@ -224,9 +224,9 @@ Nothing here is built until v0.6.0 has been built, tested and played on Jason's 
 
 ## Next steps
 
-1. GPT's review of v0.6.0: the receipt, the review pack (with the Mission 3 key-register decision and the reference answers), the evidence tables and the sources.
-2. Jason plays v0.6.0 on his real iPhone/iPad, in Safari: d-pad, tap-to-walk, text at L size, puzzle boards, replays, and saves surviving Safari closing. This is the first real WebKit run; report the iOS version.
-3. Optional: allow onlinestatbook.com, www.archives.gov and iep.utm.edu in the environment's network settings, so the source notes can be checked against the pages themselves.
-4. Optional: give this session access to `moonj74-glitch/lantern-of-reason` if the code should live there.
-5. Jason publishes the tested build to his Netlify site (drag-and-drop). No AI deploys.
-6. After real play: the Later list.
+1. Jason plays v0.6.5 on his real iPhone/iPad, in Safari: d-pad, tap-to-walk, text at L size, puzzle boards, replays, long lines in pages, Download/Restore save backup, and saves surviving Safari closing. This is the first real WebKit run; report the iOS version.
+2. GPT's independent review of v0.6.5: the review pack, the test receipt, the evidence tables and the sources.
+3. Jason decides whether `claude/lantern-v065-complete` replaces GitHub `main` (merge is his decision).
+4. Jason publishes the whole `lantern-of-reason` folder (with `_headers`) to Netlify. No AI deploys.
+5. Optional: allow onlinestatbook.com, www.archives.gov and iep.utm.edu so the source notes can be checked against the pages themselves.
+6. After real play: the Later list, item by item with Jason's go-ahead.
