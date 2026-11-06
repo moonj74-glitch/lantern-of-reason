@@ -3,7 +3,7 @@ A: thorough best route (the log under the lantern, the Warden, the Watch, Hale's
 B: straight to the Inquiry, the log taken as written, the Clamor blamed -> The Old Suspicion
 C: Eudora found but deferred to; evidence shown; then arson alleged without evidence -> Smoke
 T: the real hand-off from Mission 5's end screen, a reload after finding Eudora, a mid-Inquiry resume"""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def hist(m5finding='sound', trust=6):

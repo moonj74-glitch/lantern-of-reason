@@ -1,5 +1,5 @@
 """Other playthroughs. Usage: python3 tests/routes.py B|C|E|F|G|O|P|D|W"""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def start(r, name='Tester', intro='a'):

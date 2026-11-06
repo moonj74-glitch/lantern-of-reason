@@ -1,5 +1,5 @@
 """Reload in the middle of conversations; resume must return to a consistent checkpoint without double gains."""
-import sys, time; sys.path.insert(0, 'tests')
+import sys, time; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def until(r, target, timeout=60):

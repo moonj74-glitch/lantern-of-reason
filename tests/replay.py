@@ -7,7 +7,7 @@ F: the final screen lists all eight endings ("Your campaign"); replaying Mission
    as the replay's and leaves the campaign's Mission 8 ending as it was.
 O: a save written by the frozen v0.5.0 build loads in this build: Continue resumes it, the notebook groups by mission,
    finished missions are listed but marked as not replayable (no snapshot), and the next hand-off takes a snapshot."""
-import sys, os, json, pathlib; sys.path.insert(0, 'tests')
+import sys, os, json, pathlib; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 KEYS = ['lantern.save.v1', 'lantern.save.backup.v1', 'lantern.starts.v1', 'lantern.playtest.v1']

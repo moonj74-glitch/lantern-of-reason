@@ -8,7 +8,7 @@ opens. At every step it checks:
   - the marker is set, with its text equivalent in the HUD;
   - which entities on the map are unreachable right now (they must open up later).
 It ends when Oren says you're ready for the hearing, and then checks every entity on the map is reachable."""
-import sys, time; sys.path.insert(0, 'tests')
+import sys, time; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 N = int(sys.argv[1]); DEV = ' '.join(sys.argv[2:]) or 'iPhone 13'   # device names may contain spaces

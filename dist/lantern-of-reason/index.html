@@ -384,7 +384,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.6.2</p>
+      <p class="tfoot">Prototype v0.6.5</p>
     </div>
   </section>
 
@@ -5176,7 +5176,7 @@ MODS[8] = M8;
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.2';
+const VERSION = '0.6.5';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -5186,9 +5186,12 @@ function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 214748
 const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.save.backup.v1', PKEY = 'lantern.playtest.v1';
 /* replays: a separate save slot, mission-entry snapshots of the campaign, and their own playtest answers. A replay never writes GKEY or BKEY. */
 const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.playtest.replay.v1';
+const RESTORE_KEY='lantern.restore.recovery.v1';
+let restoreBlocked=false;
+try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-function lsDel(k) { try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
+function lsSet(k, v) { if (restoreBlocked) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
 
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
@@ -5284,11 +5287,12 @@ function savedButUnusable() {
   return (raw(GKEY) || raw(BKEY)) && !loadSave();
 }
 function loadSave() {
+  if(restoreBlocked)return null;
   const a = lsGet(GKEY); if (saveOk(a) && !a.replay) return a;
   const b = lsGet(BKEY); if (saveOk(b) && !b.replay) return b;
   return null;
 }
-function loadReplay() { const r = lsGet(RKEY); return saveOk(r) && r.replay ? r : null; }
+function loadReplay() { if(restoreBlocked)return null;const r = lsGet(RKEY); return saveOk(r) && r.replay ? r : null; }
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
 function snapTake() {
@@ -5296,9 +5300,118 @@ function snapTake() {
   const live = JSON.parse(JSON.stringify(S)); delete live.resume;
   const st = lsGet(NKEY); const out = st && st.seed === S.seed && st.snaps ? st : { seed: S.seed, snaps: {} };
   out.snaps[S.mission || 1] = live;
-  lsSet(NKEY, out); // if storage is full this mission just can't be replayed; the campaign save is unaffected
+  // if storage is full this mission just can't be replayed; the campaign save is unaffected, and the player is told once
+  if (!lsSet(NKEY, out)) toast('This mission\u2019s starting point couldn\u2019t be stored, so it won\u2019t be replayable later. Your campaign still saves.', 'note');
 }
 function clearCampaign() { lsDel(GKEY); lsDel(BKEY); lsDel(NKEY); lsDel(RKEY); }
+
+/* Portable backups: explicit typed validation before any stored progress changes. */
+const BACKUP_LIMIT = 16000000;
+function validateBackup(value) {
+  const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+  const bad = () => { throw new Error('Invalid Lantern backup'); };
+  const num = (lo=0,hi=1e12) => v => { if(typeof v!=='number'||!Number.isFinite(v)||v<lo||v>hi)bad();return v; };
+  const integer = (lo,hi) => v => { num(lo,hi)(v);if(!Number.isInteger(v))bad();return v; };
+  const bool = v => { if(typeof v!=='boolean')bad();return v; };
+  const text = (max=4000) => v => { if(typeof v!=='string'||v.length>max)bad();return v; };
+  const id = v => { if(typeof v!=='string'||!/^[A-Za-z0-9_.:#-]{1,160}$/.test(v)||['__proto__','constructor','prototype'].includes(v))bad();return v; };
+  const choice = a => v => { if(!a.includes(v))bad();return v; };
+  const known = o => v => { if(typeof v!=='string'||!own(o,v))bad();return v; };
+  const nullable = f => v => v===null?null:f(v);
+  const object = (v,spec,required=[]) => { if(!v||typeof v!=='object'||Array.isArray(v))bad();const out={};for(const k of Object.keys(v)){if(!own(spec,k)||['__proto__','prototype','constructor'].includes(k))bad();out[k]=spec[k](v[k]);}if(required.some(k=>!own(v,k)))bad();return out; };
+  const rec = (spec,required) => v => object(v,spec,required);
+  const dict = (key,val,max=5000) => v => { if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length>max)bad();const out={};for(const k of Object.keys(v)){id(k);key(k);out[k]=val(v[k]);}return out; };
+  const array = (f,max=5000) => v => { if(!Array.isArray(v)||v.length>max)bad();return v.map(f); };
+  const flags = dict(id,v=>typeof v==='boolean'?v:typeof v==='number'?num(-1e9,1e9)(v):id(v));
+  const picked = dict(id,bool);
+  const tmSpec = Object.fromEntries(Object.keys(newTm()).filter(k=>k!=='tabs').map(k=>[k,num()]));
+  tmSpec.tabs=dict(id,num(),30);const timing=rec(tmSpec,Object.keys(tmSpec));
+  const historySpec={flags,clues:array(known(CLUES)),ending:id,trust:num(0,10),crowd:num(0,100),bond:num(-3,5),picked,tm:timing};
+  const history = dict(choice(['m1','m2','m3','m4','m5','m6','m7','m8']),rec(historySpec,Object.keys(historySpec)),8);
+  function state(v) {
+    const spec={v:choice([1]),name:text(100),map:known(MAPS),x:num(),y:num(),dir:choice(['u','d','l','r']),
+      flags,clues:dict(known(CLUES),bool),clueOrder:array(known(CLUES)),notes:dict(known(NOTES),array(text(),1000)),noteOrder:array(known(NOTES)),picked,
+      trust:num(0,10),crowd:num(0,100),hcrowd:num(0,100),bond:num(-3,5),scene:nullable(choice(['hearing','harbor','court'])),hearing:bool,done:bool,
+      stats:rec({good:integer(0,1e9),ok:integer(0,1e9),bad:integer(0,1e9)},['good','ok','bad']),started:num(0,1e14),tm:timing,seed:integer(0,1e9),
+      ledger:dict(id,bool),tried:dict(known(NODES),array(known(CLUES),1000)),mission:integer(1,8),history,purse:integer(0,1e9),
+      noteMis:dict(known(NOTES),integer(1,8)),replay:integer(1,8),resume:known(NODES),ending:nullable(id),wb:dict(id,integer(0,100)),lg:dict(id,bool),lgTry:dict(id,integer(0,1e9)),
+      refl:array(rec({p:text(),c:text(),tone:choice(['good','ok','bad']),t:text()},['p','c','tone','t']),20000),reflNew:bool};
+    const out=object(v,spec,['v','name','map','x','y','dir','flags','clues','clueOrder','notes','noteOrder','picked','trust','crowd','hcrowd','bond','scene','hearing','done','stats','started','tm','seed','ledger','tried','mission','history','purse']);
+    const map=MAPS[out.map];if(out.x>=map.W*T||out.y>=map.H*T)bad();
+    if(out.replay&&out.replay!==out.mission)bad();
+    if(out.done&&(!out.ending||!own(ENDING_TITLES[out.mission]||{},out.ending)))bad();
+    // Archived records are complete and contiguous: only earlier missions belong here.
+    if(Object.keys(out.history).length!==out.mission-1)bad();
+    for(let n=1;n<out.mission;n++)if(!own(out.history,'m'+n))bad();
+    for(const [k,h] of Object.entries(out.history)){if(!own(ENDING_TITLES[+k.slice(1)]||{},h.ending))bad();}
+    const missionMap=out.mission===1?['district','station']:[MODS[out.mission].map];
+    if(!missionMap.includes(out.map))bad();
+    if(out.hearing){if(out.scene!==(out.mission===1?'hearing':'court'))bad();}
+    else if(out.scene!==null&&!(out.mission===1&&out.scene==='harbor'&&out.map==='district'))bad();
+    if(out.resume){
+      if(out.done)bad();
+      const node=out.resume.replace(/^p\./,''),owner=/^m([2-8])\./.exec(node);
+      const shared=node==='oren.hint'||node==='poster.look'&&out.mission===2;
+      if(!shared&&(owner?+owner[1]:1)!==out.mission)bad();
+      const court=/^m[2-8]\.(c|epi)(\.|$)/.test(node)||/^(hear|rebuild|epi)(\.|$)/.test(node);
+      if(!shared&&court!==out.hearing)bad();
+      if(out.mission===1&&court&&out.map!=='district')bad();
+    }
+    return out;
+  }
+  const settings=rec({text:choice(['s','m','l']),instant:bool,reduced:bool,left:bool,sound:num(0,1)},['text','instant','reduced','left','sound']);
+  const bundle=object(value,{app:choice(['lantern-of-reason']),format:choice([1]),campaign:nullable(state),previous:nullable(state),replay:nullable(state),
+    starts:nullable(rec({seed:integer(0,1e9),snaps:dict(choice(['1','2','3','4','5','6','7','8']),state,8)},['seed','snaps'])),settings},['app','format','campaign','previous','replay','starts','settings']);
+  if(!bundle.campaign&&!bundle.replay)bad();
+  if(bundle.campaign&&bundle.campaign.replay||bundle.previous&&bundle.previous.replay||bundle.replay&&!bundle.replay.replay)bad();
+  if(bundle.starts){if(!bundle.campaign||bundle.starts.seed!==bundle.campaign.seed)bad();for(const [n,s] of Object.entries(bundle.starts.snaps))if(s.replay||s.seed!==bundle.starts.seed||s.mission!==+n)bad();}
+  return bundle;
+}
+function backupSnapshot() {
+  let current=S;
+  if(S&&D&&D.ck){current=JSON.parse(D.ck.json);current.resume=D.ck.node;current.tm=S.tm;}
+  const campaign=current&&!current.replay?current:loadSave();
+  const previous=lsGet(BKEY),replay=current&&current.replay?current:loadReplay();
+  return validateBackup(JSON.parse(JSON.stringify({app:'lantern-of-reason',format:1,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET})));
+}
+function downloadBackup() {
+  try {
+    const json=JSON.stringify(backupSnapshot()),blob=new Blob([json],{type:'application/json'});
+    if(blob.size>BACKUP_LIMIT)throw new Error('Too large');
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Lantern-of-Reason-save-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    toast('Backup download requested. Keep the file outside the browser.');
+  } catch(e) { toast('A restorable backup could not be created. Existing progress has not changed.'); }
+}
+function restoreBackup(bundle) {
+  if(restoreBlocked)throw new Error('Recovery must finish first');
+  const b=validateBackup(bundle),entries=[[GKEY,b.campaign],[BKEY,b.previous],[RKEY,b.replay],[NKEY,b.starts],[SKEY,b.settings]];
+  const previous=entries.map(([k])=>[k,localStorage.getItem(k)]);
+  // Store a durable rollback record before the first replacement. Each storage write is atomic.
+  localStorage.setItem(RESTORE_KEY,JSON.stringify(previous));
+  try {
+    for(const [k,v] of entries){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}
+    for(const [k,v] of entries)if(localStorage.getItem(k)!==(v===null?null:JSON.stringify(v)))throw new Error('Restore verification failed');
+    localStorage.removeItem(RESTORE_KEY);
+  } catch(e) { try{recoverInterruptedRestore();}catch(recoveryError){restoreBlocked=true;}throw e; }
+  clearTimeout(saveTimer);dropDialog();S=null;Object.assign(SET,b.settings);applySettings();modalOnClose=null;closeModal();showTitle();
+}
+function recoverInterruptedRestore() {
+  let raw;try{raw=localStorage.getItem(RESTORE_KEY);}catch(e){return;}if(!raw)return;
+  const rows=JSON.parse(raw),keys=[GKEY,BKEY,RKEY,NKEY,SKEY];
+  if(!Array.isArray(rows)||rows.length!==keys.length||rows.some((r,i)=>!Array.isArray(r)||r.length!==2||r[0]!==keys[i]||(r[1]!==null&&typeof r[1]!=='string')))throw new Error('Invalid restore recovery record');
+  for(const [k,v] of rows){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}
+  localStorage.removeItem(RESTORE_KEY);
+}
+async function chooseBackup(file) {
+  if(!file)return;if(file.size>BACKUP_LIMIT){toast('That backup is too large. Nothing has changed.');return;}
+  try {
+    const raw=await file.text();if(raw.length>BACKUP_LIMIT)throw new Error('Too large');
+    const b=validateBackup(JSON.parse(raw));
+    openModal('<h2>Restore backup</h2><p>'+esc(b.campaign?'Campaign: '+b.campaign.name+', mission '+b.campaign.mission:'Replay backup')+'</p><p class="sub">This replaces the campaign, replay checkpoints and settings on this device. Download your current backup first if you want to keep it.</p><button class="btn primary" id="restoreBackupGo">Restore this backup</button>','backup');
+    $('#restoreBackupGo').onclick=()=>{if(!confirm('Replace this device’s Lantern progress with the selected backup?'))return;try{restoreBackup(b);toast('Backup restored. Choose Continue or Replay.');}catch(e){toast('Restore could not finish. Existing progress was kept for recovery.');}};
+  } catch(e) { toast('That is not a valid Lantern of Reason backup. Nothing has changed.'); }
+}
 
 const MIS = () => (S && S.mission) || 1;
 const MOD = () => MODS[MIS()] || null;
@@ -5759,8 +5872,8 @@ function updateMeter(show, d) {
 let D = null; // { id, node, typing, full, lantern, onEnd }
 let pendingAfter = null;
 let typeTimer = 0;
-function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', S.name); }
-function fillName(t) { return String(t).replace(/\{name\}/g, S.name); }
+function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', () => S.name); }
+function fillName(t) { return String(t).replace(/\{name\}/g, () => S.name); }
 function startDialog(id, onEnd) {
   if (!NODES[id]) { console.warn('missing node', id); return; }
   if (id === 'oren.hint' && S && S.tm) S.tm.hints++;
@@ -5779,7 +5892,10 @@ function showNode(id) {
   D.id = id; D.node = n; D.lantern = false; D.locked = false; (window.__LR_log = window.__LR_log || []).push(id);
   const text = fillName(resolve(n.t));
   if (n.fx) n.fx();
-  D.full = text;
+  // A long line is shown in pages so it fits a phone screen. Only plain lines: a line with choices or a lantern
+  // reading stays whole, so what the choices answer and what the lantern marks are always on screen together.
+  D.pages = (!n.ch && !n.lantern) ? pagesOf(text) : [text]; D.page = 0;
+  D.full = D.pages[0];
   const sp = resolve(n.sp) || 'narr';
   const nameEl = $('#dlgName');
   nameEl.textContent = speakerName(sp); nameEl.style.color = (SPEAKERS[sp] || SPEAKERS.narr).c;
@@ -5792,7 +5908,23 @@ function showNode(id) {
   updateMeter(!!n.crowd);
   announce((sp === 'narr' ? '' : speakerName(sp) + ': ') + text.replace(/\s+/g, ' '));
   if (id === 'oren.hint') setHintMark(HINT.at);
-  typeText(text);
+  typeText(D.full);
+}
+/* split at sentence ends into pages of about PAGE_WORDS words; a line that is short enough is one page */
+const PAGE_WORDS = 45;
+function pagesOf(text) {
+  const words = (t) => t.trim().split(/\s+/).filter(Boolean).length;
+  if (words(text) <= PAGE_WORDS + 15 || /\n/.test(text)) return [text];
+  const parts = text.match(/[^.!?\u2026]+(?:[.!?\u2026]+["'\u201d\u2019)]*\s*|$)/g) || [text];
+  const pages = []; let cur = '';
+  for (const p of parts) {
+    if (cur && words(cur) + words(p) > PAGE_WORDS) { pages.push(cur.trim()); cur = ''; }
+    cur += p;
+  }
+  if (cur.trim()) pages.push(cur.trim());
+  // never leave a short tail on its own page
+  if (pages.length > 1 && words(pages[pages.length - 1]) < 12) pages.splice(-2, 2, pages[pages.length - 2] + ' ' + pages[pages.length - 1]);
+  return pages.join(' ').replace(/\s+/g, ' ') === text.trim().replace(/\s+/g, ' ') ? pages : [text];
 }
 function typeText(text) {
   clearInterval(typeTimer);
@@ -5820,7 +5952,11 @@ function renderText(text) {
 function afterTyped() {
   const n = D.node;
   if (n.ch) renderChoices();
-  else { $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true }); }
+  else {
+    const more = D.pages && D.page < D.pages.length - 1;
+    $('#dlgNext').innerHTML = more ? 'More (' + (D.page + 1) + ' of ' + D.pages.length + ') &#9656;' : 'Continue &#9656;';
+    $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true });
+  }
 }
 /* Choice order is shuffled once per game, so the sound answer isn't always first. Exits stay last. */
 const LAST_IDS = new Set(['leave', 'no']);
@@ -5937,6 +6073,7 @@ function advance() {
   if (D.typing) return finishTyping();
   const n = D.node;
   if (n.ch) return;
+  if (D.pages && D.page < D.pages.length - 1) { D.page++; D.full = D.pages[D.page]; $('#dlgNext').hidden = true; return typeText(D.full); }
   if (n.end || !n.next) return endDialog();
   showNode(resolve(n.next));
 }
@@ -5987,7 +6124,19 @@ let modalOnClose = null;
 
 /* journal */
 let jTab = 'evidence';
-function openJournal(tab) {
+const JOURNAL_PAGE_SIZE = 12;
+// Bound DOM work without discarding any imported notes or history. A note's
+// examples are paged too; limiting only the number of note cards is insufficient.
+function journalWindow(total, requested) {
+  const pages = Math.max(1, Math.ceil(total / JOURNAL_PAGE_SIZE));
+  const page = clamp(Number.isSafeInteger(requested) ? requested : 0, 0, pages - 1);
+  return { page, pages, start: page * JOURNAL_PAGE_SIZE, end: Math.min(total, (page + 1) * JOURNAL_PAGE_SIZE) };
+}
+function journalPager(w) {
+  if (w.pages < 2) return '';
+  return '<nav aria-label="Journal pages"><button class="btn ghost" data-jpage="' + (w.page - 1) + '"' + (w.page === 0 ? ' disabled' : '') + '>Previous page</button> <span>Page ' + (w.page + 1) + ' of ' + w.pages + '</span> <button class="btn ghost" data-jpage="' + (w.page + 1) + '"' + (w.page + 1 === w.pages ? ' disabled' : '') + '>Next page</button></nav>';
+}
+function openJournal(tab, page = 0) {
   if (tab) jTab = tab;
   if (S && S.tm) S.tm.tabs[jTab] = (S.tm.tabs[jTab] || 0) + 1;
   const tabs = [['evidence', 'Evidence'], ['notes', 'Field notes'], ['back', 'Looking back'], ['eudora', 'Eudora’s pages'], ['tasks', 'Tasks']];
@@ -6005,22 +6154,34 @@ function openJournal(tab) {
     h += '<p class="sub">You learn a move by doing it. Its name comes after.</p>';
     if (!S.noteOrder.length) h += '<p class="empty">Nothing yet.</p>';
     const home = (id) => (S.noteMis && S.noteMis[id]) || NOTE_HOME[id] || 1;
-    for (let n = 1; n <= 8; n++) for (const id of NOTE_ORDER.filter((k) => S.notes[k] && home(k) === n)) {
-      const nt = NOTES[id];
-      if (id === NOTE_ORDER.find((k) => S.notes[k] && home(k) === n)) h += '<h3 class="rplace">' + esc(misLabel(n)) + '</h3>';
-      h += '<div class="card"><div class="kind ' + nt.kind.toLowerCase() + '">' + nt.kind + '</div><h3>' + esc(nt.title) + '</h3>' + (nt.latin ? '<p class="latin">' + esc(nt.latin) + '</p>' : '') + '<p>' + esc(nt.body) + '</p>' +
-        (S.notes[id].length ? '<div class="ex"><b>Where you used it:</b>' + S.notes[id].map((e) => '<p>' + esc(fillName(e)) + '</p>').join('') + '</div>' : '') + '</div>';
+    const groups = [];
+    let count = 0;
+    for (let n = 1; n <= 8; n++) for (const id of NOTE_ORDER.filter(k => S.notes[k] && home(k) === n)) {
+      const size = Math.max(1, S.notes[id].length);
+      groups.push({ id, n, start: count, end: count + size }); count += size;
     }
+    const w = journalWindow(count, page);
+    for (const g of groups) {
+      const lo = Math.max(w.start, g.start), hi = Math.min(w.end, g.end);
+      if (lo >= hi) continue;
+      const nt = NOTES[g.id];
+      h += '<h3 class="rplace">' + esc(misLabel(g.n)) + '</h3><div class="card"><div class="kind ' + nt.kind.toLowerCase() + '">' + nt.kind + '</div><h3>' + esc(nt.title) + '</h3>' + (nt.latin ? '<p class="latin">' + esc(nt.latin) + '</p>' : '') + '<p>' + esc(nt.body) + '</p>';
+      if (S.notes[g.id].length) h += '<div class="ex"><b>Where you used it:</b>' + S.notes[g.id].slice(lo - g.start, hi - g.start).map(e => '<p>' + esc(fillName(e)) + '</p>').join('') + '</div>';
+      h += '</div>';
+    }
+    h += journalPager(w);
   } else if (jTab === 'back') {
     h += '<p class="sub">Your choices, and what to notice about them. Nothing here is a score.</p>';
     const R = S.refl || [];
     if (!R.length) h += '<p class="empty">Nothing yet.</p>';
+    const w = journalWindow(R.length, page);
     let last = null;
-    for (let i = R.length - 1; i >= 0; i--) {
+    for (let i = R.length - 1 - w.start; i >= R.length - w.end; i--) {
       const r = R[i];
       if (r.p !== last) { h += '<h3 class="rplace">' + esc(r.p) + '</h3>'; last = r.p; }
       h += '<div class="card refl ' + r.tone + '"><p class="said">\u201c' + esc(r.c) + '\u201d</p><p class="rh">' + TONE_HEAD[r.tone] + '</p><p>' + esc(fillName(r.t)) + '</p></div>';
     }
+    h += journalPager(w);
   } else if (jTab === 'eudora') {
     h += '<p class="sub">Your teacher’s unfinished notebook.</p>';
     for (const p of EUDORA) {
@@ -6037,6 +6198,7 @@ function openJournal(tab) {
   h += '</div>';
   openModal(h, 'journal');
   document.querySelectorAll('#modalBody .tab').forEach((b) => b.onclick = () => openJournal(b.dataset.tab));
+  document.querySelectorAll('#modalBody [data-jpage]').forEach(b => b.onclick = () => openJournal(jTab, Number(b.dataset.jpage)));
   const lb = $('#openLedgerBtn'); if (lb) lb.onclick = () => openLedger();
 }
 function tasks() {
@@ -6066,13 +6228,17 @@ function openSettings() {
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
     (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
-    '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>';
+    '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>' +
+    '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p>' +
+    '<button id="downloadBackup" class="btn">Download save backup</button><label class="row"><span>Restore a downloaded backup</span><input id="backupFile" type="file" accept=".json,application/json"></label>';
   openModal(h, 'settings');
   document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
   $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; applySettings(); };
   $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
+  const db = $('#downloadBackup'); if (db) db.onclick = downloadBackup;
+  const bf = $('#backupFile'); if (bf) bf.onchange = (e) => chooseBackup(e.target.files[0]);
   const tt = $('#toTitle'); if (tt) tt.onclick = () => {
     if (!save(true)) return;
     dropDialog(); modalOnClose = null; closeModal(); showTitle();
@@ -6698,11 +6864,12 @@ const MISSION_NAMES = ['', 'The Wells', 'The Market of Promises', 'Temple of Syl
 const misLabel = (n) => 'Mission ' + n + ' \u00b7 ' + (MISSION_NAMES[n] || '');
 function showTitle() {
   setScreen('title'); titleSub();
+  if(restoreBlocked){toast('An interrupted restore needs recovery. Free some storage and reload before playing. Your recovery copy has been kept.');$('#newBtn').disabled=true;}
   const sv = loadSave(), rp = loadReplay();
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
-  const un = $('#saveNote'); if (un) { un.hidden = !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. Starting a new game will replace it.'; }
+  const un = $('#saveNote'); if (un) { un.hidden = restoreBlocked || !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. If you downloaded a save backup, restore it in Settings; starting a new game will replace the unreadable save.'; }
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
 function replayList(sv) {
@@ -7086,6 +7253,8 @@ window.__LR = {
   begin(n, hist, extra) { if (!S) S = newState('Tester'); S.history = Object.assign({}, S.history || {}, hist || {}); Object.assign(S, extra || {}); S.mission = n - 1; const keep = S.history['m' + (n - 1)]; if (keep) { S.flags = Object.assign({}, keep.flags); S.trust = keep.trust != null ? keep.trust : S.trust; S.ending = keep.ending; } beginMission(n, true); if (keep) S.history['m' + (n - 1)] = keep; snapTake(); save(); },
   /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
   hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
+  /* long-line paging: the pages a text would be shown in, and a dialogue started at one node (tests only) */
+  pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
   saveFailing() { return !!(SAVEFAIL.camp || SAVEFAIL.replay); },
   saveEpisodes() { return { camp: !!SAVEFAIL.camp, replay: !!SAVEFAIL.replay, backup: !!SAVEFAIL.backup }; },

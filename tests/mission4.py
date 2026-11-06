@@ -3,7 +3,7 @@ A: thorough best route (the Watch, both locks and the inner doors with a wrong t
 B: straight to the Audit, weak answers -> The Orders Stand
 C: some evidence, the wrong fallacy name, then blaming Voss for the fire -> Quietly Withdrawn
 T: the real hand-off from Mission 3's end screen, locks block until opened and stay open after a reload, a mid-Audit resume"""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def hist(m3finding='open', trust=6):

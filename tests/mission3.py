@@ -3,7 +3,7 @@ A: thorough best route (all four doors with a wrong try at each, every record, H
 B: no doors, weak answers at the Inquiry -> The Easy Answer (the Inquiry blames Ione)
 C: partial evidence, Sallow caught, then accused without evidence -> Not Established
 T: the real hand-off from Mission 2's end screen, doors block until opened and stay open after a reload, a mid-Inquiry resume"""
-import sys; sys.path.insert(0, 'tests')
+import sys; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 M2_DONE = {'ruling': 'guild', 'rec': 'guild', 'thirdShown': True, 'm2letter': True, 'oilLead': True, 'defined': True, 'levyShown': True}

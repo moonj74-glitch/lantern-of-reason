@@ -6,7 +6,7 @@ S: screen-reader announcements (desktop, typing on): one polite live region; eac
    Oren's map marker has a visible text equivalent that is announced once; Looking-back notes and hidden things are not announced;
    the trust lamps, the Talk button and pop-ups carry text labels; a solved puzzle is announced. No screen reader is run.
 These run in Chromium only; they say nothing about Safari or a real phone."""
-import sys, json; sys.path.insert(0, 'tests')
+import sys, json; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 def settings(r, **kw):
