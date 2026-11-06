@@ -9,6 +9,8 @@ O: a save written by the frozen v0.5.0 build loads in this build: Continue resum
    finished missions are listed but marked as not replayable (no snapshot), and the next hand-off takes a snapshot."""
 import sys, os, json, pathlib; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
+import re as _re
+EXPECT_VERSION = _re.search(r"const VERSION = '([^']+)'", (pathlib.Path(__file__).resolve().parent.parent / 'src/engine.js').read_text(encoding='utf-8')).group(1)
 
 KEYS = ['lantern.save.v1', 'lantern.save.backup.v1', 'lantern.starts.v1', 'lantern.playtest.v1']
 def store(r): return r.js("(ks) => ks.map(k => localStorage.getItem(k))", KEYS)
@@ -110,7 +112,7 @@ with sync_playwright() as pw:
         checks = [
             ('campaign reached Mission 4 by the real hand-off, Mission 3 ending The Easy Answer', 'The Easy Answer' in end3 and camp['mission'] == 4 and camp['history']['m3']['ending'] == 'blamed'),
             ('title names the campaign mission', t0['cont'] and 'Mission 4' in t0['cont'] and 'Truth Vaults' in t0['cont'] and t0['replay']),
-            ('replay menu: labeled; 1 (new game) and 3 (real hand-in) replayable; 2 (no snapshot) marked unavailable', 'saved separately' in m0['text'] and [i['n'] for i in m0['items'] if i['on']] == [1, 3] and sorted(i['n'] for i in m0['items']) == [1, 2, 3] and 'Can’t be replayed' in m0['text']),
+            ('replay menu: labeled; 1 (new game) and 3 (real hand-in) replayable; 2 (no snapshot) marked unavailable', 'saved separately' in m0['text'] and [i['n'] for i in m0['items'] if i['on']] == [1, 3] and sorted(i['n'] for i in m0['items']) == [1, 2, 3] and 'Replay unavailable' in m0['text']),
             ('menu shows the campaign ending', 'The Easy Answer' in [i['t'] for i in m0['items'] if i['n'] == 3][0]),
             ('replay intro is labeled', first.startswith('Replay of Mission 3') and 'saved separately' in first),
             ('replay uses the Mission 3 entry context', S1['replay'] == 3 and S1['mission'] == 3 and sorted(S1['history'].keys()) == ['m1', 'm2'] and len(S1['noteOrder']) == notes_at_m3 and not S1['flags'].get('finding')),
@@ -168,9 +170,9 @@ with sync_playwright() as pw:
         snaps = r.js("() => Object.keys((JSON.parse(localStorage.getItem('lantern.starts.v1') || '{}').snaps) || {})")
         checks = [
             ('the old save came from v0.5.0, with no snapshots', old_version == '0.5.0' and old[0] and old[1] is None),
-            ('this build is v0.6.0', new_version == '0.6.0'),
+            ('this build is the version in src/engine.js (' + EXPECT_VERSION + ')', new_version == EXPECT_VERSION),
             ('title continues the old save and names its mission', t['cont'] and 'Mission 3' in t['cont']),
-            ('finished missions listed but not replayable', m['items'] and not any(i['on'] for i in m['items']) and 'Can’t be replayed' in m['text']),
+            ('finished missions listed but not replayable', m['items'] and not any(i['on'] for i in m['items']) and 'Replay unavailable' in m['text']),
             ('the old save resumes in Mission 3 with its progress', S['mission'] == 3 and S['flags'].get('metIone') is not None or S['clues'].get('t_ione')),
             ('notebook grouped by mission, old notes placed by where they belong', 'MISSION 1 · THE WELLS' in notes.upper() and 'MISSION 2 · THE MARKET OF PROMISES' in notes.upper() and notes.upper().index('MISSION 1') < notes.upper().index('MISSION 2')),
             ('the next hand-off takes a snapshot', snaps == ['4']),

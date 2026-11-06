@@ -147,13 +147,13 @@ Object.assign(NODES, {
     ch: [
       { id: 'show', present: true },
       { id: 'premise', t: 'If your first premise were true, that would follow. Is it? Having a chance and a motive doesn’t mean someone did it.', go: 'm3.c.4', fx: () => { G.crowd(3); G.note('valid', 'Sallow’s second argument was valid. Its first premise, "whoever had the chance and a motive set the fire," was the weak point.'); },
-        why: { tone: 'ok', t: 'The right target: the form is fine, the first premise isn’t. With evidence of others who had the same chance, it would land harder.' } },
+        why: { tone: 'ok', t: 'The right target: the form is fine, but nothing supports the first premise. Showing who else the rule would implicate would land harder.' } },
       { id: 'motive', t: 'Wanting Lowmarket to read books isn’t a motive for burning them.', go: 'm3.c.4', fx: () => G.crowd(5),
         why: { tone: 'ok', t: 'A fair point about her motive, and the hall liked it. But even a real motive wouldn’t close the gap: chance plus motive still doesn’t mean she did it.' } },
     ] },
-  'm3.c.3n': { sp: 'you', crowd: true, t: () => 'The night register shows four people signed into the Archive that night: Ione, Steward Mabry, Master Eudora, and you, Master Sallow. And you were one of the masters she quarreled with for months. If chance and a quarrel were enough, your rule would convict you too. And your rule leaves no room for an accident.', next: 'm3.c.3r' },
-  'm3.c.3r': { sp: 'sallow', crowd: true, t: '...That is absurd.', next: 'm3.c.3w' },
-  'm3.c.3w': { sp: 'wyn', crowd: true, t: 'It is. That is the student’s point about your rule. Go on.', next: 'm3.c.4' },
+  'm3.c.3n': { sp: 'you', crowd: true, t: () => 'The night register shows four people signed into the Archive that night: Ione, Steward Mabry, Master Eudora, and you, Master Sallow. And you were one of the masters she quarreled with for months. By your own rule you had the chance and a motive, so you set the fire too. I don’t say you did. I say nothing here shows your rule is true, it doesn’t point at Ione alone, and it leaves no room for an accident.', next: 'm3.c.3r' },
+  'm3.c.3r': { sp: 'sallow', crowd: true, t: '...I set no fire. The rule was meant for the guilty, not for me.', next: 'm3.c.3w' },
+  'm3.c.3w': { sp: 'wyn', crowd: true, t: 'Then the Inquiry needs a reason the rule applies to Ione and not to you, Master Sallow. It has been given none. Go on, student.', next: 'm3.c.4' },
 
   'm3.c.4': { sp: 'sallow', crowd: true, t: 'Consider too: all keyholders were masters. The old door in the ruins says so, and every student learns it. Ione was no master. So Ione held no key, and got into the Archive some other way.',
     ch: [
@@ -205,20 +205,20 @@ Object.assign(PRESENT, {
     claim: 'Master Sallow: whoever had both the chance and a motive set the fire; Ione had both; so Ione set it.',
     retort: { sp: 'sallow', t: 'And how does that touch my argument?' },
     ok: {
-      t_night: { tier: 'strong', go: 'm3.c.3n', fx: () => { G.set('premiseBroken'); G.crowd(8); G.trust(1); G.note('valid', 'Sallow’s second argument was valid, but its first premise (chance plus a motive means guilt) was false: by that rule, Sallow himself, signed in that night and quarreling with Ione, would be guilty too.'); },
-        why: { tone: 'good', t: 'You attacked the premise, not the form. His rule would convict him too: he was signed in that night, and he’d quarreled with her for months.' } },
+      t_night: { tier: 'strong', go: 'm3.c.3n', fx: () => { G.set('premiseBroken'); G.crowd(8); G.trust(1); G.note('valid', 'Sallow’s second argument was valid, but nothing supported its first premise (chance plus a motive means guilt). By that rule Sallow himself, signed in that night and quarreling with Ione, would be a perpetrator too. That doesn’t show him guilty or the rule false (more than one person could have set a fire); it shows the rule doesn’t single Ione out.'); },
+        why: { tone: 'good', t: 'You attacked the premise, not the form. Sallow himself was signed in that night and had quarreled with her for months, so his rule implicates him as well. That doesn’t prove him guilty, and it doesn’t prove the rule false: nothing shows he is innocent, and more than one person could have set a fire. It shows the rule is unsupported and doesn’t single out Ione.' } },
       t_ione: { tier: 'partial', fx: () => G.crowd(3), say: 'Ione saw twelve jars of lamp oil stacked in the north stair that night, against the Archive’s rules. There are other ways a fire starts.',
         reply: { sp: 'sallow', t: 'Her word, about her own innocence. How convenient.' },
-        why: { tone: 'ok', t: 'It raises another explanation, which matters, but it’s her own account and it leaves his rule standing. Showing who else the rule would convict would land harder.' } },
+        why: { tone: 'ok', t: 'It raises another explanation, which matters, but it’s her own account and it leaves his rule standing. Showing who else the rule would implicate would land harder.' } },
       t_order: { tier: 'partial', fx: () => G.crowd(4), say: 'Twelve jars of lamp oil were stored in the north stair on a council economy order, under the Steward’s seal. A fire can start without anyone wanting one.',
         reply: { sp: 'sallow', t: 'Oil doesn’t light itself.' },
-        why: { tone: 'ok', t: 'A real alternative explanation, on paper. It doesn’t yet show his chance-plus-motive rule is false; the night register, with Sallow’s own quarrel, would.' } },
+        why: { tone: 'ok', t: 'A real alternative explanation, on paper. It doesn’t yet show his chance-plus-motive rule is unsupported; the night register, with Sallow’s own quarrel, would.' } },
       t_keys: { tier: 'partial', fx: () => G.crowd(2), say: 'Six people held keys to the Archive, Master Sallow, you among them. Ione wasn’t the only one who could get in.',
         reply: { sp: 'sallow', t: 'A key isn’t a visit. She was there that night.' },
-        why: { tone: 'ok', t: 'It widens who could get in, and it includes Sallow. But his rule is about who was there that night, and a key doesn’t show that. The night register does, and it would convict him too.' } },
+        why: { tone: 'ok', t: 'It widens who could get in, and it includes Sallow. But his rule is about who was there that night, and a key doesn’t show that. The night register does, and it implicates him too.' } },
       t_hesk: { tier: 'partial', fx: () => G.crowd(3), say: 'Hesk carried twelve jars of lamp oil up the north stair that week, on the Steward’s instructions. A fire can start without anyone wanting one.',
         reply: { sp: 'sallow', t: 'A porter’s memory. Oil doesn’t light itself.' },
-        why: { tone: 'ok', t: 'An alternative explanation from someone in a position to know. It doesn’t yet show his rule is false.' } },
+        why: { tone: 'ok', t: 'An alternative explanation from someone in a position to know. It doesn’t yet show his rule is unsupported.' } },
     },
     miss: {
       t_dust: { t: 'The soot shows nobody has read the records since the fire. It doesn’t touch his rule about chance and motive.' },
@@ -465,7 +465,7 @@ const M3 = {
     L.push(tf('keysShown') ? 'The old door in the ruins is known now for what it was: a valid argument with a false premise.' : 'People still repeat "all keyholders were masters."');
     L.push(G.S.trust >= 7 ? 'The Academy’s servants nod to you in the street.' : G.S.trust >= 4 ? 'The hill is still deciding what to make of you.' : 'The hill doesn’t trust you yet.');
     const again = [];
-    if (!tf('premiseBroken')) again.push('Sallow’s chance-and-motive rule would convict more than one person. Someone signed in that night besides Ione.');
+    if (!tf('premiseBroken')) again.push('Sallow’s chance-and-motive rule would implicate more than one person. Someone signed in that night besides Ione.');
     if (!th('t_dust')) again.push('The lantern shows what’s there but unseen, even on a threshold.');
     if (!th('t_hesk')) again.push('Hesk carried more than keys that week.');
     return { title: E[0], sub: E[1], happened: L, again: again.slice(0, 3),

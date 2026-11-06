@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.4';
+const VERSION = '0.6.5';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,8 +16,8 @@ const RESTORE_KEY='lantern.restore.recovery.v1';
 let restoreBlocked=false;
 try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function lsSet(k, v) { if(restoreBlocked)return false;try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-function lsDel(k) { if(restoreBlocked)return;try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+function lsSet(k, v) { if (restoreBlocked) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
 
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
@@ -48,17 +48,70 @@ function tmTick(dt) {
   if (!S.hearing) t.toHearing += dt;
 }
 let saveTimer = 0;
-function save() {
-  if (!S) return;
-  let out = S;
-  if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; if (S.tm) out.tm = S.tm; }
-  if (S.replay) { lsSet(RKEY, out); return; }
-  const prev = lsGet(GKEY);
-  if (prev) lsSet(BKEY, prev);
-  lsSet(GKEY, out);
+/* Save status. Runtime bookkeeping only (no save schema change). Three independent failure episodes, each tied to the run it happened in:
+   camp = campaign primary, replay = replay primary, backup = the campaign's backup copy. Only a successful write of the same slot clears its episode:
+   a Settings write, another slot's save or a no-state save is no evidence of recovery. */
+const SAVEFAIL = { camp: null, replay: null, backup: null };
+const saveCtx = () => (S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
+function saveStatusText() {
+  if (SAVEFAIL.camp || SAVEFAIL.replay) return 'Your ' + (SAVEFAIL.replay ? 'replay progress' : 'progress') + ' could not be saved on this device. Keep this page open, and try Save and return to title again later, or keep playing.';
+  if (SAVEFAIL.backup) return 'Your latest progress is saved, but the backup copy could not be updated.';
+  return 'Saving on this device is working.';
 }
-function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
-const saveOk = (s) => s && s.v === 1 && typeof s.x === 'number' && s.flags;
+function refreshSaveStatus() { const el = $('#saveStatus'); if (el) el.textContent = saveStatusText(); }
+/* one primary write attempt finished: returns ok. A background failure warns once per episode; an explicit failed attempt always warns, once. */
+function savePrimary(slot, ok, ctx, explicit) {
+  const cur = SAVEFAIL[slot];
+  if (ok) { if (cur) { SAVEFAIL[slot] = null; toast('Saving works again.', 'clue'); } return true; }
+  const warn = explicit || !cur || cur.ctx !== ctx;
+  SAVEFAIL[slot] = { ctx };
+  if (warn) toast('Could not save ' + (slot === 'replay' ? 'replay progress' : 'your progress') + '. Keep this page open and try again.', 'bad');
+  return false;
+}
+function save(explicit = false) {
+  if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
+  const slot = S.replay ? 'replay' : 'camp', key = S.replay ? RKEY : GKEY, ctx = saveCtx();
+  let out = S;
+  if (D && D.ck) {
+    // prepare from the active checkpoint before touching storage; a malformed checkpoint must not fall back to the later live state
+    try { out = JSON.parse(D.ck.json); out.resume = D.ck.node; if (S.tm) out.tm = S.tm; }
+    catch (e) { const r = savePrimary(slot, false, ctx, explicit); refreshSaveStatus(); return r; }
+  }
+  let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
+  if (!S.replay) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
+  const ok = lsSet(key, out);
+  savePrimary(slot, ok, ctx, explicit);
+  if (backupOk === true) SAVEFAIL.backup = null;
+  else if (backupOk === false) {
+    const cur = SAVEFAIL.backup; SAVEFAIL.backup = { ctx };
+    // the more serious primary failure is reported first and is never hidden by the backup notice
+    if (ok && (!cur || cur.ctx !== ctx)) toast('Your progress is saved, but the backup copy could not be updated.', 'note');
+  }
+  refreshSaveStatus();
+  return ok;
+}
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), 300); }
+const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+/* A saved game is checked as detached data before anything adopts it. Older v1 saves are fine: mission, history, purse and the like may be absent.
+   What is present must be the right kind of thing and must point at something that exists. */
+function saveOk(s) {
+  if (!isObj(s) || s.v !== 1 || typeof s.x !== 'number' || typeof s.y !== 'number' || !isObj(s.flags)) return false;
+  const n = s.mission == null ? 1 : s.mission;
+  if (!Number.isInteger(n) || n < 1 || (n > 1 && !MODS[n])) return false;
+  if (s.clues != null && !isObj(s.clues)) return false;
+  if (s.notes != null && !isObj(s.notes)) return false;
+  if (s.history != null && !isObj(s.history)) return false;
+  for (const k of ['clueOrder', 'noteOrder']) if (s[k] != null && !Array.isArray(s[k])) return false;
+  if (typeof s.map !== 'string' || !MAPS[s.map]) return false;
+  if (s.resume != null && !NODES[s.resume]) return false;
+  if (s.replay != null && !(Number.isInteger(s.replay) && s.replay >= 1 && (s.replay === 1 || MODS[s.replay]))) return false;
+  return true;
+}
+/* unreadable (stored but not usable) is told apart from absent (nothing stored) */
+function savedButUnusable() {
+  const raw = (k) => { try { return localStorage.getItem(k) !== null; } catch (e) { return false; } };
+  return (raw(GKEY) || raw(BKEY)) && !loadSave();
+}
 function loadSave() {
   if(restoreBlocked)return null;
   const a = lsGet(GKEY); if (saveOk(a) && !a.replay) return a;
@@ -73,7 +126,8 @@ function snapTake() {
   const live = JSON.parse(JSON.stringify(S)); delete live.resume;
   const st = lsGet(NKEY); const out = st && st.seed === S.seed && st.snaps ? st : { seed: S.seed, snaps: {} };
   out.snaps[S.mission || 1] = live;
-  lsSet(NKEY, out); // if storage is full this mission just can't be replayed; the campaign save is unaffected
+  // if storage is full this mission just can't be replayed; the campaign save is unaffected, and the player is told once
+  if (!lsSet(NKEY, out)) toast('This mission\u2019s starting point couldn\u2019t be stored, so it won\u2019t be replayable later. Your campaign still saves.', 'note');
 }
 function clearCampaign() { lsDel(GKEY); lsDel(BKEY); lsDel(NKEY); lsDel(RKEY); }
 
@@ -664,7 +718,10 @@ function showNode(id) {
   D.id = id; D.node = n; D.lantern = false; D.locked = false; (window.__LR_log = window.__LR_log || []).push(id);
   const text = fillName(resolve(n.t));
   if (n.fx) n.fx();
-  D.full = text;
+  // A long line is shown in pages so it fits a phone screen. Only plain lines: a line with choices or a lantern
+  // reading stays whole, so what the choices answer and what the lantern marks are always on screen together.
+  D.pages = (!n.ch && !n.lantern) ? pagesOf(text) : [text]; D.page = 0;
+  D.full = D.pages[0];
   const sp = resolve(n.sp) || 'narr';
   const nameEl = $('#dlgName');
   nameEl.textContent = speakerName(sp); nameEl.style.color = (SPEAKERS[sp] || SPEAKERS.narr).c;
@@ -677,7 +734,23 @@ function showNode(id) {
   updateMeter(!!n.crowd);
   announce((sp === 'narr' ? '' : speakerName(sp) + ': ') + text.replace(/\s+/g, ' '));
   if (id === 'oren.hint') setHintMark(HINT.at);
-  typeText(text);
+  typeText(D.full);
+}
+/* split at sentence ends into pages of about PAGE_WORDS words; a line that is short enough is one page */
+const PAGE_WORDS = 45;
+function pagesOf(text) {
+  const words = (t) => t.trim().split(/\s+/).filter(Boolean).length;
+  if (words(text) <= PAGE_WORDS + 15 || /\n/.test(text)) return [text];
+  const parts = text.match(/[^.!?\u2026]+(?:[.!?\u2026]+["'\u201d\u2019)]*\s*|$)/g) || [text];
+  const pages = []; let cur = '';
+  for (const p of parts) {
+    if (cur && words(cur) + words(p) > PAGE_WORDS) { pages.push(cur.trim()); cur = ''; }
+    cur += p;
+  }
+  if (cur.trim()) pages.push(cur.trim());
+  // never leave a short tail on its own page
+  if (pages.length > 1 && words(pages[pages.length - 1]) < 12) pages.splice(-2, 2, pages[pages.length - 2] + ' ' + pages[pages.length - 1]);
+  return pages.join(' ').replace(/\s+/g, ' ') === text.trim().replace(/\s+/g, ' ') ? pages : [text];
 }
 function typeText(text) {
   clearInterval(typeTimer);
@@ -705,7 +778,11 @@ function renderText(text) {
 function afterTyped() {
   const n = D.node;
   if (n.ch) renderChoices();
-  else { $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true }); }
+  else {
+    const more = D.pages && D.page < D.pages.length - 1;
+    $('#dlgNext').innerHTML = more ? 'More (' + (D.page + 1) + ' of ' + D.pages.length + ') &#9656;' : 'Continue &#9656;';
+    $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true });
+  }
 }
 /* Choice order is shuffled once per game, so the sound answer isn't always first. Exits stay last. */
 const LAST_IDS = new Set(['leave', 'no']);
@@ -719,6 +796,7 @@ function choiceList() {
 function heldClues() { return MCLUES().filter((id) => has(id)); }
 function renderChoices() {
   const box = $('#dlgChoices'); box.innerHTML = '';
+  if (D) D.view = (D.view || 0) + 1;
   if (D.locked) return;
   for (const c of choiceList()) {
     const b = document.createElement('button');
@@ -732,6 +810,8 @@ function renderChoices() {
       b.onclick = () => pick(c);
     }
     if (c.lan) b.classList.add('lan');
+    // one view, one activation: a button from an earlier view (even of the same node, like a hub) or a repeated delivery does nothing
+    { const inner = b.onclick, nid = D.id, view = D.view; b.onclick = (ev) => { if (!D || D.id !== nid || D.view !== view || !b.isConnected || b.dataset.used) return; if (!c.present) b.dataset.used = '1'; inner(ev); }; }
     box.appendChild(b);
   }
   const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
@@ -819,6 +899,7 @@ function advance() {
   if (D.typing) return finishTyping();
   const n = D.node;
   if (n.ch) return;
+  if (D.pages && D.page < D.pages.length - 1) { D.page++; D.full = D.pages[D.page]; $('#dlgNext').hidden = true; return typeText(D.full); }
   if (n.end || !n.next) return endDialog();
   showNode(resolve(n.next));
 }
@@ -973,6 +1054,7 @@ function openSettings() {
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
     (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
+    '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>' +
     '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p>' +
     '<button id="downloadBackup" class="btn">Download save backup</button><label class="row"><span>Restore a downloaded backup</span><input id="backupFile" type="file" accept=".json,application/json"></label>';
   openModal(h, 'settings');
@@ -981,10 +1063,16 @@ function openSettings() {
   $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
-  $('#downloadBackup').onclick=downloadBackup;
-  $('#backupFile').onchange=e=>chooseBackup(e.target.files[0]);
-  const tt = $('#toTitle'); if (tt) tt.onclick = () => { save(); dropDialog(); modalOnClose = null; closeModal(); showTitle(); };
-  const er = $('#endReplay'); if (er) er.onclick = () => { dropDialog(); modalOnClose = null; closeModal(); lsDel(RKEY); S = null; showTitle(); };
+  const db = $('#downloadBackup'); if (db) db.onclick = downloadBackup;
+  const bf = $('#backupFile'); if (bf) bf.onchange = (e) => chooseBackup(e.target.files[0]);
+  const tt = $('#toTitle'); if (tt) tt.onclick = () => {
+    if (!save(true)) return;
+    dropDialog(); modalOnClose = null; closeModal(); showTitle();
+  };
+  const er = $('#endReplay'); if (er) er.onclick = () => {
+    if (!lsDel(RKEY)) { toast('Could not remove the replay save. You can keep playing or try again.', 'bad'); return; }
+    dropDialog(); modalOnClose = null; closeModal(); S = null; showTitle();
+  };
 }
 
 /* valve puzzle */
@@ -1265,6 +1353,17 @@ function base(mapId) {
   if (baseCache[mapId]) return baseCache[mapId];
   const m = MAPS[mapId]; const c = document.createElement('canvas'); c.width = m.W * T; c.height = m.H * T; const g = c.getContext('2d');
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) drawTile(g, m, x, y);
+  // v0.6.1: break up the tile grid (patchy light and wear) and give walls a soft shadow on the floor beside them
+  for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+    const t = m.g[y][x], px = x * T, py = y * T, h = hash(x, y, 77), h2 = hash(x, y, 91);
+    if (!SOLID_TILES.has(t) && t !== 2 && t !== 3 && t !== 11) {
+      g.fillStyle = h > 0.5 ? 'rgba(255,240,200,' + ((h - 0.5) * 0.05).toFixed(3) + ')' : 'rgba(30,20,10,' + ((0.5 - h) * 0.06).toFixed(3) + ')'; g.fillRect(px, py, T, T);
+      if (h2 > 0.93 && (t === 7 || t === 9 || t === 0)) { g.fillStyle = 'rgba(40,28,16,.10)'; g.beginPath(); g.ellipse(px + 6 + h * 20, py + 6 + h2 * 20, 5, 3, h * 3, 0, 7); g.fill(); }
+      const wallN = y > 0 && SOLID_TILES.has(m.g[y - 1][x]) && m.g[y - 1][x] !== 2, wallW = x > 0 && SOLID_TILES.has(m.g[y][x - 1]) && m.g[y][x - 1] !== 2;
+      if (wallN) { const gr = g.createLinearGradient(0, py, 0, py + 10); gr.addColorStop(0, 'rgba(10,6,2,.30)'); gr.addColorStop(1, 'rgba(10,6,2,0)'); g.fillStyle = gr; g.fillRect(px, py, T, 10); }
+      if (wallW) { const gr = g.createLinearGradient(px, 0, px + 7, 0); gr.addColorStop(0, 'rgba(10,6,2,.20)'); gr.addColorStop(1, 'rgba(10,6,2,0)'); g.fillStyle = gr; g.fillRect(px, py, 7, T); }
+    }
+  }
   for (const b of m.B) drawBuilding(g, b);
   baseCache[mapId] = c; return c;
 }
@@ -1561,7 +1660,12 @@ function render(t) {
   if (!lantern) for (const e of allEnts()) { if (e.map !== S.map || !e.hidden) continue; if (e.id === 'owls' && f('secretOpen')) continue; if (e.id === 'owlsq' && f('owlsQ')) continue; if (e.id === 'graffiti' && f('sawGraffiti')) continue; if (e.id === 'stain' && has('seep')) continue; if (e.found && e.found()) continue; const [ex, ey] = entPos(e); if (Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y) < 4 * T) hint = true; }
   if (m.dark && !lantern) hint = true;
   $('#lanternBtn').classList.toggle('pulse', hint && !SET.reduced);
+  // v0.6.1: soft vignette; darker and warmer at the edges indoors and at dusk
+  { ctx.setTransform(1, 0, 0, 1, 0, 0); const W = cv.width, H = cv.height, d = Math.hypot(W, H) / 2;
+    if (!vigC || vigC.w !== W || vigC.h !== H) { vigC = { w: W, h: H, g: ctx.createRadialGradient(W / 2, H / 2, d * 0.45, W / 2, H / 2, d) }; vigC.g.addColorStop(0, 'rgba(12,8,4,0)'); vigC.g.addColorStop(1, 'rgba(12,8,4,.46)'); }
+    ctx.fillStyle = vigC.g; ctx.fillRect(0, 0, W, H); }
 }
+let vigC = null;
 let darkC = null;
 function darkCanvas() { if (!darkC || darkC.width !== cv.width || darkC.height !== cv.height) { darkC = document.createElement('canvas'); darkC.width = cv.width; darkC.height = cv.height; } return darkC; }
 function drawPlayer(t) {
@@ -1591,6 +1695,7 @@ function showTitle() {
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
+  const un = $('#saveNote'); if (un) { un.hidden = restoreBlocked || !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. If you downloaded a save backup, restore it in Settings; starting a new game will replace the unreadable save.'; }
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
 function replayList(sv) {
@@ -1608,7 +1713,7 @@ function openReplayMenu() {
   let h = '<h2>Replay a mission</h2><p class="sub">A replay starts a finished mission from the moment it began, with the record and notebook you had then. It is saved separately. Nothing you do in a replay changes your campaign, its notebook, its endings or later missions.</p>';
   if (rp) h += '<div class="row btns"><button class="btn primary" id="rpCont">Continue your replay of ' + esc(misLabel(rp.replay)) + '</button></div>';
   h += '<div class="opts">' + L.map((r) => '<button class="choice" data-n="' + r.n + '"' + (r.ok ? '' : ' disabled') + '><span class="ct">' + esc(misLabel(r.n)) + '<small>' +
-    esc(r.ok ? 'Your campaign ending: ' + (r.title || 'finished') : 'Can\u2019t be replayed: finished before replays were saved (v0.6.0)') + '</small></span></button>').join('') + '</div>';
+    esc(r.ok ? 'Your campaign ending: ' + (r.title || 'finished') : 'Replay unavailable: no entry snapshot was found for this mission.') + '</small></span></button>').join('') + '</div>';
   if (rp) h += '<p class="sub small">Starting another replay ends your unfinished replay of Mission ' + rp.replay + '.</p>';
   openModal(h, 'replay');
   const c = $('#rpCont'); if (c) c.onclick = () => { modalOnClose = null; closeModal(); resumeSaved(loadReplay()); };
@@ -1628,7 +1733,7 @@ function resumeSaved(sv) {
 }
 function newGame() {
   const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Begin</button></div>' +
-    (loadSave() ? '<p class="sub small">This replaces your saved game.</p>' : '');
+    (loadSave() || savedButUnusable() ? '<p class="sub small">This replaces your saved game.</p>' : '');
   openModal(h, 'name');
   const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
   const go = () => { const nm = cleanName(inp.value); modalOnClose = null; closeModal(); clearCampaign(); S = newState(nm); snapTake(); save(); startIntro(); };
@@ -1693,7 +1798,10 @@ function endButtons(n, hasNext) {
   return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
 }
 function wireEndButtons() {
-  const t = $('#endTitle'); if (t) t.onclick = () => { lsDel(RKEY); S = null; showTitle(); };
+  const t = $('#endTitle'); if (t) t.onclick = () => {
+    if (!lsDel(RKEY)) { toast('Could not remove the replay save. Try again.', 'bad'); return; }
+    S = null; showTitle();
+  };
   const a = $('#endAgain'); if (a) a.onclick = () => { clearCampaign(); S = null; showTitle(); };
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
@@ -1724,7 +1832,7 @@ function showEnd() {
   document.querySelectorAll('#ptNext button').forEach((b) => b.onclick = () => { nextV = b.dataset.v; document.querySelectorAll('#ptNext button').forEach((x) => x.classList.toggle('on', x === b)); });
   const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString() });
   const store1 = (a) => { if (!S.replay) return lsSet(PKEY, a); const all = lsGet(PRKEY) || {}; all.m1 = a; lsSet(PRKEY, all); };
-  $('#ptSave').onclick = () => { store1(collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
+  $('#ptSave').onclick = () => { $('#ptMsg').textContent = store1(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
   $('#ptCopy').onclick = () => {
     const a = collect(); store1(a);
     const rb = { repair: 'Repair the drain', board: 'Public Case Board', academy: 'Open the lecture room' }[f('rebuild')] || '\u2014';
@@ -1754,9 +1862,9 @@ function showEndMod() {
     '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
     endButtons(n, !!nextM);
   const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString() });
-  const store = (a) => { const all = lsGet(PK) || {}; all['m' + n] = a; lsSet(PK, all); };
+  const store = (a) => { const all = lsGet(PK) || {}; all['m' + n] = a; return lsSet(PK, all); };
   const nx = $('#endNext'); if (nx) nx.onclick = () => { ac(); beginMission(n + 1); };
-  $('#ptSave').onclick = () => { store(collect()); $('#ptMsg').textContent = 'Saved on this device.'; };
+  $('#ptSave').onclick = () => { $('#ptMsg').textContent = store(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
   $('#ptCopy').onclick = () => {
     const a = collect(); store(a);
     const txt = 'Lantern of Reason, Mission ' + n + ' ' + (S.replay ? 'replay ' : '') + 'playtest (v' + VERSION + ')\nOutcome: ' + E.title + (M.copyLine ? '\n' + M.copyLine() : '') +
@@ -1971,7 +2079,11 @@ window.__LR = {
   begin(n, hist, extra) { if (!S) S = newState('Tester'); S.history = Object.assign({}, S.history || {}, hist || {}); Object.assign(S, extra || {}); S.mission = n - 1; const keep = S.history['m' + (n - 1)]; if (keep) { S.flags = Object.assign({}, keep.flags); S.trust = keep.trust != null ? keep.trust : S.trust; S.ending = keep.ending; } beginMission(n, true); if (keep) S.history['m' + (n - 1)] = keep; snapTake(); save(); },
   /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
   hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
+  /* long-line paging: the pages a text would be shown in, and a dialogue started at one node (tests only) */
+  pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
+  saveFailing() { return !!(SAVEFAIL.camp || SAVEFAIL.replay); },
+  saveEpisodes() { return { camp: !!SAVEFAIL.camp, replay: !!SAVEFAIL.replay, backup: !!SAVEFAIL.backup }; },
   askOren() { if (!busy() && f('introDone') && !S.hearing) interact({ id: 'oren', name: 'Oren', oren: true }); },
   unreachable() {
     const sx = Math.floor(S.x / T), sy = Math.floor((S.y - 4) / T); const out = [];

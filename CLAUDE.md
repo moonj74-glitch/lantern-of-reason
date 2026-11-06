@@ -4,7 +4,7 @@ Browser game about argumentation and spotting bad reasoning, made for Jason Moon
 
 **Roles (from Jason, 2026-10-17):** Claude implements; GPT independently reviews the delivered builds, reasoning, factual claims and coverage; Jason relays handoffs. A review by another Claude agent is a self-check, never "independent review." Work continues until every campaign mission is complete, accurate and enjoyable. Deliver reviewable increments.
 
-**Current version: v0.6.0 — the full campaign with GPT's eight agreed improvements (LRv2, 2026-10-20).** See Releases for test evidence. Design is frozen (LRv2 "ready to build"): no new features, music or missions until Jason has played v0.6.0 on his own devices; see the Later list. v0.5.0 (2026-10-18) added Missions 3–8, exact evaluators for every logic and data puzzle (`LOGIC`, `PROP`, `KK` and the sampling, base-rate, fair-test, source, fit and budget rules in `src/content.js`), a generic puzzle board (`openLogic`), and the campaign finale. Earlier: v0.4.0 (2026-10-17) Mission 1 audit fixes, the campaign engine, Mission 2; v0.3.0 (2026-10-16) engagement pass; v0.2.2 repair pass; v0.2.1 approved prototype (GPT code review, 2026-10-11). GPT reviewed the v0.6.0 design (LRv2) but has not yet reviewed the v0.4.0–v0.6.0 builds themselves.
+**Current version: v0.6.5 (2026-11-06) — the two development lines in one game** (see Releases). Before it: v0.6.0, the full campaign with GPT's eight agreed improvements (LRv2, 2026-10-20). See Releases for test evidence. Design was frozen at LRv2 (no new features, music or missions until Jason had played v0.6.0); on 2026-11-06 Jason asked for "the full and complete app with all components" and any improvement possible, which is v0.6.5. The Later list still needs his go-ahead item by item. v0.5.0 (2026-10-18) added Missions 3–8, exact evaluators for every logic and data puzzle (`LOGIC`, `PROP`, `KK` and the sampling, base-rate, fair-test, source, fit and budget rules in `src/content.js`), a generic puzzle board (`openLogic`), and the campaign finale. Earlier: v0.4.0 (2026-10-17) Mission 1 audit fixes, the campaign engine, Mission 2; v0.3.0 (2026-10-16) engagement pass; v0.2.2 repair pass; v0.2.1 approved prototype (GPT code review, 2026-10-11). GPT reviewed the v0.6.0 design (LRv2) but has not yet reviewed the v0.4.0–v0.6.0 builds themselves.
 
 ## Where things are
 
@@ -20,7 +20,9 @@ Browser game about argumentation and spotting bad reasoning, made for Jason Moon
 | `notes/sources.md` | Every factual and reasoning claim, its source, and how it was checked. |
 | `notes/test-results-v0.6.0.md` | The v0.6.0 test receipt: what ran on the frozen build, passed / failed / interrupted / NOT RUN, and the remaining defects. (`test-results-v0.5.0.md` for v0.5.0.) |
 | `notes/mission1-parity-v0.2.2.md` | Mission 1 compared with the real v0.2.2 source (commit `82db58c`). |
-| `tests/` | Playwright playthroughs (Python) and the static content check (Node). |
+| `notes/test-results-v0.6.5.md` | The v0.6.5 receipt (same format). Earlier: v0.6.2, v0.6.1, v0.6.0, v0.5.0. |
+| `tests/` | Playwright playthroughs (Python, `harness.py`), the static content check and the backup VM test (Node). |
+| `dist/lantern-of-reason/_headers` | Netlify security headers (framing, referrer, permissions). Deploy the whole folder, not only `index.html`. |
 
 No dependencies at runtime. One HTML file, works offline and from a local folder.
 
@@ -31,9 +33,12 @@ python3 build.py                     # writes dist/lantern-of-reason/index.html
 ```
 Open `dist/lantern-of-reason/index.html` in a browser to play. **No AI deploys:** Jason publishes to Netlify himself, by dragging the `lantern-of-reason` folder onto his Netlify site (Netlify's drag-and-drop deploy). The site name/URL isn't recorded in this project; Jason knows it. The build environment can't reach api.netlify.com and has no Netlify credentials, so Claude can't publish directly.
 
-Repository: Jason asked for a private `moonj74-glitch/lantern-of-reason` repo. On 2026-10-20 this session's GitHub access couldn't see it ("not found, or no access"), so nothing was created; the code lives in this session's local git. Don't create a duplicate; if Jason grants access, push there.
+Repository: private `moonj74-glitch/lantern-of-reason`. **Two lines existed until v0.6.5**, both starting from the same v0.6.0 source:
+- GitHub `main` (another session's security review, PRs 1-6, 2026-10-25/26): portable backups and restore, timing validation, bounded journal paging, literal player names, backup validation and pinned test imports, Netlify headers. Its engine said 0.6.1-0.6.4.
+- This project's local line: v0.6.1 (graphics, save-failure notice) and v0.6.2 (LR-PLANv11). Delivered to Jason as zips.
+The same numbers 0.6.1-0.6.4 therefore name different builds on the two lines. v0.6.5 is a three-way merge of both on the shared v0.6.0 source and is the first number used by one combined game. It is pushed to GitHub as branch `claude/lantern-v065-complete`, a merge commit with both histories as parents (not merged into `main`; that is Jason's decision).
 
-Delivery to Jason (from v0.6.0, GPT's names): `Lantern of Reason vX.Y.Z.zip` containing **only** `lantern-of-reason/index.html` (earlier releases called it `Lantern of Reason Game vX.Y.Z.zip`), plus `Lantern of Reason Source vX.Y.Z.zip` of this folder (no `.git`, no `tests/shots`), plus `index.html` and `CLAUDE.md` as separate files. Check the packaged `index.html` is byte-identical to the tested build. Bump `VERSION` in `engine.js` and the title footer in `src/index.html` whenever text or behavior changes; an unchanged resend keeps its version. Never invent or reuse a version number.
+Delivery to Jason (from v0.6.0, GPT's names): `Lantern of Reason vX.Y.Z.zip` containing **only** the deploy folder `lantern-of-reason/` (`index.html`, and from v0.6.5 `_headers`) (earlier releases called it `Lantern of Reason Game vX.Y.Z.zip`), plus `Lantern of Reason Source vX.Y.Z.zip` of this folder (no `.git`, no `tests/shots`), plus `index.html` and `CLAUDE.md` as separate files. Check the packaged `index.html` is byte-identical to the tested build. Bump `VERSION` in `engine.js` and the title footer in `src/index.html` whenever text or behavior changes; an unchanged resend keeps its version. Never invent or reuse a version number.
 
 ## Testing
 
@@ -51,10 +56,14 @@ python3 tests/hintwalk.py N [device]   # reachability: follow only Oren's hints 
 python3 tests/replay.py R|F|O   # replays: entry, early exit, reloads, completion, campaign storage byte-identical (R); final campaign record (F); a v0.5.0 save loads (O, needs the frozen v0.5.0 build; LR_V050)
 python3 tests/mission2.py P     # the hearing's prerequisite: neither bid, each bid alone, a reload between, both
 python3 tests/a11y.py S         # screen-reader announcements (no screen reader is run)
+python3 tests/persist.py S|R|C|M   # save failures and Settings status (S); replay exit (R); unusable/legacy saves (C); per-mission action and checkpoint matrix (M)
 python3 tests/oldsafari.py [device]   # simulated old Safari: strips inset, flex gap and :focus-visible in Chromium. Not Safari
+node tests/backup-unit.js        # no browser: typed backups, exact round trips, malformed input, interrupted/quota restore (Node VM)
+python3 tests/backup_browser.py  # backups in Chromium: download from Settings, clear storage, restore from the title, continue; replay; a bad file changes nothing
+python3 tests/paging.py          # long lines: every plain line splits only at sentence ends and rejoins exactly; More (1 of 2); whole line announced once
 ```
 Static compatibility check (not in tests/, needs npm): eslint 8.57.1 + eslint-plugin-compat 4.2.0 (ES2019 parser) and doiuse 6.0.6, both on caniuse-lite 1.0.30001817, targeting `safari >= 13, ios_saf >= 13`. Setup is in the v0.6.0 test results.
-Tests emulate an iPhone 13 unless noted. Several tests need a fixed test-only hook in `window.__LR` (`begin`, `hintTarget`, `answers`, `unreachable`, `askOren`, `sr`). Running more than about four browsers at once causes spurious timeouts. For long runs, set `LR_BUILD=/path/to/frozen/index.html` so a rebuild mid-run can't change what is being tested. Test results for each release are recorded under "Releases" below; treat timed-out runs as incomplete. No real iPhone/iPad or Safari test has been done (WebKit isn't available in the cloud test environment).
+Tests emulate an iPhone 13 unless noted. Several tests need a fixed test-only hook in `window.__LR` (`begin`, `hintTarget`, `answers`, `unreachable`, `askOren`, `sr`, and from v0.6.5 `pages`, `say`, `allNodes`, `line`). Running more than about four browsers at once causes spurious timeouts. For long runs, set `LR_BUILD=/path/to/frozen/index.html` so a rebuild mid-run can't change what is being tested. Test results for each release are recorded under "Releases" below; treat timed-out runs as incomplete. No real iPhone/iPad or Safari test has been done (WebKit isn't available in the cloud test environment).
 
 ## How the game works (key design rules — keep these)
 
@@ -83,6 +92,8 @@ Tests emulate an iPhone 13 unless noted. Several tests need a fixed test-only ho
 - **Oren's hints point.** Each hint calls `pointTo('entityId', text)` (content.js). The engine draws a bobbing marker over that entity on its map, until the player interacts with it, and shows a HUD tag "Oren pointed: <name>" as its text equivalent. Hints say where to go, whom to ask and what the task asks, never the inference or the answer: no hint may name the flaw in an argument or which evidence answers a claim. `tests/hintwalk.py` proves every target is reachable in the state it's given.
 - **Announcements:** one polite live region (`#sr`) for the whole game. A dialogue line is announced whole, once, when it appears (not as it types). Also announced, once each: toasts, crowd reactions with the meter value, the lantern note, a verdict card, a solved puzzle, Oren's marker and the intro pages. Never announced: hidden things before the lantern finds them, evidence tiers before you choose, and Looking-back notes (they wait in the journal). The trust lamps, the Talk button ("Talk to Fenn") and every pop-up carry text labels.
 - **Older Safari:** the floor is Safari / iOS 13 (pointer events). JS is ES2019 with no APIs past Safari 13 (static check). CSS keeps `top/right/bottom/left` next to `inset`, keeps `:focus-visible` in its own rule, and has an `@supports not (inset: 0)` block that puts margins in for flex `gap` (Safari before 14.1 has neither). The name filter's `\p{L}` regex is built in a try, with a plain fallback.
+- **Backups (from GitHub's v0.6.1-v0.6.4, kept in v0.6.5):** Settings has "Download save backup" (campaign, its backup copy, replay, mission starts, settings, in one JSON file) and "Restore a downloaded backup", also reachable from the title. A backup is validated field by field before anything is written; a restore writes a rollback record first (`lantern.restore.recovery.v1`) and puts everything back if it is interrupted; if even that fails, saving is switched off until reload and the player is told. Imported names are shown literally.
+- **Long lines (v0.6.5):** a plain line over about 60 words is shown in pages at sentence ends (`pagesOf`, about 45 words a page), with "More (1 of N)". A line with choices or a lantern reading is never split. The whole line is still announced once.
 - **Saves:** a triggered scene (Oren's library, the records, the order) marks itself seen in its own node, so a tap or a hidden tab during the 250 ms before it starts can't lose it. Something that appears where the player stands can always be stepped off (`boxFree` ignores entity tiles already under the player).
 
 ## The campaign
@@ -157,6 +168,22 @@ Every argument, rewarded answer and feedback line must claim only what the in-st
 Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt what's right, push back where it's wrong, then implement the approved scope and rerun the tests. Deliver the game zip, the source zip and a handoff for GPT (what's implemented, what remains, claims checked and against which sources, tests that actually ran with seeds, unresolved findings, next mission, and the argument/evidence mappings and ledger data). Keep replies short and in plain language. Treat timed-out test runs as incomplete. Change a test's expectation only when the intended reasoning rule changed, and say so.
 ## Releases
 
+**v0.6.5 (2026-11-06)**: the two lines in one game, plus improvements.
+- **Merge:** three-way, on the shared v0.6.0 source (`b23430f` here = GitHub `ec46c70`, identical `src`/`tests`). Only `src/engine.js` (4 conflicts) and `src/index.html` (1) conflicted; resolved by keeping both (both storage guards; both Settings sections; the gated Save-and-return and replay exit from v0.6.2 plus the backup buttons).
+- **Merge defect found and fixed:** the Settings text lost its backup section (a `;` from one side ended the string), and the missing buttons made the next lines throw, so "Save and return to title" did nothing. Found by `persist.py S`; `backup_browser.py` now covers it.
+- **Improvements:** long-line paging; a notice when a mission's starting point can't be stored (it won't be replayable); the unreadable-save note points to restoring a backup and is hidden while a restore needs recovery.
+- **Tests:** 80 browser runs passed, 0 failed, 0 interrupted, plus `check_content.js`, `backup-unit.js` (215 checks) and the static compatibility checks; build sha256 `3173f1aa642a0010e601b7c906a93b41f56f34ccc257d9feb6073795e5f38ec9`, game source `0a87438`. NOT RUN: WebKit, real devices, screen readers. See `notes/test-results-v0.6.5.md`.
+
+**v0.6.2 (2026-11-02)**: LR-PLANv11 integration, written by Claude from the handoff text.
+- **Source commit** `f2495d5`; build sha256 `1523bd9aa66475428fc1bd2dbd852caa6df0faa94d491da38006a4d6a6e99053`. Not packaged: the handoff doesn't authorize new release artifacts.
+- **Changes:** save-failure episodes and a Settings save-status line; `save(explicit)` and the gated Save-and-return; replay-exit gating via `lsDel` returning a result; detached validation of saved games and an unreadable-save note; one activation per view for choices; neutral snapshot wording; Mission 3 and 6 reasoning corrections; Mission 5 unit consistency; Mission 6 independence teaching.
+- **Tests:** 78 browser runs passed, 0 failed, 0 interrupted, plus the content check and static compatibility. New: `persist.py S|R|C|M`. See `notes/test-results-v0.6.2.md` for what is NOT run and NOT integrated (HUB's candidate hashes, a direct malformed-checkpoint browser test, WebKit, real devices).
+
+**v0.6.1 (2026-10-31)**: v0.6.0 plus two bounded changes and nothing else.
+- **Graphics:** ground tile variation, soft wall shadows, a screen-edge vignette.
+- **Save-failure notice (Claude's own patch):** a failed save (storage full or blocked) is reported once, with another notice when saving works again. The Settings and playtest "Saved" messages now report failure. This is NOT the LR-PLANv11 "two-replacement" candidate (`57c0ec1f…`), whose code was never supplied to this session; it is not integrated. The replay-exit changes and section 6 are also not integrated. Test: `tests/savefail.py` (mutation-checked). Superseded in v0.6.2, which implements the handoff's behaviour and replaces that test with `persist.py`.
+- Test results: `notes/test-results-v0.6.1.md`.
+
 **v0.6.0 (2026-10-21)**, build sha256 `9cc08d25cd1941ec1369cdd8dd6c6bd1772da87e2c36e3d166835cd0dc8336a4`, game source commit `cf9b5e0`.
 - **What it adds:** GPT's eight agreed improvements (LRv2): replays, hint markers, notes grouped by mission, the campaign record, a Continue label naming the mission, screen-reader announcements, older-Safari fixes and reachability tests.
 - **Self-check fixes:** about 55, from four Claude self-checks.
@@ -197,9 +224,9 @@ Nothing here is built until v0.6.0 has been built, tested and played on Jason's 
 
 ## Next steps
 
-1. GPT's review of v0.6.0: the receipt, the review pack (with the Mission 3 key-register decision and the reference answers), the evidence tables and the sources.
-2. Jason plays v0.6.0 on his real iPhone/iPad, in Safari: d-pad, tap-to-walk, text at L size, puzzle boards, replays, and saves surviving Safari closing. This is the first real WebKit run; report the iOS version.
-3. Optional: allow onlinestatbook.com, www.archives.gov and iep.utm.edu in the environment's network settings, so the source notes can be checked against the pages themselves.
-4. Optional: give this session access to `moonj74-glitch/lantern-of-reason` if the code should live there.
-5. Jason publishes the tested build to his Netlify site (drag-and-drop). No AI deploys.
-6. After real play: the Later list.
+1. Jason plays v0.6.5 on his real iPhone/iPad, in Safari: d-pad, tap-to-walk, text at L size, puzzle boards, replays, long lines in pages, Download/Restore save backup, and saves surviving Safari closing. This is the first real WebKit run; report the iOS version.
+2. GPT's independent review of v0.6.5: the review pack, the test receipt, the evidence tables and the sources.
+3. Jason decides whether `claude/lantern-v065-complete` replaces GitHub `main` (merge is his decision).
+4. Jason publishes the whole `lantern-of-reason` folder (with `_headers`) to Netlify. No AI deploys.
+5. Optional: allow onlinestatbook.com, www.archives.gov and iep.utm.edu so the source notes can be checked against the pages themselves.
+6. After real play: the Later list, item by item with Jason's go-ahead.
