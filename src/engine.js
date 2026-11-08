@@ -1943,8 +1943,11 @@ function render(t) {
     if (!he || !entExists(he)) { hintMark = null; updateHud(); }
     else if (he.map === S.map) {
       const [ex, ey] = entPos(he); const cx = (ex + (he.w || 1) / 2) * T, cy = ey * T - (he.kind === 'npc' ? 30 : 10) - (SET.reduced ? 0 : Math.sin(t * 4) * 3);
-      ctx.save(); ctx.fillStyle = '#ffd27a'; ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(cx, cy + 8); ctx.lineTo(cx - 6, cy); ctx.lineTo(cx - 2.5, cy); ctx.lineTo(cx - 2.5, cy - 7); ctx.lineTo(cx + 2.5, cy - 7); ctx.lineTo(cx + 2.5, cy); ctx.lineTo(cx + 6, cy); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.save();   // v0.6.6: a soft glowing teardrop marker instead of a blocky arrow
+      const mg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 13); mg.addColorStop(0, 'rgba(255,214,130,.45)'); mg.addColorStop(1, 'rgba(255,214,130,0)'); ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(cx, cy, 13, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd27a'; ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy + 9); ctx.bezierCurveTo(cx - 3, cy + 4, cx - 7, cy + 1, cx - 7, cy - 3); ctx.arc(cx, cy - 3, 7, Math.PI, 0); ctx.bezierCurveTo(cx + 7, cy + 1, cx + 3, cy + 4, cx, cy + 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff6dc'; ctx.beginPath(); ctx.arc(cx, cy - 3, 2.6, 0, 7); ctx.fill(); ctx.restore();
     }
   }
   // lantern hint pulse
@@ -1964,11 +1967,15 @@ function drawPlayer(t) {
   const lk = Object.assign({}, LOOKS.you);
   person(ctx, S.x, S.y, lk, S.dir, t, moving);
   // lantern
-  const raised = lantern; const lx = S.x + (S.dir === 'l' ? -11 : 11), ly = S.y - (raised ? 44 : 14);
-  ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lx, ly - 5); ctx.lineTo(lx, ly - 8); ctx.stroke();
-  ctx.fillStyle = '#3a2a1c'; ctx.fillRect(lx - 4, ly - 5, 8, 10);
+  // v0.6.6: a rounded brass lantern with a glass glow, held at the hand (raised above the head when lit)
+  const raised = lantern; const lx = S.x + (S.dir === 'l' ? -11 : S.dir === 'u' ? 9 : 11), ly = S.y - (raised ? 44 : 9);
   const fl = SET.reduced ? 1 : 0.85 + Math.sin(t * 11) * 0.15;
-  ctx.fillStyle = raised ? 'rgba(255,214,120,' + fl + ')' : 'rgba(255,200,110,.75)'; ctx.fillRect(lx - 2.5, ly - 3, 5, 6);
+  const halo = ctx.createRadialGradient(lx, ly, 1, lx, ly, raised ? 16 : 9); halo.addColorStop(0, 'rgba(255,214,130,' + (raised ? 0.55 * fl : 0.3).toFixed(3) + ')'); halo.addColorStop(1, 'rgba(255,214,130,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(lx, ly, raised ? 16 : 9, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(lx, ly - 6, 2.6, Math.PI, 0); ctx.stroke();
+  rrect(ctx, lx - 4, ly - 5.5, 8, 11, 2.2); ctx.fillStyle = '#7a5a2e'; ctx.fill(); ctx.strokeStyle = 'rgba(40,28,18,.9)'; ctx.lineWidth = 1; ctx.stroke();
+  rrect(ctx, lx - 2.6, ly - 3.6, 5.2, 7.2, 1.6); ctx.fillStyle = raised ? 'rgba(255,224,140,' + fl.toFixed(3) + ')' : 'rgba(255,205,120,.8)'; ctx.fill();
+  ctx.fillStyle = 'rgba(255,250,220,.85)'; ctx.beginPath(); ctx.ellipse(lx, ly + 0.5, 0.9, 1.8, 0, 0, 7); ctx.fill();
 }
 
 /* ---------------- screens ---------------- */
