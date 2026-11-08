@@ -1473,18 +1473,23 @@ function drawBuilding(g, b) {
   if (b.kind === 'mill') { roof = '#5a6a4a'; wall = '#e0d4b8'; door = '#4a3a26'; }
   if (b.kind === 'bakers') { roof = '#a8553a'; wall = '#f0e2c4'; door = '#6a3a22'; }
   const roofH = h - T;
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(px + 4, py + h, w, 5);
-  g.fillStyle = wall; g.fillRect(px, py + roofH, w, T);
-  g.fillStyle = roof; g.fillRect(px - 2, py, w + 4, roofH + 3);
-  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1;
-  for (let yy = py + 6; yy < py + roofH; yy += 6) { g.beginPath(); g.moveTo(px - 2, yy + .5); g.lineTo(px + w + 2, yy + .5); g.stroke(); }
-  g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px - 2, py, w + 4, 4);
-  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(px - 2, py + roofH, w + 4, 3);
-  if (b.kind !== 'station') { g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(px - 2, py + roofH / 2, w + 4, 2); }
+  // v0.6.6: soft shaded walls, shingled roofs with a lit ridge and a dark eave, framed windows, arched doors
+  g.fillStyle = 'rgba(0,0,0,.24)'; g.beginPath(); g.ellipse(px + w / 2 + 3, py + h + 2, w / 2 + 2, 5, 0, 0, 7); g.fill();
+  { const wg = g.createLinearGradient(0, py + roofH, 0, py + h); wg.addColorStop(0, shade(wall, -0.12)); wg.addColorStop(0.3, wall); wg.addColorStop(1, shade(wall, -0.06)); rrect(g, px, py + roofH, w, T, 2); g.fillStyle = wg; g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 1; g.stroke(); }
+  { const rg = g.createLinearGradient(0, py, 0, py + roofH); rg.addColorStop(0, shade(roof, 0.16)); rg.addColorStop(1, shade(roof, -0.18)); rrect(g, px - 2, py, w + 4, roofH + 3, 4); g.fillStyle = rg; g.fill();
+    g.save(); rrect(g, px - 2, py, w + 4, roofH + 3, 4); g.clip(); g.strokeStyle = 'rgba(0,0,0,.16)'; g.lineWidth = 1;
+    for (let yy = py + 7, row = 0; yy < py + roofH + 3; yy += 7, row++) { g.beginPath(); for (let xx = px - 2 - (row % 2) * 5; xx < px + w + 4; xx += 10) { g.moveTo(xx, yy); g.arc(xx + 5, yy, 5, Math.PI, 0, true); } g.stroke(); }
+    g.restore(); rrect(g, px - 2, py, w + 4, roofH + 3, 4); g.strokeStyle = PROP_OL; g.lineWidth = 1.1; g.stroke(); }
+  g.fillStyle = 'rgba(255,245,220,.18)'; g.fillRect(px, py + 1.5, w, 3);
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(px - 1, py + roofH + 3, w + 2, 3);
   // windows
   const doorX = b.kind === 'station' ? px + 3 * T + 8 : px + Math.floor(b.w / 2) * T - 6;
-  for (let xx = px + 10; xx < px + w - 16; xx += 30) { if (Math.abs(xx - doorX) < 24) continue; g.fillStyle = '#3d5566'; g.fillRect(xx, py + roofH + 8, 12, 12); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(xx + 1, py + roofH + 9, 4, 4); g.fillStyle = '#6b4a2e'; g.fillRect(xx - 1, py + roofH + 20, 14, 2); }
-  g.fillStyle = door; g.fillRect(doorX, py + roofH + 6, 16, T - 6); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(doorX + 2, py + roofH + 8, 2, T - 10);
+  for (let xx = px + 10; xx < px + w - 16; xx += 30) { if (Math.abs(xx - doorX) < 24) continue;
+    rrect(g, xx - 1.5, py + roofH + 6.5, 15, 15, 2.5); g.fillStyle = '#6b4a2e'; g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 0.8; g.stroke();
+    const gl = g.createLinearGradient(xx, py + roofH + 8, xx + 12, py + roofH + 20); gl.addColorStop(0, '#7fa3b6'); gl.addColorStop(1, '#3a5568'); g.fillStyle = gl; g.fillRect(xx, py + roofH + 8, 12, 12);
+    g.fillStyle = '#6b4a2e'; g.fillRect(xx + 5.4, py + roofH + 8, 1.2, 12); g.fillRect(xx, py + roofH + 13.4, 12, 1.2); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(xx + 1, py + roofH + 9, 3, 3); }
+  { const dy = py + roofH + 6, dh = T - 6; g.beginPath(); g.moveTo(doorX, dy + dh); g.lineTo(doorX, dy + 8); g.arc(doorX + 8, dy + 8, 8, Math.PI, 0); g.lineTo(doorX + 16, dy + dh); g.closePath(); g.fillStyle = door; g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 1; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(doorX + 2.5, dy + 6, 2, dh - 8); g.fillStyle = '#d9b25f'; g.beginPath(); g.arc(doorX + 12.5, dy + dh / 2 + 3, 1.3, 0, 7); g.fill(); }
   if (b.kind === 'healer') { g.fillStyle = '#3f7a46'; g.fillRect(doorX + 20, py + roofH + 8, 10, 3); g.fillRect(doorX + 23.5, py + roofH + 4.5, 3, 10); }
   if (b.kind === 'court') { g.fillStyle = '#c9c0a8'; for (let i = 0; i < 4; i++) g.fillRect(px + 14 + i * ((w - 40) / 3), py + roofH + 2, 6, T - 4); }
   if (b.kind === 'guild') { g.fillStyle = '#b08d57'; g.beginPath(); g.arc(px + w - 20, py + roofH / 2, 8, 0, 7); g.fill(); g.fillStyle = '#7a5a2e'; g.fillRect(px + w - 22, py + roofH / 2 - 8, 4, 16); }
@@ -1492,7 +1497,7 @@ function drawBuilding(g, b) {
   if (b.label) {
     g.font = 'bold 9px Georgia, serif'; const tw = g.measureText(b.label).width + 10;
     const lx = px + w / 2 - tw / 2, ly = py + roofH - 16;
-    g.fillStyle = '#3a2a1c'; g.fillRect(lx, ly, tw, 13); g.fillStyle = '#f2e3c0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.label, px + w / 2, ly + 7);
+    rrect(g, lx, ly, tw, 13, 3); g.fillStyle = '#3a2a1c'; g.fill(); g.strokeStyle = 'rgba(217,178,95,.7)'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#f2e3c0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.label, px + w / 2, ly + 7); g.textBaseline = 'alphabetic';
   }
 }
 
