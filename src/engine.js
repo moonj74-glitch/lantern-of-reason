@@ -1753,6 +1753,39 @@ function drawEnt(g, e, t) {
 }
 
 let lastT = 0; let flick = 0;
+/* v0.6.6: the intro's picture. Aster at dusk: stars, the sea, the island's lit windows and the Academy on its hill, and
+   the two of you on the near cliff with the lantern. Drawn on its own small canvas while the intro is open; still with
+   reduced motion. Hidden on very short screens so the text keeps its room. */
+function drawIntroArt(t) {
+  const c = $('#introArt'); if (!c || c.offsetParent === null) return;
+  const g = c.getContext('2d'), W = c.width, H = c.height, still = SET.reduced; if (still && c.dataset.drawn) return; c.dataset.drawn = '1';
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const sky = g.createLinearGradient(0, 0, 0, H * 0.62); sky.addColorStop(0, '#1b2140'); sky.addColorStop(0.6, '#5a3d5c'); sky.addColorStop(1, '#d9875a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 46; i++) { const x = hash(i, 1, 5) * W, y = hash(i, 2, 5) * H * 0.42, tw = still ? 0.7 : 0.45 + 0.45 * Math.sin(t * (1 + hash(i, 3, 5) * 2) + i); g.fillStyle = 'rgba(255,244,220,' + (tw * (0.4 + hash(i, 4, 5) * 0.6)).toFixed(3) + ')'; g.beginPath(); g.arc(x, y, 0.8 + hash(i, 6, 5) * 1.2, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(255,236,200,.85)'; g.beginPath(); g.arc(W * 0.82, H * 0.16, 15, 0, 7); g.fill(); g.fillStyle = '#2a2547'; g.beginPath(); g.arc(W * 0.82 + 6, H * 0.16 - 3, 13, 0, 7); g.fill();
+  const seaY = H * 0.62, sea = g.createLinearGradient(0, seaY, 0, H); sea.addColorStop(0, '#3b4a6b'); sea.addColorStop(1, '#141a2c'); g.fillStyle = sea; g.fillRect(0, seaY, W, H - seaY);
+  for (let i = 0; i < 26; i++) { const x = (hash(i, 7, 5) * W + (still ? 0 : t * 8 * (0.5 + hash(i, 8, 5)))) % W, y = seaY + 6 + hash(i, 9, 5) * (H - seaY - 10); g.strokeStyle = 'rgba(255,200,140,' + (0.12 + 0.18 * (1 - (y - seaY) / (H - seaY))).toFixed(3) + ')'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 8 + hash(i, 10, 5) * 10, y); g.stroke(); }
+  // the island: a hill with the Academy, then the town
+  g.fillStyle = '#2b2236'; g.beginPath(); g.moveTo(W * 0.18, seaY); g.quadraticCurveTo(W * 0.42, seaY - 92, W * 0.62, seaY - 50); g.quadraticCurveTo(W * 0.8, seaY - 30, W * 0.92, seaY); g.closePath(); g.fill();
+  // the Academy as it is now: burned, its roof broken and two columns gone, a thin trail of smoke
+  const ax = W * 0.46, ay = seaY - 74; g.fillStyle = "#3a2f45"; g.fillRect(ax - 34, ay + 10, 68, 10);
+  g.beginPath(); g.moveTo(ax - 40, ay); g.lineTo(ax - 8, ay - 15); g.lineTo(ax - 2, ay - 6); g.lineTo(ax + 6, ay - 11); g.lineTo(ax + 14, ay - 2); g.lineTo(ax + 18, ay); g.closePath(); g.fill();
+  for (const [i, hgt] of [[0, 16], [1, 16], [3, 9], [4, 13]]) g.fillRect(ax - 30 + i * 14, ay + 16 - hgt, 5, hgt);
+  for (let i = 0; i < 5; i++) { const p = ((still ? 0.4 : t * 0.07) + i / 5) % 1; g.fillStyle = 'rgba(190,175,190,' + (0.22 * (1 - p)).toFixed(3) + ')'; g.beginPath(); g.arc(ax + 4 + Math.sin(p * 5 + i) * 6 + p * 18, ay - 8 - p * 60, 4 + p * 9, 0, 7); g.fill(); }
+  for (let i = 0; i < 16; i++) { const bx = W * 0.24 + i * W * 0.04 + hash(i, 11, 5) * 6, bh = 14 + hash(i, 12, 5) * 18, by = seaY - bh + Math.max(0, Math.abs(i - 7) * 2.5 - 4);
+    g.fillStyle = '#251d30'; g.fillRect(bx, by, W * 0.036, seaY - by); g.beginPath(); g.moveTo(bx - 2, by); g.lineTo(bx + W * 0.018, by - 7); g.lineTo(bx + W * 0.038, by); g.fill();
+    if (hash(i, 13, 5) > 0.3) { const fl = still ? 1 : 0.8 + 0.2 * Math.sin(t * 3 + i * 2); g.fillStyle = 'rgba(255,200,110,' + (0.85 * fl).toFixed(3) + ')'; g.fillRect(bx + 4, by + 5, 3, 3); if (hash(i, 14, 5) > 0.5) g.fillRect(bx + 11, by + 9, 3, 3); }
+    g.fillStyle = 'rgba(255,190,110,.18)'; g.fillRect(bx + 4, seaY + 3 + (hash(i, 15, 5) * 6), 3, 10); }
+  // the near cliff, the two of you, and the lantern's glow
+  g.fillStyle = '#16121c'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H * 0.74); g.quadraticCurveTo(W * 0.16, H * 0.68, W * 0.3, H * 0.82); g.lineTo(W * 0.34, H); g.closePath(); g.fill();
+  const lx = W * 0.1 + 21, ly = H * 0.86 - 20, R = 70 + (still ? 0 : Math.sin(t * 7) * 3);
+  const glow = g.createRadialGradient(lx, ly, 2, lx, ly, R); glow.addColorStop(0, 'rgba(255,214,140,.55)'); glow.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = glow; g.beginPath(); g.arc(lx, ly, R, 0, 7); g.fill();
+  if (S && LOOKS.you && LOOKS.oren) {
+    g.save(); g.setTransform(1.9, 0, 0, 1.9, W * 0.1, H * 0.86); personDraw(g, 0, 0, LOOKS.you, 'r', { key: 'a', step: 0, bob: 0, blink: false }, 1); g.restore();
+    g.save(); g.setTransform(1.9, 0, 0, 1.9, W * 0.2, H * 0.86); personDraw(g, 0, 0, LOOKS.oren, 'r', { key: 'a', step: 0, bob: still ? 0 : Math.sin(t * 2.2) * 0.45, blink: false }, 1); g.restore();
+  }
+  g.fillStyle = '#3a2a1c'; g.fillRect(lx - 4, ly - 5, 8, 10); g.fillStyle = 'rgba(255,214,120,' + (still ? 1 : 0.85 + Math.sin(t * 11) * 0.15).toFixed(3) + ')'; g.fillRect(lx - 2.5, ly - 3, 5, 6);
+}
 /* v0.6.6: a little life in the air. Indoors, dust motes drifting in the lamplight; outdoors on grassy maps, a few petals
    on the breeze; and small dust puffs at the player's feet when walking on stone. Positions come from a hash over a grid
    in the world, so nothing is stored; none of it is drawn with reduced motion or in the dark. */
@@ -1813,6 +1846,7 @@ function drawTapFx(g, t) {
 }
 function render(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (screen === 'intro') drawIntroArt(t);
   if (!S || screen !== 'world') return;
   const m = MAPS[S.map]; const b = base(S.map);
   const [camX, camY] = camera(t);

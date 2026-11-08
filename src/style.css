@@ -211,6 +211,8 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 .tfoot { color: var(--muted); font-size: 12px; margin-top: 24px; }
 #intro { background: radial-gradient(ellipse at 50% 30%, #2b2015, #0d0a08 75%); align-items: center; justify-content: center; }
 .icard { max-width: 560px; padding: 28px; text-align: center; }
+#introArt { display: block; width: min(100%, 420px); height: auto; aspect-ratio: 640 / 300; margin: 0 auto 14px; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.45), inset 0 0 0 1px rgba(232,180,90,.25); }
+@media (max-height: 560px) { #introArt { display: none; } }
 #introText { font-family: var(--serif); font-size: calc(var(--fs) * 1.25); line-height: 1.6; color: var(--ink); min-height: 6em; }
 #introDots { display: flex; justify-content: center; gap: 6px; margin: 14px 0; }
 #introDots i { width: 7px; height: 7px; border-radius: 50%; background: #4a3c2c; }
