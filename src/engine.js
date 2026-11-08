@@ -1732,14 +1732,40 @@ function drawEnt(g, e, t) {
 }
 
 let lastT = 0; let flick = 0;
+/* v0.6.6: the camera follows smoothly (it used to be locked to the player) and is shared by drawing and tapping, so a tap
+   always lands where it looks. A jump (a new map, a reload) snaps; reduced motion snaps always. */
+const cam = { x: 0, y: 0, map: null, t: 0 };
+let hold = null, tapFx = null;
+function camera(t) {
+  const m = MAPS[S.map], viewW = vw / zoom, viewH = vh / zoom;
+  let tx = S.x - viewW / 2, ty = S.y - 20 - viewH / 2;
+  tx = m.W * T <= viewW ? (m.W * T - viewW) / 2 : clamp(tx, 0, m.W * T - viewW);
+  ty = m.H * T <= viewH ? (m.H * T - viewH) / 2 : clamp(ty, 0, m.H * T - viewH);
+  const dt = Math.min(0.1, Math.max(0, t - cam.t)); cam.t = t;
+  if (SET.reduced || cam.map !== S.map || Math.hypot(tx - cam.x, ty - cam.y) > 160 || !dt) { cam.x = tx; cam.y = ty; cam.map = S.map; }
+  else { const a = 1 - Math.exp(-dt * 9); cam.x += (tx - cam.x) * a; cam.y += (ty - cam.y) * a; if (Math.abs(tx - cam.x) < 0.05) cam.x = tx; if (Math.abs(ty - cam.y) < 0.05) cam.y = ty; }
+  return [cam.x, cam.y];
+}
+/* where a tap sends you: an expanding ring, then a small marker at the destination while you walk; a tap that can't be
+   reached gets a brief cross instead of nothing */
+function drawTapFx(g, t) {
+  if (!tapFx) return;
+  const age = t - tapFx.t0;
+  if (!tapFx.ok) {
+    if (age > 0.6) { tapFx = null; return; }
+    const a = 1 - age / 0.6; g.strokeStyle = 'rgba(240,150,120,' + a.toFixed(3) + ')'; g.lineWidth = 2.2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(tapFx.x - 5, tapFx.y - 9); g.lineTo(tapFx.x + 5, tapFx.y + 1); g.moveTo(tapFx.x + 5, tapFx.y - 9); g.lineTo(tapFx.x - 5, tapFx.y + 1); g.stroke(); g.lineCap = 'butt';
+    return;
+  }
+  if (!path && age > 0.5) { tapFx = null; return; }
+  if (age < 0.5 && !tapFx.quiet && !SET.reduced) { const a = 1 - age / 0.5; g.strokeStyle = 'rgba(255,214,140,' + (a * 0.9).toFixed(3) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(tapFx.x, tapFx.y - 2, 6 + age * 22, 3 + age * 10, 0, 0, 7); g.stroke(); }
+  if (path) { const end = path[path.length - 1], pulse = SET.reduced ? 0 : Math.sin(t * 6) * 0.8; g.fillStyle = 'rgba(255,214,140,.35)'; g.beginPath(); g.ellipse(end[0], end[1] - 2, 5.5 + pulse, 2.6 + pulse * 0.4, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,224,160,.8)'; g.lineWidth = 1.2; g.stroke(); }
+}
 function render(t) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, cv.width, cv.height);
   if (!S || screen !== 'world') return;
   const m = MAPS[S.map]; const b = base(S.map);
-  const viewW = vw / zoom, viewH = vh / zoom;
-  let camX = S.x - viewW / 2, camY = S.y - 20 - viewH / 2;
-  camX = m.W * T <= viewW ? (m.W * T - viewW) / 2 : clamp(camX, 0, m.W * T - viewW);
-  camY = m.H * T <= viewH ? (m.H * T - viewH) / 2 : clamp(camY, 0, m.H * T - viewH);
+  const [camX, camY] = camera(t);
   ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
   pxScale = dpr * zoom;
   ctx.imageSmoothingEnabled = true; ctx.drawImage(b, 0, 0, m.W * T, m.H * T);
@@ -1750,6 +1776,7 @@ function render(t) {
     ctx.strokeStyle = 'rgba(210,235,250,.22)'; ctx.lineWidth = 1.2;
     for (let i = 0; i < 22; i++) { const wx = (hash(i, 7) * 40 * T + t * 12 * (0.5 + hash(i, 8))) % (40 * T); const wy = 25 * T + 8 + hash(i, 9) * 4.5 * T; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 5, wy - 3, wx + 10, wy); ctx.stroke(); }
   }
+  drawTapFx(ctx, t);
   // entities sorted by y
   const list = [];
   for (const e of allEnts()) { if (e.map !== S.map || !entExists(e)) continue; const [, ey] = entPos(e); list.push([ (ey + (e.h || 1)) * T - (e.kind === 'pipe' || e.kind === 'stain' || e.kind === 'roster' ? 64 : 0), 'e', e]); }
@@ -2191,11 +2218,9 @@ function wire() {
   // tap to move
   cv.addEventListener('pointerdown', (e) => {
     ac(); if (busy()) return;
-    const viewW = vw / zoom, viewH = vh / zoom; const m = MAPS[S.map];
-    let camX = S.x - viewW / 2, camY = S.y - 20 - viewH / 2;
-    camX = m.W * T <= viewW ? (m.W * T - viewW) / 2 : clamp(camX, 0, m.W * T - viewW);
-    camY = m.H * T <= viewH ? (m.H * T - viewH) / 2 : clamp(camY, 0, m.H * T - viewH);
+    const camX = cam.x, camY = cam.y;
     const wx = e.clientX / zoom + camX, wy = e.clientY / zoom + camY;
+    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, t: nowT, steer: false };
     const tx = Math.floor(wx / T), ty = Math.floor(wy / T);
     // tapped an entity (or near the top half of an npc)?
     let hit = null;
@@ -2204,10 +2229,20 @@ function wire() {
       const [ex, ey] = entPos(en); const w = en.w || 1, h = en.h || 1;
       if (tx >= ex && tx < ex + w && ((ty >= ey && ty < ey + h) || (en.kind === 'npc' && ty === ey - 1 + 0))) { hit = en; break; }
     }
-    if (!hit && f('introDone') && !S.hearing && Math.hypot(wx - oren.x, wy - (oren.y - 16)) < 18) { interact({ id: 'oren', oren: true }); return; }
-    if (hit) { const tgt = nearestTarget(); if (tgt && tgt.id === hit.id) { interact(hit); return; } walkToTile(0, 0, hit); return; }
-    walkToTile(tx, ty, null);
+    if (!hit && f('introDone') && !S.hearing && Math.hypot(wx - oren.x, wy - (oren.y - 16)) < 18) { hold = null; interact({ id: 'oren', oren: true }); return; }
+    if (hit) { hold = null; const tgt = nearestTarget(); if (tgt && tgt.id === hit.id) { interact(hit); return; } const ok = walkToTile(0, 0, hit); const [ex, ey] = entPos(hit); tapFx = { x: (ex + (hit.w || 1) / 2) * T, y: (ey + (hit.h || 1)) * T - 4, t0: nowT, ok }; return; }
+    const ok = walkToTile(tx, ty, null); tapFx = { x: tx * T + 16, y: ty * T + 24, t0: nowT, ok };
   });
+  // v0.6.6: hold and drag to steer: while a finger stays down on the map and moves, the walk follows it
+  cv.addEventListener('pointermove', (e) => {
+    if (!hold || e.pointerId !== hold.id || busy()) return;
+    if (!hold.steer && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 14) return;
+    hold.steer = true; if (nowT - hold.t < 0.12) return; hold.t = nowT;
+    const wx = e.clientX / zoom + cam.x, wy = e.clientY / zoom + cam.y, tx = Math.floor(wx / T), ty = Math.floor(wy / T);
+    if (walkToTile(tx, ty, null)) tapFx = { x: tx * T + 16, y: ty * T + 24, t0: nowT, ok: true, quiet: true };
+  });
+  const release = (e) => { if (hold && e.pointerId === hold.id) hold = null; };
+  cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
   // title
   $('#newBtn').onclick = () => { ac(); newGame(); };
   $('#continueBtn').onclick = () => { ac(); resumeSaved(loadSave()); };
@@ -2247,6 +2282,9 @@ window.__LR = {
   /* average milliseconds per frame drawn (tests and tuning only); mode 'nocache' draws people without the pose cache */
   bench(n, mode) { const keep = person; let r; if (mode === 'nocache') person = (g, x, y, lk, dir, t, w, sc = 1) => personDraw(g, x, y, lk, dir, poseOf(lk, t, w), sc); try { const t0 = performance.now(); for (let i = 0; i < n; i++) render(lastT + i / 60); r = (performance.now() - t0) / n; } finally { person = keep; } return r; },
   poseCache() { return PCACHE.size; },
+  entKind(id) { const e = allEnts().find((x) => x.id === id); if (!e) return null; const p = entPos(e); return [e.kind, p[0], p[1]]; },
+  mapGrid() { return { solid: (x, y) => solidAt(x, y) }; }, entPos(id) { const e = allEnts().find((x) => x.id === id); return e ? entPos(e) : null; },
+  cam() { return [cam.x, cam.y, zoom]; }, tapFx() { return tapFx ? { ok: tapFx.ok, quiet: !!tapFx.quiet, walking: !!path } : null; },
   baseBuildMs() { for (const key of Object.keys(baseCache)) delete baseCache[key]; const t0 = performance.now(); base(S.map); return performance.now() - t0; },
   face(sp) { const d = $('#dlg'); d.classList.add('open'); drawFace(sp); },
   pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
