@@ -201,7 +201,12 @@ class Run:
             elif s['open'] and s['ch']:
                 v = self.plan[s['id']]; c = v.pop(0) if isinstance(v, list) else v; self.choose(c, s['id'])
             elif s['open'] and s['next']: self.click('#dlgNext')
-            elif not s['open'] and not self.js('() => window.__LR.walking()'): self.click('#talkBtn')
+            elif not s['open'] and not self.js('() => window.__LR.walking()'):
+                # a walk's arrival can open the dialogue (hiding the Talk button) between the check above and this click
+                if self.page.locator('#talkBtn').is_visible():
+                    try: self.click('#talkBtn', timeout=1500)
+                    except Exception:
+                        if not self.dstate()['open']: raise
             self.page.wait_for_timeout(60)
         return False
 
