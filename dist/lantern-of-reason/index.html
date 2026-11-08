@@ -6630,12 +6630,23 @@ const HOUSE_COLORS = [['#b4553a', '#e9dbbf'], ['#a8673d', '#e2d0ae'], ['#9c4f45'
 function drawBuilding(g, b) {
   const px = b.x * T, py = b.y * T, w = b.w * T, h = b.h * T;
   if (b.kind === 'ruin') {
-    g.fillStyle = '#3b3430'; g.fillRect(px, py, w, h);
-    for (let i = 0; i < 40; i++) { g.fillStyle = hash(i, b.x, 3) > .5 ? '#4b423c' : '#2d2723'; g.beginPath(); g.arc(px + hash(i, 1) * w, py + hash(i, 2) * h, 2 + hash(i, 3) * 5, 0, 7); g.fill(); }
-    g.fillStyle = '#5a4a3e'; g.fillRect(px, py, w, 8); g.fillRect(px, py, 8, h); g.fillRect(px + w - 8, py, 8, h);
-    g.fillRect(px, py + h - 10, w * .38, 10); g.fillRect(px + w * .62, py + h - 10, w * .38, 10);
-    g.fillStyle = '#1e1a17'; for (let i = 0; i < 5; i++) { g.fillRect(px + 18 + i * 62 * (w / 320), py + 18, 4, 30); }
-    for (let i = 0; i < 4; i++) { const cx = px + 40 + i * 76, cy = py + 64; g.fillStyle = '#7a6d60'; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill(); g.fillStyle = '#5c5045'; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fill(); }
+    // v0.6.6: the burned Academy, same footprint: a scorched floor, rubble, charred beams, column stumps, weeds coming back
+    const fg = g.createRadialGradient(px + w / 2, py + h / 2, 10, px + w / 2, py + h / 2, Math.max(w, h) * 0.7); fg.addColorStop(0, '#3a312c'); fg.addColorStop(1, '#2a2421');
+    g.fillStyle = fg; g.fillRect(px, py, w, h);
+    for (let i = 0; i < 70; i++) { const rx = px + 10 + hash(i, 1, b.x) * (w - 20), ry = py + 10 + hash(i, 2, b.x) * (h - 20), rs = 1.5 + hash(i, 3, b.x) * 4.5;
+      g.fillStyle = ['#4b423c', '#57493f', '#2d2723', '#5e5348'][Math.floor(hash(i, 4, b.x) * 4)]; g.beginPath(); g.ellipse(rx, ry, rs, rs * 0.7, hash(i, 5, b.x) * 3, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(15,10,8,.35)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(px + hash(i, 6, b.x) * w, py + 20 + hash(i, 7, b.x) * (h - 40), 22 + hash(i, 8, b.x) * 20, 10 + hash(i, 9, b.x) * 8, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 4; i++) { const bx = px + 30 + hash(i, 10, b.x) * (w - 80), by = py + 30 + hash(i, 11, b.x) * (h - 60), a = (hash(i, 12, b.x) - 0.5) * 1.4;
+      g.save(); g.translate(bx, by); g.rotate(a); rrect(g, -22, -3, 44, 6, 2); g.fillStyle = '#231a14'; g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 0.8; g.stroke(); g.fillStyle = 'rgba(160,80,40,.25)'; g.fillRect(-20, -1, 30, 1.2); g.restore(); }
+    for (let i = 0; i < 12; i++) { const gx = px + 12 + hash(i, 13, b.x) * (w - 24), gy = py + 14 + hash(i, 14, b.x) * (h - 28); g.strokeStyle = 'rgba(110,140,70,.75)'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(gx, gy); g.quadraticCurveTo(gx - 1, gy - 3, gx - 2.5, gy - 5); g.moveTo(gx + 2, gy); g.quadraticCurveTo(gx + 3, gy - 3, gx + 4.5, gy - 4.5); g.stroke(); }
+    // what is left of the walls: rounded, outlined, with a lit top edge
+    const wall = (x, y, ww, hh) => { rrect(g, x, y, ww, hh, 2); g.fillStyle = '#5c4c40'; g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 1; g.stroke(); g.fillStyle = 'rgba(255,230,190,.12)'; g.fillRect(x + 1.5, y + 1.2, Math.max(0, ww - 3), 1.5); };
+    wall(px, py, w, 8); wall(px, py, 8, h); wall(px + w - 8, py, 8, h); wall(px, py + h - 10, w * .38, 10); wall(px + w * .62, py + h - 10, w * .38, 10);
+    for (let i = 0; i < 5; i++) { const sx = px + 18 + i * 62 * (w / 320); rrect(g, sx - 1, py + 16, 6, 32, 2); g.fillStyle = '#1e1a17'; g.fill(); g.fillStyle = 'rgba(255,170,90,.12)'; g.fillRect(sx, py + 17, 1.4, 28); }
+    for (let i = 0; i < 4; i++) { const cx = px + 40 + i * 76, cy = py + 64;
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(cx + 2, cy + 4, 11, 5, 0, 0, 7); g.fill();
+      const cg = g.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 10); cg.addColorStop(0, '#9a8c7d'); cg.addColorStop(1, '#6d6054'); g.fillStyle = cg; g.beginPath(); g.arc(cx, cy, 9, 0, 7); g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#4e443b'; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fill(); g.strokeStyle = 'rgba(40,30,25,.5)'; g.lineWidth = 0.7; g.beginPath(); g.arc(cx, cy, 3.5, 0, 7); g.stroke(); }
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px, py + h, w, 4);
     return;
   }
