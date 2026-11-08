@@ -6541,9 +6541,14 @@ function resize() {
 window.addEventListener('resize', resize);
 
 const baseCache = {};
+/* v0.6.6: the map is drawn once at the screen's own pixel density (it used to be drawn at one pixel per unit and enlarged
+   two to four times without smoothing, which made everything blocky). Capped at about 8 million pixels, inside the canvas
+   limits of older iPhones; below the cap it is copied pixel for pixel. Only one map is kept at a time. */
 function base(mapId) {
-  if (baseCache[mapId]) return baseCache[mapId];
-  const m = MAPS[mapId]; const c = document.createElement('canvas'); c.width = m.W * T; c.height = m.H * T; const g = c.getContext('2d');
+  const m = MAPS[mapId], want = Math.max(1, dpr * zoom), k = Math.min(want, Math.sqrt(8e6 / (m.W * T * m.H * T)));
+  const hit = baseCache[mapId]; if (hit && Math.abs(hit.k - k) < 0.01) return hit.c;
+  for (const key of Object.keys(baseCache)) delete baseCache[key];
+  const c = document.createElement('canvas'); c.width = Math.ceil(m.W * T * k); c.height = Math.ceil(m.H * T * k); const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) drawTile(g, m, x, y);
   // v0.6.1: break up the tile grid (patchy light and wear) and give walls a soft shadow on the floor beside them
   for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
@@ -6557,7 +6562,27 @@ function base(mapId) {
     }
   }
   for (const b of m.B) drawBuilding(g, b);
-  baseCache[mapId] = c; return c;
+  bakeLight(g, m);
+  baseCache[mapId] = { c, k }; return c;
+}
+/* v0.6.6: warm light baked into the map. Indoors, pools of lamplight on the floor in a loose grid; outdoors, a faint sunny
+   wash from the upper left. Drawn once with the map, so it costs nothing per frame. */
+function bakeLight(g, m) {
+  let outdoor = 0, floor = 0;
+  for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) { const t = m.g[y][x]; if (t === 1 || t === 2 || t === 6 || t === 8 || t === 11) outdoor++; if (!SOLID_TILES.has(t)) floor++; }
+  g.save(); g.globalCompositeOperation = 'lighter';
+  if (outdoor < 6) {
+    for (let y = 2; y < m.H - 1; y += 6) for (let x = 3 + (y % 12 ? 3 : 0); x < m.W - 1; x += 9) {
+      if (SOLID_TILES.has(m.g[y][x])) continue;
+      const cx = x * T + 16 + (hash(x, y, 31) - 0.5) * 20, cy = y * T + 16 + (hash(x, y, 32) - 0.5) * 20, R = T * (3.2 + hash(x, y, 33) * 1.4);
+      const gr = g.createRadialGradient(cx, cy, 4, cx, cy, R); gr.addColorStop(0, 'rgba(255,190,110,.16)'); gr.addColorStop(0.5, 'rgba(255,170,90,.06)'); gr.addColorStop(1, 'rgba(255,170,90,0)');
+      g.fillStyle = gr; g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
+    }
+  } else {
+    const gr = g.createLinearGradient(0, 0, m.W * T, m.H * T); gr.addColorStop(0, 'rgba(255,230,170,.10)'); gr.addColorStop(0.6, 'rgba(255,230,170,.02)'); gr.addColorStop(1, 'rgba(255,230,170,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, m.W * T, m.H * T);
+  }
+  g.restore();
 }
 function drawTile(g, m, x, y) {
   const t = m.g[y][x]; const px = x * T, py = y * T; const r = (s) => hash(x, y, s);
@@ -6565,16 +6590,34 @@ function drawTile(g, m, x, y) {
     case 0: { g.fillStyle = '#a89c86'; g.fillRect(px, py, T, T);
       for (let i = 0; i < 6; i++) { const sx = px + 3 + r(i) * 26, sy = py + 3 + r(i + 9) * 26; g.fillStyle = r(i + 20) > 0.5 ? '#b5aa94' : '#9a8e78'; g.beginPath(); g.ellipse(sx, sy, 4 + r(i + 3) * 3, 3 + r(i + 4) * 2, 0, 0, 7); g.fill(); }
       break; }
-    case 7: { g.fillStyle = '#cdbf9f'; g.fillRect(px, py, T, T); g.strokeStyle = 'rgba(120,100,70,.35)'; g.lineWidth = 1; g.strokeRect(px + .5, py + .5, T - 1, T - 1); if (r(1) > .6) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(px + 4, py + 4, 10, 6); } break; }
-    case 1: { g.fillStyle = '#6e8c4c'; g.fillRect(px, py, T, T); g.strokeStyle = '#5c7a3e'; g.lineWidth = 1.5; for (let i = 0; i < 5; i++) { const sx = px + r(i) * 30, sy = py + 6 + r(i + 7) * 24; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 2, sy - 5); g.moveTo(sx + 3, sy); g.lineTo(sx + 5, sy - 4); g.stroke(); } break; }
+    case 7: { g.fillStyle = '#a3957a'; g.fillRect(px, py, T, T);   // v0.6.6: soft rounded flagstones with light from the upper left
+      const v = Math.round((r(3) - 0.5) * 6) / 50; rrect(g, px + 1, py + 1, T - 2, T - 2, 4);
+      const gr = g.createLinearGradient(px, py, px + T, py + T); gr.addColorStop(0, shade('#cdbf9f', 0.14 + v)); gr.addColorStop(0.55, shade('#cdbf9f', v)); gr.addColorStop(1, shade('#cdbf9f', -0.07 + v)); g.fillStyle = gr; g.fill();
+      if (r(1) > .72) { g.strokeStyle = 'rgba(110,92,64,.28)'; g.lineWidth = 0.8; g.beginPath(); const cx = px + 6 + r(5) * 16; g.moveTo(cx, py + 5 + r(6) * 8); g.lineTo(cx + 4, py + 12 + r(7) * 6); g.lineTo(cx + 2, py + 20 + r(8) * 6); g.stroke(); }
+      break; }
+    case 1: { g.fillStyle = shade('#6e8c4c', Math.round((r(3) - 0.5) * 4) / 50); g.fillRect(px, py, T, T);   // v0.6.6: varied grass, curved blades, a few flowers
+      if (r(11) > .55) { g.fillStyle = r(12) > .5 ? 'rgba(160,200,110,.18)' : 'rgba(40,70,30,.16)'; g.beginPath(); g.ellipse(px + 8 + r(13) * 16, py + 8 + r(14) * 16, 9, 6, r(15) * 3, 0, 7); g.fill(); }
+      g.lineWidth = 1.3; g.lineCap = 'round';
+      for (let i = 0; i < 6; i++) { const sx = px + 2 + r(i) * 28, sy = py + 7 + r(i + 7) * 23; g.strokeStyle = i % 2 ? '#5c7a3e' : '#86a65c'; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + 1, sy - 3, sx + 2.5, sy - 5.5); g.moveTo(sx + 2.5, sy); g.quadraticCurveTo(sx + 3.5, sy - 2.5, sx + 5, sy - 4); g.stroke(); }
+      g.lineCap = 'butt';
+      if (r(16) > .9) { const fx = px + 6 + r(17) * 20, fy = py + 6 + r(18) * 20; g.fillStyle = r(19) > .5 ? '#f3ead2' : '#f2c75c'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(fx + Math.cos(k * 1.57) * 1.6, fy + Math.sin(k * 1.57) * 1.6, 1.3, 0, 7); g.fill(); } g.fillStyle = '#d9822b'; g.beginPath(); g.arc(fx, fy, 0.9, 0, 7); g.fill(); }
+      break; }
     case 2: { const gr = g.createLinearGradient(0, py, 0, py + T); gr.addColorStop(0, '#2c6582'); gr.addColorStop(1, '#245570'); g.fillStyle = gr; g.fillRect(px, py, T, T);
       g.strokeStyle = 'rgba(180,220,240,.25)'; g.lineWidth = 1.5; g.beginPath(); const sx = px + r(2) * 20; g.moveTo(sx, py + 12); g.quadraticCurveTo(sx + 5, py + 9, sx + 10, py + 12); g.stroke();
       if (y > 0 && m.g[y - 1][x] !== 2 && m.g[y - 1][x] !== 3) { g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(px, py, T, 3); g.fillStyle = '#6d6252'; g.fillRect(px, py - 4, T, 4); }
       break; }
     case 3: { g.fillStyle = '#245570'; g.fillRect(px, py, T, T); g.fillStyle = '#8b6a44'; g.fillRect(px + 1, py, T - 2, T); g.strokeStyle = '#6d5133'; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(px + 1, py + i * 8); g.lineTo(px + T - 1, py + i * 8); g.stroke(); } break; }
-    case 4: { g.fillStyle = '#6a6156'; g.fillRect(px, py, T, T); g.strokeStyle = '#4f483f'; g.lineWidth = 1; for (let j = 0; j < 4; j++) { g.beginPath(); g.moveTo(px, py + j * 8 + .5); g.lineTo(px + T, py + j * 8 + .5); g.stroke(); const o = j % 2 ? 8 : 0; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(px + o + i * 16 + .5, py + j * 8); g.lineTo(px + o + i * 16 + .5, py + j * 8 + 8); g.stroke(); } } break; }
+    case 4: { g.fillStyle = '#4f483f'; g.fillRect(px, py, T, T);   // v0.6.6: rounded, slightly varied stones with a lit top edge
+      for (let j = 0; j < 4; j++) { const o = j % 2 ? 8 : 0; for (let i = -1; i < 3; i++) { const bx = px + o + i * 16, w = 15; const cx0 = Math.max(px, bx + 0.5), cx1 = Math.min(px + T, bx + w + 0.5); if (cx1 - cx0 < 2) continue;
+        rrect(g, cx0, py + j * 8 + 0.6, cx1 - cx0, 6.8, 1.6); g.fillStyle = shade('#6a6156', Math.round((hash(x * 4 + i, y * 4 + j, 3) - 0.5) * 5) / 50); g.fill(); g.fillStyle = 'rgba(255,240,215,.08)'; g.fillRect(cx0 + 1, py + j * 8 + 1, cx1 - cx0 - 2, 1.2); } }
+      if (y + 1 < m.H && !SOLID_TILES.has(m.g[y + 1][x])) { g.fillStyle = 'rgba(255,236,200,.12)'; g.fillRect(px, py + T - 3, T, 3); }
+      break; }
     case 6: case 8: { g.fillStyle = '#6e8c4c'; g.fillRect(px, py, T, T); for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#3d6a37' : '#467a3f'; g.beginPath(); g.arc(px + 6 + r(i) * 20, py + 6 + r(i + 5) * 20, 8 + r(i + 2) * 3, 0, 7); g.fill(); } break; }
-    case 9: { g.fillStyle = '#5a4e43'; g.fillRect(px, py, T, T); g.strokeStyle = '#4a4037'; g.lineWidth = 1; g.beginPath(); g.moveTo(px, py + 16.5); g.lineTo(px + T, py + 16.5); g.stroke(); g.beginPath(); g.moveTo(px + (y % 2 ? 10 : 22) + .5, py); g.lineTo(px + (y % 2 ? 10 : 22) + .5, py + 16); g.stroke(); break; }
+    case 9: { g.fillStyle = '#463c33'; g.fillRect(px, py, T, T);   // v0.6.6: indoor flagstones, two courses a tile, softly bevelled
+      for (let j = 0; j < 2; j++) { const off = (y * 2 + j) % 2 ? 10 : 22; for (const [x0, x1] of [[0, off], [off, T]]) { if (x1 - x0 < 3) continue;
+        rrect(g, px + x0 + 0.6, py + j * 16 + 0.6, x1 - x0 - 1.2, 14.8, 2.5); const gr = g.createLinearGradient(0, py + j * 16, 0, py + j * 16 + 16); const v = Math.round((hash(x * 3 + x0, y * 2 + j, 5) - 0.5) * 5) / 50;
+        gr.addColorStop(0, shade('#5a4e43', 0.08 + v)); gr.addColorStop(1, shade('#5a4e43', -0.06 + v)); g.fillStyle = gr; g.fill(); } }
+      break; }
     case 10: { g.fillStyle = '#3a332d'; g.fillRect(px, py, T, T); g.fillStyle = '#463e36'; for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++) g.fillRect(px + i * 16 + (j % 2) * 8 + 1, py + j * 8 + 1, 14, 6); break; }
     case 11: { g.fillStyle = '#1d3a45'; g.fillRect(px, py, T, T); g.fillStyle = 'rgba(120,170,160,.15)'; g.fillRect(px + 4, py + 10, 12, 2); break; }
     default: g.fillStyle = '#a89c86'; g.fillRect(px, py, T, T);
@@ -6875,8 +6918,8 @@ function render(t) {
   camX = m.W * T <= viewW ? (m.W * T - viewW) / 2 : clamp(camX, 0, m.W * T - viewW);
   camY = m.H * T <= viewH ? (m.H * T - viewH) / 2 : clamp(camY, 0, m.H * T - viewH);
   ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
-  ctx.imageSmoothingEnabled = false; pxScale = dpr * zoom;
-  ctx.drawImage(b, 0, 0);
+  pxScale = dpr * zoom;
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(b, 0, 0, m.W * T, m.H * T);
   // secret gap
   if (S.map === 'district' && f('secretOpen')) { ctx.fillStyle = '#7a9a58'; ctx.fillRect(11 * T + 6, 3 * T, 20, T); ctx.fillStyle = '#467a3f'; ctx.beginPath(); ctx.arc(11 * T + 4, 3 * T + 16, 6, 0, 7); ctx.arc(11 * T + 28, 3 * T + 16, 6, 0, 7); ctx.fill(); }
   // water shimmer
@@ -7381,6 +7424,7 @@ window.__LR = {
   /* average milliseconds per frame drawn (tests and tuning only); mode 'nocache' draws people without the pose cache */
   bench(n, mode) { const keep = person; let r; if (mode === 'nocache') person = (g, x, y, lk, dir, t, w, sc = 1) => personDraw(g, x, y, lk, dir, poseOf(lk, t, w), sc); try { const t0 = performance.now(); for (let i = 0; i < n; i++) render(lastT + i / 60); r = (performance.now() - t0) / n; } finally { person = keep; } return r; },
   poseCache() { return PCACHE.size; },
+  baseBuildMs() { for (const key of Object.keys(baseCache)) delete baseCache[key]; const t0 = performance.now(); base(S.map); return performance.now() - t0; },
   face(sp) { const d = $('#dlg'); d.classList.add('open'); drawFace(sp); },
   pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
