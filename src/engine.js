@@ -1546,7 +1546,7 @@ let person = function (g, x, y, lk, dir, t, walking, scale = 1) {
   const k = Math.round(pxScale * scale * 4) / 4, key = lk.robe + lk.hair + lk.skin + (lk.hat || '') + (lk.apron || '') + (lk.scarf || '') + (lk.cape || '') + (lk.rosette ? 'r' : '') + (lk.kid ? 'k' : '') + lk.trim + dir + pose.key + '@' + k;
   let c = PCACHE.get(key);
   if (!c) {
-    if (PCACHE.size > 400) { let n = 0; for (const old of PCACHE.keys()) { PCACHE.delete(old); if (++n >= 100) break; } }
+    if (PCACHE.size > 500) { let n = 0; for (const old of PCACHE.keys()) { PCACHE.delete(old); if (++n >= 120) break; } }
     c = document.createElement('canvas'); c.width = Math.ceil(30 * k); c.height = Math.ceil(54 * k);
     const cg = c.getContext('2d'); cg.setTransform(k, 0, 0, k, 15 * k, 48 * k); personDraw(cg, 0, 0, lk, dir, pose, 1);
     PCACHE.set(key, c);
@@ -1627,7 +1627,8 @@ function drawEnt(g, e, t) {
   switch (e.kind) {
     case 'npc': {
       const lk = e.lookObj || LOOKS[e.look]; let dir = 'd';
-      if (!e.crowd) { const dx = S.x - (px + 16), dy = S.y - (py + 26); if (Math.hypot(dx, dy) < 90) dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'); }
+      if (!e.crowd) { const dx = S.x - (px + 16), dy = S.y - (py + 26); if (Math.hypot(dx, dy) < 90) dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u');
+        else if (!SET.reduced && !S.hearing) { const c = (t * 0.18 + hash(ex, ey, 41)) % 1; if (c < 0.09) dir = hash(ex, ey, 42) > 0.5 ? 'l' : 'r'; else if (c > 0.5 && c < 0.56) dir = hash(ex, ey, 42) > 0.5 ? 'r' : 'l'; } }  // v0.6.6: a glance around now and then
       else dir = 'u';
       if (S.hearing && MIS() >= 2 && (e.crowd || (MOD().courtPos || {})[e.id])) dir = e.crowd ? 'u' : 'd';
       else if (S.hearing && (e.crowd || HEARING_POS[e.id])) dir = e.crowd ? (py > 13 * T ? 'u' : (px < 19 * T ? 'r' : 'l')) : 'd';
@@ -1732,6 +1733,35 @@ function drawEnt(g, e, t) {
 }
 
 let lastT = 0; let flick = 0;
+/* v0.6.6: a little life in the air. Indoors, dust motes drifting in the lamplight; outdoors on grassy maps, a few petals
+   on the breeze; and small dust puffs at the player's feet when walking on stone. Positions come from a hash over a grid
+   in the world, so nothing is stored; none of it is drawn with reduced motion or in the dark. */
+let puffs = [], puffT = 0;
+function drawAmbient(g, t, m, camX, camY) {
+  if (SET.reduced || m.dark) { puffs = []; return; }
+  const viewW = vw / zoom, viewH = vh / zoom, cell = 96;
+  if (!m.amb) { const has = (f) => m.g.some((row) => row.some(f)); const ind = !has((v) => v === 1 || v === 2 || v === 6 || v === 8); m.amb = { indoor: ind, grassy: !ind && has((v) => v === 1) }; }
+  const indoor = m.amb.indoor, grassy = m.amb.grassy;
+  if (indoor || grassy) {
+    for (let cy = Math.floor(camY / cell); cy <= Math.floor((camY + viewH) / cell); cy++) for (let cx = Math.floor(camX / cell); cx <= Math.floor((camX + viewW) / cell); cx++) {
+      const h = hash(cx, cy, 61); if (h > (indoor ? 0.55 : 0.28)) continue;
+      const sp = 0.3 + hash(cx, cy, 62) * 0.5, ph = (t * sp * 0.05 + hash(cx, cy, 63)) % 1;
+      if (indoor) {
+        const x = cx * cell + hash(cx, cy, 64) * cell + Math.sin(t * 0.5 + h * 9) * 10, y = cy * cell + cell - ph * cell * 1.2;
+        const a = Math.sin(ph * Math.PI) * 0.55; g.fillStyle = 'rgba(255,226,170,' + a.toFixed(3) + ')'; g.beginPath(); g.arc(x, y, 0.9 + hash(cx, cy, 65) * 0.8, 0, 7); g.fill();
+      } else {
+        const x = cx * cell + ph * cell * 1.5, y = cy * cell + hash(cx, cy, 64) * cell + Math.sin(t * 1.3 + h * 7) * 6 + ph * 20;
+        const a = Math.sin(ph * Math.PI) * 0.75, rot = t * 2 + h * 10; g.save(); g.translate(x, y); g.rotate(rot); g.fillStyle = (hash(cx, cy, 66) > 0.5 ? 'rgba(250,236,214,' : 'rgba(244,190,200,') + a.toFixed(3) + ')';
+        g.beginPath(); g.ellipse(0, 0, 2.2, 1.1, 0, 0, 7); g.fill(); g.restore();
+      }
+    }
+  }
+  // dust at the feet, on stone ground only
+  const tile = m.g[Math.floor((S.y - 4) / T)] && m.g[Math.floor((S.y - 4) / T)][Math.floor(S.x / T)];
+  if (moving && (tile === 0 || tile === 7 || tile === 9) && t - puffT > 0.28) { puffT = t; puffs.push({ x: S.x + (Math.random() - 0.5) * 6, y: S.y - 1, t0: t }); if (puffs.length > 8) puffs.shift(); }
+  puffs = puffs.filter((p) => t - p.t0 < 0.6);
+  for (const p of puffs) { const a = 1 - (t - p.t0) / 0.6; g.fillStyle = 'rgba(220,205,180,' + (a * 0.35).toFixed(3) + ')'; g.beginPath(); g.ellipse(p.x, p.y - (1 - a) * 3, 2.5 + (1 - a) * 4, 1.4 + (1 - a) * 2, 0, 0, 7); g.fill(); }
+}
 /* v0.6.6: the camera follows smoothly (it used to be locked to the player) and is shared by drawing and tapping, so a tap
    always lands where it looks. A jump (a new map, a reload) snaps; reduced motion snaps always. */
 const cam = { x: 0, y: 0, map: null, t: 0 };
@@ -1791,6 +1821,7 @@ function render(t) {
     else if (k === 'o') person(ctx, oren.x, oren.y, LOOKS.oren, oren.dir, t, moving && !S.hearing);
     else drawPlayer(t);
   }
+  drawAmbient(ctx, t, m, camX, camY);
   // late light
   if (daylit()) {
     const p = dayProgress();
@@ -2282,6 +2313,7 @@ window.__LR = {
   /* average milliseconds per frame drawn (tests and tuning only); mode 'nocache' draws people without the pose cache */
   bench(n, mode) { const keep = person; let r; if (mode === 'nocache') person = (g, x, y, lk, dir, t, w, sc = 1) => personDraw(g, x, y, lk, dir, poseOf(lk, t, w), sc); try { const t0 = performance.now(); for (let i = 0; i < n; i++) render(lastT + i / 60); r = (performance.now() - t0) / n; } finally { person = keep; } return r; },
   poseCache() { return PCACHE.size; },
+  openBoard(id) { openLogic(id); },
   entKind(id) { const e = allEnts().find((x) => x.id === id); if (!e) return null; const p = entPos(e); return [e.kind, p[0], p[1]]; },
   mapGrid() { return { solid: (x, y) => solidAt(x, y) }; }, entPos(id) { const e = allEnts().find((x) => x.id === id); return e ? entPos(e) : null; },
   cam() { return [cam.x, cam.y, zoom]; }, tapFx() { return tapFx ? { ok: tapFx.ok, quiet: !!tapFx.quiet, walking: !!path } : null; },
