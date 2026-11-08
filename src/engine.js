@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.5';
+const VERSION = '0.6.6';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1438,26 +1438,130 @@ function drawBuilding(g, b) {
   }
 }
 
-function person(g, x, y, lk, dir, t, walking, scale = 1) {
-  const bob = walking && !SET.reduced ? Math.sin(t * 14) * 1.5 : 0;
-  const kid = lk.kid ? 0.8 : 1; const s = scale * kid;
+/* v0.6.6: rounded cartoon people. Same looks (robe, trim, skin, hair, apron, scarf, hat, cape, rosette, kid) as before, so
+   everyone stays recognisable; now with soft shading, an outline, big eyes that blink, a small smile, swinging arms, stepping
+   feet, idle breathing and a few hair styles chosen from the look itself. Reduced motion keeps them still. */
+const SHADE = new Map();
+function shade(hex, f) {
+  const k = hex + f; let v = SHADE.get(k); if (v) return v;
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16), m = (c) => Math.round(f >= 0 ? c + (255 - c) * f : c * (1 + f));
+  v = 'rgb(' + m(n >> 16) + ',' + m((n >> 8) & 255) + ',' + m(n & 255) + ')'; SHADE.set(k, v); return v;
+}
+const PSTYLE = new Map();
+function lookSeed(lk) {
+  const k = lk.robe + lk.hair + lk.skin + (lk.hat || ''); let v = PSTYLE.get(k); if (v != null) return v;
+  let h = 7; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0;
+  v = Math.abs(h) % 997 / 997; PSTYLE.set(k, v); return v;
+}
+const PGRAD = new Map();   // gradients are in the person's own coordinates, so one per colour serves everyone
+function pgrad(g, key, make) { let v = PGRAD.get(key); if (!v) { v = make(); PGRAD.set(key, v); } return v; }
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const P_OUT = 'rgba(38,26,18,.88)';
+/* the fixed shapes of a person, built once (Path2D) instead of every frame */
+let PSH_ = null;
+const buildPSH = () => {
+  const top = -21, bot = -3, R = 9, hy = -30, P = () => new Path2D();
+  const body = P(); body.moveTo(-6, top); body.quadraticCurveTo(-9, top + 1, -9.5, top + 7); body.lineTo(-10.6, bot - 2.2); body.quadraticCurveTo(-10.6, bot, -8.2, bot);
+  body.lineTo(8.2, bot); body.quadraticCurveTo(10.6, bot, 10.6, bot - 2.2); body.lineTo(9.5, top + 7); body.quadraticCurveTo(9, top + 1, 6, top); body.closePath();
+  const trim = P(); trim.moveTo(-10.45, bot - 3.4); trim.lineTo(10.45, bot - 3.4); trim.lineTo(10.6, bot - 2.2); trim.quadraticCurveTo(10.6, bot, 8.2, bot); trim.lineTo(-8.2, bot); trim.quadraticCurveTo(-10.6, bot, -10.6, bot - 2.2); trim.closePath();
+  const rr = (x, y, w, h, r) => { const p = P(); p.moveTo(x + r, y); p.arcTo(x + w, y, x + w, y + h, r); p.arcTo(x + w, y + h, x, y + h, r); p.arcTo(x, y + h, x, y, r); p.arcTo(x, y, x + w, y, r); p.closePath(); return p; };
+  const head = P(); head.arc(0, hy, R, 0, 7);
+  const hairD = P(); hairD.arc(0, hy - 0.8, R + 0.5, 0.98 * Math.PI, 2.02 * Math.PI); hairD.quadraticCurveTo(4.5, hy - 6.4, 0.5, hy - 4.4); hairD.quadraticCurveTo(-4, hy - 6.6, -R - 0.5, hy - 0.4); hairD.closePath();
+  const hairS = P(); hairS.arc(0, hy - 0.4, R + 0.5, 0.62 * Math.PI, 1.97 * Math.PI); hairS.quadraticCurveTo(5, hy - 5.8, 1, hy - 4.6); hairS.quadraticCurveTo(-3, hy - 2, -5.2, hy + 5); hairS.closePath();
+  const hairU = P(); hairU.arc(0, hy - 0.3, R + 0.5, 0, 7);
+  return { body, trim, head, hairD, hairS, hairU, arm: rr(-2.3, 0, 4.6, 10.5, 2.3), apron: rr(-5.2, top + 6, 10.4, 12, 2.4), scarf: rr(-7.6, top - 1.6, 15.2, 4.6, 2.2), crown: rr(-6.6, hy - 15, 13.2, 9.4, 3.4) };
+};
+/* A pose is quantized (8 walking frames, 5 breathing levels, eyes open or blinking), so each pose of each look is drawn once
+   into a small cached bitmap at the screen's pixel scale and then copied: drawing a crowd costs about as much as copying images. */
+function poseOf(lk, t, walking) {
+  const seed = lookSeed(lk);
+  if (SET.reduced) return { key: 's', step: 0, bob: 0, blink: false };
+  if (walking) { const q = Math.floor((((t * 10 + seed * 6) / (2 * Math.PI)) % 1) * 8); const a = q / 8 * 2 * Math.PI; return { key: 'w' + q, step: Math.sin(a), bob: -Math.abs(Math.sin(a)) * 1.6, blink: false }; }
+  const b = Math.round((Math.sin(t * 2.2 + seed * 9) + 1) * 2), blink = ((t * 0.31 + seed * 5) % 1) < 0.04;
+  return { key: 'i' + b + (blink ? 'k' : ''), step: 0, bob: (b / 2 - 1) * 0.45, blink };
+}
+const PCACHE = new Map(); let pxScale = 1;
+let person = function (g, x, y, lk, dir, t, walking, scale = 1) {
+  const pose = poseOf(lk, t, walking);
+  if (g !== ctx) return personDraw(g, x, y, lk, dir, pose, scale);
+  const k = Math.round(pxScale * scale * 4) / 4, key = lk.robe + lk.hair + lk.skin + (lk.hat || '') + (lk.apron || '') + (lk.scarf || '') + (lk.cape || '') + (lk.rosette ? 'r' : '') + (lk.kid ? 'k' : '') + lk.trim + dir + pose.key + '@' + k;
+  let c = PCACHE.get(key);
+  if (!c) {
+    if (PCACHE.size > 400) { let n = 0; for (const old of PCACHE.keys()) { PCACHE.delete(old); if (++n >= 100) break; } }
+    c = document.createElement('canvas'); c.width = Math.ceil(30 * k); c.height = Math.ceil(54 * k);
+    const cg = c.getContext('2d'); cg.setTransform(k, 0, 0, k, 15 * k, 48 * k); personDraw(cg, 0, 0, lk, dir, pose, 1);
+    PCACHE.set(key, c);
+  }
+  g.drawImage(c, x - 15 * scale, y - 48 * scale, c.width / k * scale, c.height / k * scale);
+};
+function personDraw(g, x, y, lk, dir, pose, scale) {
+  const PSH = PSH_ || (PSH_ = buildPSH());
+  const seed = lookSeed(lk), style = Math.floor(seed * 4), still = SET.reduced;
+  const step = pose.step, bob = pose.bob;
+  const s = scale * (lk.kid ? 0.8 : 1);
   g.save(); g.translate(x, y); g.scale(s, s);
-  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 0, 10, 4, 0, 0, 7); g.fill();
-  if (lk.cape) { g.fillStyle = lk.cape; g.beginPath(); g.moveTo(-10, -18 + bob); g.lineTo(10, -18 + bob); g.lineTo(12, -1); g.lineTo(-12, -1); g.fill(); }
-  g.fillStyle = lk.robe; g.beginPath(); g.moveTo(-8, -20 + bob); g.lineTo(8, -20 + bob); g.lineTo(10, -1); g.lineTo(-10, -1); g.closePath(); g.fill();
-  g.fillStyle = lk.trim; g.fillRect(-10, -3, 20, 2);
-  if (lk.apron) { g.fillStyle = lk.apron; g.fillRect(-5, -14 + bob, 10, 12); }
-  if (lk.scarf) { g.fillStyle = lk.scarf; g.fillRect(-7, -21 + bob, 14, 4); }
-  if (lk.rosette) { g.fillStyle = '#c0392b'; g.beginPath(); g.arc(-4, -15 + bob, 2.6, 0, 7); g.fill(); g.fillStyle = '#f0c36a'; g.beginPath(); g.arc(-4, -15 + bob, 1.1, 0, 7); g.fill(); }
-  g.fillStyle = lk.skin; g.beginPath(); g.arc(0, -27 + bob, 7.5, 0, 7); g.fill();
-  g.fillStyle = lk.hair;
-  if (dir === 'u') { g.beginPath(); g.arc(0, -27 + bob, 7.8, 0, 7); g.fill(); }
-  else { g.beginPath(); g.arc(0, -29 + bob, 7.8, Math.PI, 0); g.fill(); }
-  if (lk.hat) { g.fillStyle = lk.hat; g.fillRect(-9, -35 + bob, 18, 3); g.fillRect(-6, -40 + bob, 12, 6); }
-  g.fillStyle = '#2a1d16';
-  if (dir === 'd') { g.fillRect(-3.5, -27 + bob, 2, 2.4); g.fillRect(1.5, -27 + bob, 2, 2.4); }
-  else if (dir === 'l') g.fillRect(-5, -27 + bob, 2, 2.4);
-  else if (dir === 'r') g.fillRect(3, -27 + bob, 2, 2.4);
+  g.fillStyle = 'rgba(0,0,0,.24)'; g.beginPath(); g.ellipse(0, 0, 10, 3.6, 0, 0, 7); g.fill();
+  const side = dir === 'l' || dir === 'r';
+  if (dir === 'l') g.scale(-1, 1);          // the side view is drawn facing right and mirrored for left
+  // feet
+  g.fillStyle = shade(lk.robe, -0.6);
+  if (side) { g.beginPath(); g.ellipse(-2.5 + step * 3, -1.6, 3.3, 2, 0, 0, 7); g.ellipse(2.5 - step * 3, -1.6, 3.3, 2, 0, 0, 7); g.fill(); }
+  else { g.beginPath(); g.ellipse(-4, -1.6 - Math.max(0, step) * 1.6, 3, 2.1, 0, 0, 7); g.ellipse(4, -1.6 - Math.max(0, -step) * 1.6, 3, 2.1, 0, 0, 7); g.fill(); }
+  g.translate(0, bob);
+  const top = -21, bot = -3, hy = -30, R = 9;
+  // cape, behind everything else
+  if (lk.cape) { g.fillStyle = shade(lk.cape, dir === 'u' ? 0 : -0.15); g.beginPath(); g.moveTo(-8, top + 1); g.quadraticCurveTo(-13, bot - 4, -12, bot + 0.5); g.lineTo(12, bot + 0.5); g.quadraticCurveTo(13, bot - 4, 8, top + 1); g.closePath(); g.fill(); g.strokeStyle = P_OUT; g.lineWidth = 1; g.stroke(); }
+  const arm = (ax, ay, rot) => {
+    g.save(); g.translate(ax, ay); g.rotate(rot);
+    g.fillStyle = shade(lk.robe, -0.12); g.fill(PSH.arm); g.strokeStyle = P_OUT; g.lineWidth = 0.9; g.stroke(PSH.arm);
+    g.beginPath(); g.arc(0, 11, 2.3, 0, 7); g.fillStyle = lk.skin; g.fill(); g.stroke();
+    g.restore();
+  };
+  if (dir === 'u') { arm(-9.3, top + 2, 0.14 - step * 0.22); arm(9.3, top + 2, -0.14 + step * 0.22); }
+  // body: a rounded bell, lit from the upper left
+  g.fillStyle = pgrad(g, 'b' + lk.robe, () => { const gr = g.createLinearGradient(-10, top, 9, bot); gr.addColorStop(0, shade(lk.robe, 0.22)); gr.addColorStop(0.45, lk.robe); gr.addColorStop(1, shade(lk.robe, -0.28)); return gr; });
+  g.fill(PSH.body);
+  g.fillStyle = lk.trim; g.fill(PSH.trim);
+  if (lk.apron && dir !== 'u') { g.fillStyle = lk.apron; g.fill(PSH.apron); g.fillStyle = shade(lk.apron, -0.12); g.fillRect(-5.2, top + 6, 10.4, 1.4); }
+  g.strokeStyle = P_OUT; g.lineWidth = 1.15; g.stroke(PSH.body);
+  if (lk.scarf) { g.fillStyle = lk.scarf; g.fill(PSH.scarf); g.strokeStyle = P_OUT; g.lineWidth = 0.9; g.stroke(PSH.scarf); }
+  if (lk.rosette && dir !== 'u') { const rx = side ? 3 : -4; g.fillStyle = '#c0392b'; g.beginPath(); g.arc(rx, top + 6, 2.7, 0, 7); g.fill(); g.fillStyle = '#f0c36a'; g.beginPath(); g.arc(rx, top + 6, 1.1, 0, 7); g.fill(); }
+  if (dir === 'd') { arm(-9.6, top + 2, 0.16 + step * 0.22); arm(9.6, top + 2, -0.16 - step * 0.22); }
+  else if (side) arm(0.5, top + 2.5, -step * 0.55);
+  // long hair falls behind the head and onto the shoulders
+  if (style === 2 && dir !== 'u') { g.fillStyle = lk.hair; g.strokeStyle = P_OUT; g.lineWidth = 1; g.beginPath(); if (side) g.ellipse(-4.5, hy + 3, 6, 9.5, 0.15, 0, 7); else g.ellipse(0, hy + 3, 11, 9.5, 0, 0, 7); g.fill(); g.stroke(); }
+  // head
+  g.fillStyle = pgrad(g, 'h' + lk.skin, () => { const gr = g.createRadialGradient(-3, hy - 3.5, 1, 0, hy, R + 1); gr.addColorStop(0, shade(lk.skin, 0.25)); gr.addColorStop(0.6, lk.skin); gr.addColorStop(1, shade(lk.skin, -0.14)); return gr; });
+  g.fill(PSH.head); g.strokeStyle = P_OUT; g.lineWidth = 1.15; g.stroke(PSH.head);
+  // face
+  if (dir !== 'u') {
+    const blink = pose.blink;
+    const eye = (ex) => {
+      if (blink) { g.strokeStyle = '#2a1d16'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(ex - 1.8, hy + 0.8); g.quadraticCurveTo(ex, hy + 2, ex + 1.8, hy + 0.8); g.stroke(); return; }
+      g.fillStyle = '#fbf6ec'; g.beginPath(); g.ellipse(ex, hy + 0.4, 2.1, 2.6, 0, 0, 7); g.fill();
+      g.fillStyle = '#2a1d16'; g.beginPath(); g.arc(ex + (side ? 0.6 : 0), hy + 0.9, 1.35, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(ex + (side ? 0.1 : -0.5), hy + 0.2, 0.5, 0, 7); g.fill();
+    };
+    g.fillStyle = 'rgba(232,120,110,.32)';
+    if (side) { g.beginPath(); g.arc(4.6, hy + 3.8, 1.8, 0, 7); g.fill(); eye(4.6); }
+    else { g.beginPath(); g.arc(-5.3, hy + 3.6, 1.8, 0, 7); g.arc(5.3, hy + 3.6, 1.8, 0, 7); g.fill(); eye(-3.3); eye(3.3); }
+    g.strokeStyle = '#5a3424'; g.lineWidth = 0.9; g.beginPath();
+    if (side) g.arc(5.6, hy + 4.4, 1.4, 0.35 * Math.PI, 0.9 * Math.PI); else g.arc(0, hy + 4, 1.7, 0.2 * Math.PI, 0.8 * Math.PI);
+    g.stroke();
+  }
+  // hair
+  g.fillStyle = lk.hair; g.strokeStyle = P_OUT; g.lineWidth = 1;
+  { const hp = dir === 'u' ? PSH.hairU : side ? PSH.hairS : PSH.hairD; g.fill(hp); g.stroke(hp); }
+  if (style === 1) { g.beginPath(); g.arc(dir === 'u' ? 0 : side ? -4 : 0, hy - R - 1.5, 3.4, 0, 7); g.fill(); g.stroke(); }                       // bun
+  else if (style === 3) { for (let i = -2; i <= 2; i++) { g.beginPath(); g.arc(i * 3.6, hy - R + 0.6 - (2 - Math.abs(i)) * 0.6, 2.6, 0, 7); g.fill(); } }       // curls
+  g.strokeStyle = shade(lk.hair, 0.35); g.lineWidth = 1; g.beginPath(); g.arc(0, hy - 0.5, R - 2.2, 1.18 * Math.PI, 1.45 * Math.PI); g.stroke();      // shine
+  if (lk.hat) {
+    g.fillStyle = lk.hat; g.strokeStyle = P_OUT; g.lineWidth = 1;
+    g.beginPath(); g.ellipse(0, hy - 6.2, 11.2, 3.1, 0, 0, 7); g.fill(); g.stroke();
+    g.fill(PSH.crown); g.stroke(PSH.crown);
+    g.fillStyle = shade(lk.hat, 0.3); g.fillRect(-6.1, hy - 8.4, 12.2, 1.6);
+  }
   g.restore();
 }
 function drawEnt(g, e, t) {
@@ -1579,7 +1683,7 @@ function render(t) {
   camX = m.W * T <= viewW ? (m.W * T - viewW) / 2 : clamp(camX, 0, m.W * T - viewW);
   camY = m.H * T <= viewH ? (m.H * T - viewH) / 2 : clamp(camY, 0, m.H * T - viewH);
   ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = false; pxScale = dpr * zoom;
   ctx.drawImage(b, 0, 0);
   // secret gap
   if (S.map === 'district' && f('secretOpen')) { ctx.fillStyle = '#7a9a58'; ctx.fillRect(11 * T + 6, 3 * T, 20, T); ctx.fillStyle = '#467a3f'; ctx.beginPath(); ctx.arc(11 * T + 4, 3 * T + 16, 6, 0, 7); ctx.arc(11 * T + 28, 3 * T + 16, 6, 0, 7); ctx.fill(); }
@@ -2080,6 +2184,11 @@ window.__LR = {
   /* what Oren's hint would point at right now (no dialogue), and the entities on this map that legal movement can't reach from here */
   hintTarget() { const t = G.hint(); return { at: HINT.at, t }; },
   /* long-line paging: the pages a text would be shown in, and a dialogue started at one node (tests only) */
+  /* draws every look facing every way onto a canvas (tests and art review only) */
+  sprites(cv2, sc) { const g = cv2.getContext('2d'); g.fillStyle = '#c9bc9c'; g.fillRect(0, 0, cv2.width, cv2.height); let i = 0; for (const [k, lk] of Object.entries(LOOKS)) { ['d', 'r', 'l', 'u'].forEach((d, j) => person(g, (30 + j * 34 + (i % 2) * 150) * sc, (50 + Math.floor(i / 2) * 60) * sc, lk, d, 1.2 + i, j === 1, sc)); i++; } return i; },
+  /* average milliseconds per frame drawn (tests and tuning only); mode 'nocache' draws people without the pose cache */
+  bench(n, mode) { const keep = person; let r; if (mode === 'nocache') person = (g, x, y, lk, dir, t, w, sc = 1) => personDraw(g, x, y, lk, dir, poseOf(lk, t, w), sc); try { const t0 = performance.now(); for (let i = 0; i < n; i++) render(lastT + i / 60); r = (performance.now() - t0) / n; } finally { person = keep; } return r; },
+  poseCache() { return PCACHE.size; },
   pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
   saveFailing() { return !!(SAVEFAIL.camp || SAVEFAIL.replay); },
