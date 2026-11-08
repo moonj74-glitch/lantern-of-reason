@@ -698,6 +698,20 @@ function updateMeter(show, d) {
 let D = null; // { id, node, typing, full, lantern, onEnd }
 let pendingAfter = null;
 let typeTimer = 0;
+/* the speaker's face beside their name (v0.6.6): drawn with the same cartoon figure, framed on the head */
+function lookFor(sp) {
+  if (sp === 'narr' || sp === 'note') return null;
+  if (LOOKS[sp]) return LOOKS[sp];
+  const e = allEnts().find((x) => x.id === sp && x.kind === 'npc'); return e ? (e.lookObj || LOOKS[e.look] || null) : null;
+}
+function drawFace(sp) {
+  const c = $('#dlgFace'); if (!c) return;
+  const lk = lookFor(sp); c.hidden = !lk; if (!lk) return;
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+  const k = c.width / (lk.hat ? 37 : 33);  // the head and shoulders; a little wider with a hat so it is not cut off
+  g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2 + (lk.hat ? 28 : 24) * k);
+  personDraw(g, 0, 0, Object.assign({}, lk, { kid: false }), 'd', { key: 'f', step: 0, bob: 0, blink: false }, 1);
+}
 function speakerName(sp) { const s = SPEAKERS[sp] || SPEAKERS.narr; return s.n.replace('{name}', () => S.name); }
 function fillName(t) { return String(t).replace(/\{name\}/g, () => S.name); }
 function startDialog(id, onEnd) {
@@ -726,6 +740,7 @@ function showNode(id) {
   const nameEl = $('#dlgName');
   nameEl.textContent = speakerName(sp); nameEl.style.color = (SPEAKERS[sp] || SPEAKERS.narr).c;
   nameEl.style.display = sp === 'narr' ? 'none' : '';
+  drawFace(sp);
   $('#dlgText').className = 'dlg-text ' + (sp === 'narr' ? 'narr' : sp === 'note' ? 'note' : '');
   $('#dlgChoices').innerHTML = ''; $('#dlgNote').innerHTML = ''; $('#dlgNote').hidden = true;
   $('#lanternBtnD').hidden = !n.lantern; $('#lanternBtnD').classList.remove('raised');
@@ -2189,6 +2204,7 @@ window.__LR = {
   /* average milliseconds per frame drawn (tests and tuning only); mode 'nocache' draws people without the pose cache */
   bench(n, mode) { const keep = person; let r; if (mode === 'nocache') person = (g, x, y, lk, dir, t, w, sc = 1) => personDraw(g, x, y, lk, dir, poseOf(lk, t, w), sc); try { const t0 = performance.now(); for (let i = 0; i < n; i++) render(lastT + i / 60); r = (performance.now() - t0) / n; } finally { person = keep; } return r; },
   poseCache() { return PCACHE.size; },
+  face(sp) { const d = $('#dlg'); d.classList.add('open'); drawFace(sp); },
   pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
   saveFailing() { return !!(SAVEFAIL.camp || SAVEFAIL.replay); },
