@@ -20,7 +20,7 @@ Browser game about argumentation and spotting bad reasoning, made for Jason Moon
 | `notes/sources.md` | Every factual and reasoning claim, its source, and how it was checked. |
 | `notes/test-results-v0.6.0.md` | The v0.6.0 test receipt: what ran on the frozen build, passed / failed / interrupted / NOT RUN, and the remaining defects. (`test-results-v0.5.0.md` for v0.5.0.) |
 | `notes/mission1-parity-v0.2.2.md` | Mission 1 compared with the real v0.2.2 source (commit `82db58c`). |
-| `notes/test-results-v0.6.5.md` | The v0.6.5 receipt (same format). Earlier: v0.6.2, v0.6.1, v0.6.0, v0.5.0. |
+| `notes/test-results-v0.6.6.md` | The v0.6.6 receipt (same format). Earlier: v0.6.5, v0.6.2, v0.6.1, v0.6.0, v0.5.0. |
 | `tests/` | Playwright playthroughs (Python, `harness.py`), the static content check and the backup VM test (Node). |
 | `dist/lantern-of-reason/_headers` | Netlify security headers (framing, referrer, permissions). Deploy the whole folder, not only `index.html`. |
 
@@ -174,7 +174,7 @@ Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt w
 **v0.6.6 (2026-11-08)**: presentation and touch polish, from Jason's autonomous-session brief (VG AUTONOMYv1). No mission text, puzzle, answer, evidence tier or save format changed.
 - Rounded cartoon people with cached poses; speaker portraits; the map drawn at screen resolution (it was enlarged without smoothing, which made it blocky); softer floors, grass, walls, props, buildings and the burned Academy; warm baked light; ambient life; water on every map; a brass lantern and a soft hint marker; an illustrated intro; smooth camera, tap marker and drag steering.
 - Measured in Chromium with 6x CPU slowdown (not a phone): about 1.5-5 ms a frame including the Mission 8 crowd (67-92 ms without the pose cache); a map is built once in 0.1-0.4 s.
-- Tests: see `notes/test-results-v0.6.6.md`.
+- Tests: 81 browser runs passed, 0 failed, 0 interrupted, plus `check_content.js`, `backup-unit.js` and the static compatibility checks; build sha256 `33c79f801ca08e37ace716f9277113a514e00852b2bd35ae4a3f5f27f79ac692`, game source `94715a1`. A harness race (Talk clicked as a walk's arrival opened the dialogue) was fixed in `harness.py`. NOT RUN: WebKit, real devices, screen readers. See `notes/test-results-v0.6.6.md`.
 
 **v0.6.5 (2026-11-06)**: the two lines in one game, plus improvements.
 - **Merge:** three-way, on the shared v0.6.0 source (`b23430f` here = GitHub `ec46c70`, identical `src`/`tests`). Only `src/engine.js` (4 conflicts) and `src/index.html` (1) conflicted; resolved by keeping both (both storage guards; both Settings sections; the gated Save-and-return and replay exit from v0.6.2 plus the backup buttons).
@@ -232,8 +232,8 @@ Nothing here is built until v0.6.0 has been built, tested and played on Jason's 
 
 ## Next steps
 
-1. Jason plays v0.6.5 on his real iPhone/iPad, in Safari: d-pad, tap-to-walk, text at L size, puzzle boards, replays, long lines in pages, Download/Restore save backup, and saves surviving Safari closing. This is the first real WebKit run; report the iOS version.
-2. GPT's independent review of v0.6.5: the review pack, the test receipt, the evidence tables and the sources.
+1. Jason plays v0.6.6 on his real iPhone/iPad, in Safari: d-pad, tap-to-walk, text at L size, puzzle boards, replays, long lines in pages, Download/Restore save backup, and saves surviving Safari closing. This is the first real WebKit run; report the iOS version.
+2. GPT's independent review of v0.6.6: the review pack, the test receipt, the evidence tables and the sources.
 3. Jason decides whether `claude/lantern-v065-complete` replaces GitHub `main` (merge is his decision).
 4. Jason publishes the whole `lantern-of-reason` folder (with `_headers`) to Netlify. No AI deploys.
 5. Optional: allow onlinestatbook.com, www.archives.gov and iep.utm.edu so the source notes can be checked against the pages themselves.
