@@ -190,7 +190,7 @@ Jason runs reviews through GPT and pastes them in. Evaluate each review, adopt w
 **v0.7.0 (2026-11-09)**: Lantern Academy, first playable milestone (LR ACADEMYv1). Branch `claude/lantern-v070-academy`; not merged, not deployed.
 - **Adds:** the Academy square (offered first on the title), Socrates' Square (an imagined scene, labelled; a plaque of documented facts), the Argument Workshop (four benches), the Deduction Hall (seating puzzles), the album (seven cards, one hidden), the map, and the Adventure Gate with the Lantern of the Eight Adventures. See "Lantern Academy" above.
 - **Kept:** every mission's text, puzzles, answers and evidence tiers (`content.js`, `mission*.js` unchanged); the campaign save format; replays; backups (Academy progress is not in them yet).
-- **Tests:** 83 browser runs passed on the frozen build, plus `check_content.js`, `backup-unit.js`, `academy_content.js` (and `--mutate`, 9 of 9 caught) and the static compatibility checks; build sha256 `60ee586383cea73559e4240b930bd5b062ba368b7193ce8224a3f2592566d7da`, game source `77c8884`. One test expectation changed on purpose (the title subtitle). NOT RUN: WebKit, real devices, screen readers, independent review. See `notes/test-results-v0.7.0.md`.
+- **Tests:** 83 browser runs passed on the frozen build, plus `check_content.js`, `backup-unit.js`, `academy_content.js` (and `--mutate`, 9 of 9 caught) and the static compatibility checks; build sha256 `60ee586383cea73559e4240b930bd5b062ba368b7193ce8224a3f2592566d7da`, game source `77c8884`. One test expectation changed on purpose (the title subtitle). NOT RUN: WebKit, real devices, screen readers. Vibe's independent review: no must-fix. See `notes/test-results-v0.7.0.md`.
 
 **v0.6.6 (2026-11-08)**: presentation and touch polish, from Jason's autonomous-session brief (VG AUTONOMYv1). No mission text, puzzle, answer, evidence tier or save format changed.
 - Rounded cartoon people with cached poses; speaker portraits; the map drawn at screen resolution (it was enlarged without smoothing, which made it blocky); softer floors, grass, walls, props, buildings and the burned Academy; warm baked light; ambient life; water on every map; a brass lantern and a soft hint marker; an illustrated intro; smooth camera, tap marker and drag steering.
@@ -253,7 +253,7 @@ Nothing here is built until v0.6.0 has been built, tested and played on Jason's 
 
 ## Next steps
 
-1. GPT reviews v0.7.0 (LR ACADEMYv1 return), and Vibe does an independent review of the Academy's teaching and content (assignment in the v0.7.0 receipt).
+1. GPT reviews v0.7.0 (LR ACADEMYv1 return). Vibe's independent review is done (no must-fix; one sources row added; ideas listed in the v0.7.0 receipt, waiting for a go-ahead).
 2. Jason plays the Academy on his iPhone (it is on branch `claude/lantern-v070-academy`, not deployed): is it fun to explore, are the benches clear, does the grid work by touch.
 3. Then, with Jason's go-ahead, the next Academy areas: the Symbolic Logic Forge (conditionals, truth tables), the Evidence Laboratory (cause and correlation, fair samples, weighing sources), the Paradox Garden, more thinkers from other traditions, Academy progress in backups, and whether adventures should ever ask for preparation (they don't lock now).
 4. Still open from v0.6.6: GPT's review of v0.6.6; whether `claude/lantern-v065-complete` replaces `main` (Jason's decision); Jason publishes to Netlify himself.

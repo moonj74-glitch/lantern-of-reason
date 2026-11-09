@@ -53,7 +53,7 @@ Random play (seed, device, steps, reloads, where it ended): 51 iPhone SE 1735 st
 - WebKit / Safari, real iPhone or iPad, a screen reader. The grid's labels and the announcements were checked in the page, not with VoiceOver.
 - Measured play time and whether the Academy is fun: that needs Jason's (and a young player's) real play.
 - Academy progress in save backups: not built (documented limitation, said in Settings).
-- No independent review yet. Earlier Claude self-checks are not independent review.
+- GPT's review of v0.7.0 has not happened yet.
 
 ## Known limitations
 
@@ -62,3 +62,11 @@ Random play (seed, device, steps, reloads, where it ended): 51 iPhone SE 1735 st
 - One thinker so far (Socrates). Nyāya, the Later Mohists and Ibn Sīnā are named on the plaque as coming later; nothing is taught about them yet.
 - The Deduction Hall's demonstration puzzle has one redundant clue ("Ana sits at one end"): it narrows the grid on the way, but the other four clues alone settle it. Harmless in a demonstration; the player's own puzzles need every clue.
 - The Socrates facts on the plaque were checked through search summaries (Britannica, Encyclopedia.com, Project Gutenberg's *Laches*), not the pages themselves.
+
+## Independent review (Vibe, 2026-11-09)
+
+Vibe (Mistral AI) reviewed the Academy at `a4ab4c7`. It rebuilt the game (same sha256), reran `academy_content.js` (with `--mutate`) and `academy.py` (A and K), and rechecked every puzzle answer and the plaque's facts on its own.
+- **Must-fix:** none.
+- **Should-fix, done:** the Liar card's Eubulides attribution had no row in `notes/sources.md`. Added (`2e7ed68`); the card's wording was already hedged and correct, so the game is unchanged.
+- **Ideas, not done (they change game text, so they need a new version and a go-ahead):** show a "remark" sentence (role "neither") in the first bench's demonstration before the last step tests it; more lantern-light hidden finds; a repeatable question with Socrates; make the Gate's skill advice more visible.
+- Fun is still unmeasured: it needs Jason's real play.
