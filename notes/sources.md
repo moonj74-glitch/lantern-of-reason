@@ -70,3 +70,17 @@ The in-game history note says so directly: "Lowmarket, its people and Sabine's l
 - **OpenStax §5.5 on emotion:** the section says appeals to emotion are "for the most part" not relevant. The game treats feelings as relevant when the question is what matters or how urgent something is (Wren's papa, the gallery's stake in local work), and irrelevant when the question is what caused the sickness. The game never labels emotion itself a fallacy.
 - **Authority:** OpenStax §5.5 doesn't cover appeal to authority. The game follows Walton: an expert's judgment in their field is evidence (Tamsin on the waterworks); a title offered instead of evidence, or outside the field, is not (Lisle on sickness; "Trust me, I'm from the Academy"; Brisk's anonymous physicians).
 - **Invented data:** Sabine's 31 households and 284 doors are fiction, written to echo the shape of Snow's reasoning. In v0.4.0 the door count by water source (118 / 96 / 66 / 4) was added. The earlier ledger compared counts with no denominators, which taught the wrong comparison. The numbers make the Harbor Pump rate about one in five against one in thirty, which fits the existing story. They were not tuned to make a weak case look strong: the story already pointed at the pump, and the game says the rates "point toward" it and that mild cases may be missing.
+
+## Lantern Academy (v0.7.0)
+
+| Claim | Source | How checked |
+|---|---|---|
+| Socrates lived in Athens, about 470 to 399 BCE (birth year given as c. 470 or 469) | Britannica, "Socrates"; Encyclopedia.com, "Socrates (c. 470–399 BCE)" | Via search summaries (2026-11-09), not the pages themselves |
+| He wrote nothing; he is known mostly through Plato and Xenophon, and through Aristophanes (*The Clouds*, 423 BCE) | Britannica; Encyclopedia.com | Via search summaries (2026-11-09) |
+| In 399 BCE an Athenian jury condemned him on charges of impiety and corrupting the young | Britannica; Wikipedia, "Trial of Socrates" | Via search summaries (2026-11-09) |
+| In Plato's *Laches*, Laches defines courage as standing one's ground; Socrates answers with soldiers who fight while falling back (the Scythians; the Spartans at Plataea) | Plato, *Laches* (Jowett translation, Project Gutenberg #1584); SparkNotes summary | Via search summaries of the text (2026-11-09) |
+| The Socrates scene in the square is imagined | — | Its first line says so, and the plaque separates the documented facts from it. `tests/academy_content.js` fails if the label is removed |
+| Counterexamples refute claims about every case, not claims about most cases; valid is not sound; strawman | OpenStax, *Introduction to Philosophy* (2022), §5.2, §5.4, §2.3 (as for Missions 1-8 above) | Read directly earlier (PDF); the Academy's wording follows the same rules |
+| Nyāya, the Later Mohists and Ibn Sīnā as traditions that studied argument (named on the plaque as "coming later" only; nothing about them is taught yet) | General history of logic | Not separately sourced yet. Must be checked before any of them gets text |
+
+Every Academy puzzle answer is computed: counterexamples by the claim's own test (`ACL.isCounter`), validity by `LOGIC.valid`, invalidating situations by `ACL.breaksArgument`, seating puzzles by trying every arrangement (`ACL.solutions`). `tests/academy_content.js` checks every authored answer and its feedback against these, and `--mutate` shows it catches nine kinds of deliberate mistake.
