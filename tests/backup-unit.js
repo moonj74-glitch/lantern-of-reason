@@ -8,7 +8,7 @@ const ctx=vm.createContext({console,Blob,Date,Math,performance:{now:()=>0},navig
  document:{querySelector:()=>node,querySelectorAll:()=>[],addEventListener:noop,documentElement:node,body:node,createElement:()=>({click(){downloads++;},remove:noop,getContext:()=>({})})},
  localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>{if(++writes===failAt)throw Error('quota');store.set(k,v);},removeItem:k=>store.delete(k)},
  URL:{createObjectURL:b=>{blob=b;return'blob:test';},revokeObjectURL:noop},setTimeout:()=>1,clearTimeout:noop,requestAnimationFrame:noop,addEventListener:noop,confirm:()=>true});ctx.window=ctx;
-const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0])].map(read).join('\n');
+const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0]),'academy.js'].map(read).join('\n');
 let engine=read('engine.js');assert(engine.includes('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);'));
 engine=engine.replace('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);',`
 globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,fillName,speakerName,

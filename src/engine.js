@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.6';
+const VERSION = '0.7.0';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -13,6 +13,8 @@ const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.sa
 /* replays: a separate save slot, mission-entry snapshots of the campaign, and their own playtest answers. A replay never writes GKEY or BKEY. */
 const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.playtest.replay.v1';
 const RESTORE_KEY='lantern.restore.recovery.v1';
+/* v0.7.0: Lantern Academy keeps its own slot. Nothing in the Academy ever writes the campaign, its backup, its snapshots or a replay. */
+const AKEY = 'lantern.academy.v1';
 let restoreBlocked=false;
 try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -51,9 +53,10 @@ let saveTimer = 0;
 /* Save status. Runtime bookkeeping only (no save schema change). Three independent failure episodes, each tied to the run it happened in:
    camp = campaign primary, replay = replay primary, backup = the campaign's backup copy. Only a successful write of the same slot clears its episode:
    a Settings write, another slot's save or a no-state save is no evidence of recovery. */
-const SAVEFAIL = { camp: null, replay: null, backup: null };
-const saveCtx = () => (S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
+const SAVEFAIL = { camp: null, replay: null, backup: null, academy: null };
+const saveCtx = () => (S.academy ? 'a' : S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
 function saveStatusText() {
+  if (SAVEFAIL.academy && S && S.academy) return 'Your Academy progress could not be saved on this device. Keep this page open and try Save and return to title again later.';
   if (SAVEFAIL.camp || SAVEFAIL.replay) return 'Your ' + (SAVEFAIL.replay ? 'replay progress' : 'progress') + ' could not be saved on this device. Keep this page open, and try Save and return to title again later, or keep playing.';
   if (SAVEFAIL.backup) return 'Your latest progress is saved, but the backup copy could not be updated.';
   return 'Saving on this device is working.';
@@ -65,12 +68,12 @@ function savePrimary(slot, ok, ctx, explicit) {
   if (ok) { if (cur) { SAVEFAIL[slot] = null; toast('Saving works again.', 'clue'); } return true; }
   const warn = explicit || !cur || cur.ctx !== ctx;
   SAVEFAIL[slot] = { ctx };
-  if (warn) toast('Could not save ' + (slot === 'replay' ? 'replay progress' : 'your progress') + '. Keep this page open and try again.', 'bad');
+  if (warn) toast('Could not save ' + (slot === 'replay' ? 'replay progress' : slot === 'academy' ? 'your Academy progress' : 'your progress') + '. Keep this page open and try again.', 'bad');
   return false;
 }
 function save(explicit = false) {
   if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
-  const slot = S.replay ? 'replay' : 'camp', key = S.replay ? RKEY : GKEY, ctx = saveCtx();
+  const slot = S.academy ? 'academy' : S.replay ? 'replay' : 'camp', key = S.academy ? AKEY : S.replay ? RKEY : GKEY, ctx = saveCtx();
   let out = S;
   if (D && D.ck) {
     // prepare from the active checkpoint before touching storage; a malformed checkpoint must not fall back to the later live state
@@ -78,7 +81,7 @@ function save(explicit = false) {
     catch (e) { const r = savePrimary(slot, false, ctx, explicit); refreshSaveStatus(); return r; }
   }
   let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
-  if (!S.replay) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
+  if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
   const ok = lsSet(key, out);
   savePrimary(slot, ok, ctx, explicit);
   if (backupOk === true) SAVEFAIL.backup = null;
@@ -122,7 +125,7 @@ function loadReplay() { if(restoreBlocked)return null;const r = lsGet(RKEY); ret
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
 function snapTake() {
-  if (!S || S.replay) return;
+  if (!S || S.replay || S.academy) return;
   const live = JSON.parse(JSON.stringify(S)); delete live.resume;
   const st = lsGet(NKEY); const out = st && st.seed === S.seed && st.snaps ? st : { seed: S.seed, snaps: {} };
   out.snaps[S.mission || 1] = live;
@@ -196,8 +199,8 @@ function validateBackup(value) {
 function backupSnapshot() {
   let current=S;
   if(S&&D&&D.ck){current=JSON.parse(D.ck.json);current.resume=D.ck.node;current.tm=S.tm;}
-  const campaign=current&&!current.replay?current:loadSave();
-  const previous=lsGet(BKEY),replay=current&&current.replay?current:loadReplay();
+  const campaign=current&&!current.replay&&!current.academy?current:loadSave();
+  const previous=lsGet(BKEY),replay=current&&current.replay&&!current.academy?current:loadReplay();
   return validateBackup(JSON.parse(JSON.stringify({app:'lantern-of-reason',format:1,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET})));
 }
 function downloadBackup() {
@@ -240,7 +243,7 @@ async function chooseBackup(file) {
 }
 
 const MIS = () => (S && S.mission) || 1;
-const MOD = () => MODS[MIS()] || null;
+const MOD = () => (S && S.academy && typeof ACADEMY !== 'undefined' ? ACADEMY : MODS[MIS()]) || null;
 const MCLUES = () => MIS() >= 2 ? MOD().clueOrder : CLUE_ORDER;
 function mh(n, k) { const h = S && S.history && S.history['m' + n]; return h && h.flags ? h.flags[k] : undefined; }
 function m1(k) { return !!mh(1, k); }
@@ -322,6 +325,7 @@ const MAPS = {};
   MAPS.quarter = { id: 'quarter', name: 'The Archive Quarter', W, H, g, B, dark: false };
 })();
 for (const M of Object.values(MODS)) if (M.buildMaps) M.buildMaps({ grid, fill, MAPS });
+if (typeof ACADEMY !== 'undefined') ACADEMY.buildMaps({ grid, fill, MAPS });
 
 const LOOKS = {
   oren: { robe: '#b8742e', trim: '#f0c27a', skin: '#c99a73', hair: '#3b2a1c' },
@@ -400,6 +404,7 @@ const HEARING_CROWD = [];
 })();
 const AMBERLY = { id: 'amberly', map: 'district', x: 20, y: 11, kind: 'npc', name: 'Clerk Amberly', look: 'amberly', nointer: true, hearingOnly: true };
 const MOD_CROWDS = {};
+if (typeof ACADEMY !== 'undefined') { Object.assign(LOOKS, ACADEMY.looks); for (const e of ACADEMY.ents) { e.m = 9; ENTS.push(e); } }
 for (const [n, M] of Object.entries(MODS)) {
   Object.assign(LOOKS, M.looks || {});
   for (const e of M.ents || []) { e.m = +n; ENTS.push(e); }
@@ -652,6 +657,7 @@ function updateHud() {
   lamps.innerHTML = h; lamps.setAttribute('aria-label', 'Trust: ' + S.trust + ' of 10');
   const rt = $('#rtag'); if (rt) { rt.hidden = !S.replay; rt.textContent = S.replay ? 'Replay \u00b7 Mission ' + S.replay : ''; }
   const ht = $('#hintTag'); if (ht) { ht.hidden = !hintMark || S.hearing; ht.textContent = hintMark ? 'Oren pointed: ' + hintMark.name : ''; }
+  { const tr = document.querySelector('#hud .trust'); if (tr) tr.hidden = !!S.academy; const mb = $('#mapBtn'); if (mb) mb.hidden = !S.academy; $('#journalBtn').textContent = S.academy ? 'Album' : 'Journal'; }
   const ph = dayPhase();
   $('#place').textContent = S.hearing ? (MIS() >= 2 ? MOD().court.label : 'The hearing, at dusk') : MAPS[S.map].name + (daylit() ? ' \u00b7 ' + PHASES[ph] : '');
   const pu = $('#purse'); if (pu) { pu.hidden = !(MIS() >= 2 && MOD().purse); pu.textContent = (S.purse || 0) + (S.purse === 1 ? ' crown' : ' crowns'); }
@@ -1068,6 +1074,7 @@ function openSettings() {
     '<label class="row"><span>Left-handed controls</span><input type="checkbox" id="setLeft"' + (SET.left ? ' checked' : '') + '></label>' +
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
     (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
+    (S && S.academy ? '<p class="sub small">You are in Lantern Academy. Its progress is saved separately from your story campaign, and is not yet included in save backups.</p>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
     '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>' +
     '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p>' +
@@ -1644,6 +1651,7 @@ function rr(g, x, y, w, h, r, fill, lw = 1) { rrect(g, x, y, w, h, r); g.fillSty
 function shadowAt(g, cx, cy, rx, ry) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); }
 function drawEnt(g, e, t) {
   const [ex, ey] = entPos(e); const px = ex * T, py = ey * T;
+  if (e.m === 9 && drawAcademyEnt(g, e, px, py, t)) return;
   switch (e.kind) {
     case 'npc': {
       const lk = e.lookObj || LOOKS[e.look]; let dir = 'd';
@@ -1934,8 +1942,8 @@ function render(t) {
   if (tg) {
     let tx2, ty2; if (tg.oren) { tx2 = oren.x; ty2 = oren.y - 46; } else { const [ex, ey] = entPos(tg); tx2 = (ex + (tg.w || 1) / 2) * T; ty2 = ey * T - (tg.kind === 'npc' ? 18 : 2); }
     pr.style.transform = 'translate(' + Math.round((tx2 - camX) * zoom) + 'px,' + Math.round((ty2 - camY) * zoom) + 'px) translate(-50%,-100%)';
-    pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : 'Look: ') + tg.name; pr.classList.add('show');
-    $('#talkBtn').classList.add('ready'); $('#talkBtn').setAttribute('aria-label', (tg.kind === 'npc' || tg.oren ? 'Talk to ' : 'Look at ') + tg.name);
+    pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : tg.enter ? 'Enter: ' : 'Look: ') + tg.name; pr.classList.add('show');
+    $('#talkBtn').classList.add('ready'); $('#talkBtn').setAttribute('aria-label', (tg.kind === 'npc' || tg.oren ? 'Talk to ' : tg.enter ? 'Enter ' : 'Look at ') + tg.name);
   } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); $('#talkBtn').removeAttribute('aria-label'); }
   // Oren's hint marker (its text equivalent is the "Oren pointed" tag in the HUD)
   if (hintMark && !S.hearing) {
@@ -1994,6 +2002,7 @@ function showTitle() {
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
+  { const ab = $('#academyBtn'), as = loadAcademy(); if (ab) ab.innerHTML = as ? 'Return to the Academy<small>' + esc(as.name) + ' \u00b7 ' + as.ac.cardOrder.length + ' of ' + ACADEMY.CARDS.length + ' cards</small>' : 'Enter Lantern Academy<small>Explore, puzzle and collect</small>'; }
   const un = $('#saveNote'); if (un) { un.hidden = restoreBlocked || !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. If you downloaded a save backup, restore it in Settings; starting a new game will replace the unreadable save.'; }
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
@@ -2050,7 +2059,8 @@ const INTRO = [
 let introI = 0; let introList = INTRO; let introLast = 'Go down the hill';
 function startIntro(list, last) { introI = 0; introList = list || INTRO; introLast = last || 'Go down the hill'; setScreen('intro'); showIntro(); }
 function showIntro() { $('#introText').textContent = fillName(introList[introI]); announce(fillName(introList[introI])); $('#introNext').textContent = introI < introList.length - 1 ? 'Next' : introLast; $('#introDots').innerHTML = introList.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
-function introNext() { introI++; if (introI >= introList.length) return enterWorld(); showIntro(); }
+function introNext() { introI++; if (introI >= introList.length) return introDone(); showIntro(); }
+function introDone() { if (!acAfterIntro()) enterWorld(); }
 
 /* the campaign: finishing a mission archives it, the next one starts fresh; notebook, name, Oren and the record carry over */
 function summarize() { return { flags: Object.assign({}, S.flags), clues: Object.keys(S.clues), ending: S.ending || (MIS() >= 2 ? MOD().ending() : G.ending()), trust: S.trust, crowd: S.crowd, bond: S.bond, picked: Object.assign({}, S.picked), tm: S.tm }; }
@@ -2282,8 +2292,395 @@ function copyText(t) {
 /* ---------------- wiring ---------------- */
 function titleSub() {
   const n = Object.keys(MODS).length + 1, el = document.querySelector('.tsub'); if (!el) return;
-  el.textContent = n >= 8 ? 'A campaign in eight missions' : 'A campaign in eight missions \u00b7 Missions 1\u2013' + n + ' playable';
+  el.textContent = n >= 8 ? 'An Academy to explore, and a campaign in eight missions' : 'A campaign in eight missions \u00b7 Missions 1\u2013' + n + ' playable';
 }
+/* ---------------- Lantern Academy (v0.7.0) ----------------
+   Its own save slot (AKEY). A state is a normal game state with academy: true, mission 9 and an `ac` record:
+   ac.skills[skill][stage] (show, guide, practice, apply), ac.cards[id] (time earned), ac.cardOrder, ac.benches[id]
+   (index of the next step to do), ac.started. The campaign save is only ever read here (for the Lantern's pieces). */
+const AC_STAGES = ['show', 'guide', 'practice', 'apply'];
+const AC_STAGE_NAMES = { show: 'Shown', guide: 'Guided', practice: 'Practised', apply: 'Applied' };
+function acNew() { return { skills: {}, cards: {}, cardOrder: [], benches: {}, started: false }; }
+function academyOk(s) {
+  if (!isObj(s) || s.v !== 1 || s.academy !== true || s.map !== 'academy' || typeof s.x !== 'number' || typeof s.y !== 'number' || !isObj(s.flags) || !isObj(s.ac)) return false;
+  const a = s.ac; if (!isObj(a.skills) || !isObj(a.cards) || !Array.isArray(a.cardOrder) || !isObj(a.benches)) return false;
+  return a.cardOrder.every((c) => typeof c === 'string' && ACADEMY.CARDS.some((k) => k.id === c));
+}
+function loadAcademy() { if (restoreBlocked) return null; const a = lsGet(AKEY); return academyOk(a) ? a : null; }
+function acState() { return S && S.academy ? S.ac : null; }
+function acEarn(card, skill, stage) {
+  const a = acState(); if (!a) return;
+  if (skill) { a.skills[skill] = a.skills[skill] || {}; a.skills[skill][stage] = true; }
+  if (card && !a.cards[card]) {
+    a.cards[card] = Date.now(); a.cardOrder.push(card);
+    const c = ACADEMY.CARDS.find((k) => k.id === card);
+    if (c) { SFX.clue(); slamCard('New card', c.name); toast('Card added to your album: ' + c.name + '.', 'clue'); }
+  }
+  save();
+}
+function slamCard(kind, name) {
+  const el = $('#slam'); if (!el) return; const k = el.querySelector('.slam-k'); if (k) k.textContent = kind; $('#slamName').textContent = name;
+  el.className = ''; void el.offsetWidth; el.className = 'on'; setTimeout(() => { el.className = ''; }, 1100);
+}
+function acBenchDone(id) { const a = acState(); if (!a) return false; for (const W of Object.values(ACADEMY.WORKSHOPS)) for (const b of W.benches) if (b.id === id) return (a.benches[id] || 0) >= b.steps.length; return false; }
+function acWorkshopDone(wid) { const W = ACADEMY.WORKSHOPS[wid]; return !!W && W.benches.every((b) => acBenchDone(b.id)); }
+/* the Lantern's pieces: one per finished campaign mission, read from the campaign save, never written */
+let acPiecesCache = null;
+function acPieces() {
+  const sv = loadSave(), out = [];
+  for (let n = 1; n <= 8; n++) out.push(!!(sv && ((sv.history && sv.history['m' + n]) || ((sv.mission || 1) === n && sv.done))));
+  acPiecesCache = out; return out;
+}
+Object.assign(G, {
+  acHas: (id) => { const a = acState(); return !!(a && a.cards[id]); },
+  acDone: (id) => (ACADEMY.WORKSHOPS[id] ? acWorkshopDone(id) : acBenchDone(id)),
+  acEarn: (card, skill, stage) => acEarn(card, skill, stage),
+  acWorkshop: (id) => { pendingAfter = null; setTimeout(() => openWorkshop(id), 0); },
+  acMap: () => { pendingAfter = () => openAcademyMap(); },
+  acGate: () => { setTimeout(() => openGate(), 0); },
+});
+
+/* entering: from the title. A new student gives a name (the campaign's name is offered), sees two intro pages, and
+   arrives in the square with Oren. */
+const ACADEMY_INTRO = [
+  'Since the fire, the Academy of Aster has stood half empty. Oren has an idea: rebuild it as a place where anyone can come to argue, puzzle and ask questions.',
+  'Some halls are open already. Wander, talk to people, try the workshops. When you are ready for a real adventure, the Adventure Gate leads to Lowmarket, where the wells have gone bad.',
+];
+function startAcademy() {
+  const ex = loadAcademy();
+  if (ex) { enterAcademy(ex); return; }
+  const sv = loadSave(), nm0 = sv && sv.name ? sv.name : 'Ari';
+  const h = '<h2>Lantern Academy</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="' + esc(nm0) + '" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Enter the Academy</button></div>' +
+    '<p class="sub small">The Academy keeps its own progress. Your story campaign is not changed.</p>';
+  openModal(h, 'name');
+  const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  const go = () => {
+    const nm = cleanName(inp.value); modalOnClose = null; closeModal();
+    const st = newState(nm); const [sx, sy] = ACADEMY.start;
+    Object.assign(st, { academy: true, mission: 9, map: 'academy', x: sx * T + 16, y: sy * T + 26, dir: 'u', flags: { introDone: true }, ac: acNew() });
+    S = st; save();
+    startIntro(ACADEMY_INTRO, 'Walk into the square');
+  };
+  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+function enterAcademy(st) {
+  S = st; delete S.resume; acPieces(); enterWorld();
+  if (!S.ac.started) { S.ac.started = true; save(); setTimeout(() => { if (!D && !modalOpen()) startDialog('ac.start'); }, 450); }
+}
+/* the campaign's intro ends in finishIntro(); for the Academy the same intro screen ends in the square */
+function acAfterIntro() { if (S && S.academy) { enterAcademy(S); return true; } return false; }
+
+/* ---------- the album: cards, skills and the Lantern ---------- */
+function openAlbum() {
+  const a = acState(); if (!a) return;
+  const cards = ACADEMY.CARDS.map((c) => {
+    const got = !!a.cards[c.id];
+    return '<li class="accard' + (got ? ' got' : '') + '"><div class="ack">' + esc(got ? c.kind : '?') + '</div><b>' + esc(got ? c.name : (c.hidden ? 'A hidden card' : c.name)) + '</b>' +
+      (got ? '<p>' + esc(c.text) + '</p><p class="actool"><span>Use it:</span> ' + esc(c.tool) + '</p>' : '<p class="achow">' + esc(c.how) + '</p>') + '</li>';
+  }).join('');
+  const sk = Object.entries(ACADEMY.SKILLS).filter(([, v]) => !v.later).map(([id, v]) => {
+    const st = a.skills[id] || {};
+    return '<li><b>' + esc(v.name) + '</b> <span class="sub small">' + esc(v.where) + '</span><span class="acstages">' +
+      AC_STAGES.map((g) => '<i class="' + (st[g] ? 'on' : '') + '" aria-label="' + AC_STAGE_NAMES[g] + (st[g] ? ': done' : ': not yet') + '">' + AC_STAGE_NAMES[g] + '</i>').join('') + '</span></li>';
+  }).join('');
+  const n = a.cardOrder.length;
+  openModal('<h2>Your album</h2><p class="sub">' + n + ' of ' + ACADEMY.CARDS.length + ' cards. Cards are tools: each one says how to use it.</p><ul class="acalbum">' + cards + '</ul>' +
+    '<h3>Skills</h3><p class="sub small">Each skill is taught in four steps: shown, guided, practised, then applied on your own.</p><ul class="acskills">' + sk + '</ul>' + lanternHtml(), 'album');
+}
+function lanternHtml() {
+  const p = acPiecesCache || acPieces(), n = p.filter(Boolean).length;
+  return '<h3>The Lantern of the Eight Adventures</h3><p class="sub small">Each adventure in the story campaign you finish lights one piece. ' + n + ' of 8 lit.</p><div class="aclantern" role="img" aria-label="' + n + ' of 8 lantern pieces lit">' +
+    p.map((on, i) => '<span class="' + (on ? 'on' : '') + '" title="Adventure ' + (i + 1) + '"></span>').join('') + '</div>';
+}
+
+/* ---------- the map: every place, one tap to go there ---------- */
+const AC_PLACES = [
+  { id: 'fountain', name: 'The square and fountain', at: [14, 13] },
+  { id: 'socrates', name: 'Socrates’ Square', at: [5, 12], note: 'Socrates and Dion' },
+  { id: 'argdoor', name: 'The Argument Workshop', at: [6, 7], note: 'Mira’s four benches' },
+  { id: 'dedoor', name: 'The Deduction Hall', at: [23, 7], note: 'Imani’s seating puzzles' },
+  { id: 'gate', name: 'The Adventure Gate', at: [14, 19], note: 'the story campaign' },
+  { id: 'forge', name: 'The Symbolic Logic Forge', at: [26, 14], later: true },
+  { id: 'lab', name: 'The Evidence Laboratory', at: [26, 20], later: true },
+  { id: 'garden', name: 'The Paradox Garden', at: [5, 14], later: true },
+];
+function openAcademyMap() {
+  openModal('<h2>Map of the Academy</h2><p class="sub">Tap a place to go straight there.</p><div class="opts">' +
+    AC_PLACES.map((p) => '<button class="choice" data-go="' + p.id + '"><b>' + esc(p.name) + '</b>' + (p.later ? '<small>Opening later. You can visit the door.</small>' : p.note ? '<small>' + esc(p.note) + '</small>' : '') + '</button>').join('') + '</div>', 'acmap');
+  document.querySelectorAll('#modalBody [data-go]').forEach((b) => b.onclick = () => {
+    const p = AC_PLACES.find((x) => x.id === b.dataset.go); modalOnClose = null; closeModal();
+    path = null; S.x = p.at[0] * T + 16; S.y = p.at[1] * T + 26; S.dir = 'u'; trail.length = 0; occDirty = true; save(); announce('You walk to ' + p.name + '.');
+  });
+}
+
+/* ---------- the Adventure Gate: the Lantern, what each adventure draws on, and the way into the campaign ---------- */
+function openGate() {
+  const a = acState(); if (!a) return; acPieces();
+  const sv = loadSave();
+  const rows = ACADEMY.ADVENTURES.map((ad) => {
+    const lit = acPiecesCache[ad.n - 1];
+    const sk = ad.skills.map((id) => { const k = ACADEMY.SKILLS[id], ok = !!(a.skills[id] && a.skills[id].apply); return '<span class="acsk' + (ok ? ' on' : '') + (k.later ? ' later' : '') + '">' + esc(k.name) + (ok ? ' ✓' : k.later ? ' (later)' : '') + '</span>'; }).join(' ');
+    return '<li><b>' + ad.n + '. ' + esc(ad.name) + '</b>' + (lit ? ' <span class="acdone">piece lit</span>' : '') + '<div>' + sk + '</div></li>';
+  }).join('');
+  const go = sv ? '<button class="btn primary" id="gateGo">Continue the story campaign<small>' + esc(misLabel(sv.mission || 1)) + '</small></button>' : '<button class="btn primary" id="gateNew">Begin the story campaign</button>';
+  openModal('<h2>The Adventure Gate</h2><p class="sub">Beyond the gate is the story of Lowmarket. Each adventure draws on skills from the Academy. For now this is advice: every adventure stays open to you.</p>' +
+    '<div class="row btns">' + go + '<button class="btn" id="gateStay">Stay in the Academy</button></div>' + lanternHtml() + '<h3>What each adventure draws on</h3><ul class="acadv">' + rows + '</ul>', 'gate');
+  $('#gateStay').onclick = () => { modalOnClose = null; closeModal(); };
+  const leave = (then) => { if (!save(true)) return; modalOnClose = null; closeModal(); dropDialog(); S = null; then(); };
+  if ($('#gateGo')) $('#gateGo').onclick = () => leave(() => resumeSaved(loadSave()));
+  if ($('#gateNew')) $('#gateNew').onclick = () => leave(() => { showTitle(); newGame(); });
+}
+
+/* ---------- workshops ---------- */
+let WS = null;   // the open workshop: { wid, bench, step, ... }
+function hostFace(sp) {
+  const c = document.createElement('canvas'); c.width = 88; c.height = 88; c.className = 'achost'; c.setAttribute('aria-hidden', 'true');
+  const lk = LOOKS[sp]; if (!lk) return c; const g = c.getContext('2d'), k = c.width / 33; g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2 + 24 * k);
+  personDraw(g, 0, 0, Object.assign({}, lk, { kid: false }), 'd', { key: 'f', step: 0, bob: 0, blink: false }, 1); return c;
+}
+function openWorkshop(wid) {
+  const W = ACADEMY.WORKSHOPS[wid]; if (!W || !acState()) return;
+  WS = { wid }; SFX.door();
+  const a = acState();
+  const list = W.benches.map((b, i) => {
+    const done = acBenchDone(b.id), at = a.benches[b.id] || 0;
+    return '<button class="choice acbench' + (done ? ' done' : '') + '" data-b="' + i + '"><b>' + esc(b.title) + '</b><small>' + (done ? 'Done. Card: ' + esc((ACADEMY.CARDS.find((c) => c.id === b.card) || {}).name || '') + '. Do it again any time.' : at ? 'Step ' + (at + 1) + ' of ' + b.steps.length + ': carry on where you left off' : b.steps.length + ' steps') + '</small></button>';
+  }).join('');
+  openModal('<div class="achead"></div><h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.welcome) + '</p><div class="opts">' + list + '</div><div class="row btns"><button class="btn" id="wsLeave">Leave the ' + (wid === 'argument' ? 'Workshop' : 'Hall') + '</button></div>', 'workshop');
+  $('#modalBody .achead').appendChild(hostFace(W.host));
+  document.querySelectorAll('#modalBody .acbench').forEach((b) => b.onclick = () => { const bench = W.benches[+b.dataset.b]; const at = acBenchDone(bench.id) ? 0 : (a.benches[bench.id] || 0); runStep(wid, bench, at); });
+  $('#wsLeave').onclick = () => { WS = null; modalOnClose = null; closeModal(); };
+  modalOnClose = () => { WS = null; };
+}
+function stageOf(st, i) { return i === 0 ? 'show' : st.apply ? 'apply' : st.guided ? 'guide' : 'practice'; }
+function stepDone(wid, bench, i) {
+  const a = acState(), st = bench.steps[i];
+  acEarn(null, bench.skill, stageOf(st, i));
+  if ((a.benches[bench.id] || 0) < i + 1) a.benches[bench.id] = i + 1;
+  if (i + 1 >= bench.steps.length) { a.benches[bench.id] = bench.steps.length; save(); return finishBench(wid, bench); }
+  save(); runStep(wid, bench, i + 1);
+}
+function finishBench(wid, bench) {
+  const W = ACADEMY.WORKSHOPS[wid], c = ACADEMY.CARDS.find((k) => k.id === bench.card);
+  openModal('<div class="achead"></div><h2>' + esc(bench.title) + ': done</h2><p class="sub">You saw it shown, did it with help, practised it, and then used it on a new problem on your own.</p>' +
+    (c ? '<div class="accard got big"><div class="ack">' + esc(c.kind) + '</div><b>' + esc(c.name) + '</b><p>' + esc(c.text) + '</p><p class="actool"><span>Use it:</span> ' + esc(c.tool) + '</p></div>' : '') +
+    '<div class="row btns"><button class="btn primary" id="wsBack">Back to the ' + esc(W.title.replace(/^The /, '')) + '</button></div>', 'workshop');
+  $('#modalBody .achead').appendChild(hostFace(W.host));
+  if (c) acEarn(c.id);
+  $('#wsBack').onclick = () => openWorkshop(wid);
+}
+function stepShell(wid, bench, i, body) {
+  const W = ACADEMY.WORKSHOPS[wid], st = bench.steps[i], stage = stageOf(st, i);
+  const dots = bench.steps.map((s2, j) => '<i class="' + (j < i ? 'done' : j === i ? 'now' : '') + '" aria-hidden="true"></i>').join('');
+  openModal('<div class="achead"></div><p class="acstage"><span>' + esc(bench.title) + '</span> · ' + esc({ show: 'Watch', guide: 'With help', practice: 'Practise', apply: 'On your own' }[stage]) + ' · step ' + (i + 1) + ' of ' + bench.steps.length + '</p><div class="acdots">' + dots + '</div>' +
+    '<p class="achostline">' + esc(st.t) + '</p>' + body + '<p class="pmsg" id="wsMsg" role="status" hidden></p><div class="row btns" id="wsBtns"></div>', 'workshop');
+  $('#modalBody .achead').appendChild(hostFace(W.host));
+  const btns = $('#wsBtns');
+  const out = document.createElement('button'); out.className = 'btn'; out.textContent = 'Leave this bench'; out.onclick = () => openWorkshop(wid); btns.appendChild(out);
+  return btns;
+}
+function wsMsg(ok, t) { const m = $('#wsMsg'); m.hidden = false; m.className = 'pmsg ' + (ok ? 'good' : 'bad'); m.textContent = t; announce(t); if (ok) SFX.good(); else SFX.wrong(); }
+function primaryBtn(btns, label, fn, id) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = label; if (id) b.id = id; b.onclick = fn; btns.insertBefore(b, btns.firstChild); if (!isTouch) b.focus({ preventScroll: true }); return b; }
+function runStep(wid, bench, i) {
+  WS = { wid, bench: bench.id, step: i };
+  const st = bench.steps[i];
+  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid })[st.kind](wid, bench, i, st);
+}
+const ROLE_NAMES = { premise: 'Premise', conclusion: 'Conclusion', neither: 'Neither' };
+function sentenceHtml(sents, roles, opts) {
+  return '<div class="premises acsents">' + sents.map((x, j) => {
+    const r = roles[j];
+    return opts && opts.buttons ? '<button class="acsent' + (r ? ' r-' + r : '') + '" data-j="' + j + '"' + (x.given ? ' disabled' : '') + '><span class="acrole">' + (r ? ROLE_NAMES[r] : 'Tap to mark') + '</span>' + esc(x.t) + '</button>'
+      : '<p class="acsent' + (r ? ' r-' + r : '') + '"><span class="acrole">' + (r ? ROLE_NAMES[r] : '') + '</span>' + esc(x.t) + '</p>';
+  }).join('') + '</div>';
+}
+function stepShow(wid, bench, i, st) {
+  let f = 0;
+  const draw = () => {
+    let body = '';
+    if (st.sentences) { const roles = st.sentences.map((x) => (f >= 1 && x.role === 'premise') || x.role === 'conclusion' ? x.role : null); if (f === 0) roles.forEach((r, j) => { if (st.sentences[j].role !== 'conclusion') roles[j] = null; }); body += sentenceHtml(st.sentences, roles); }
+    body += '<p class="acframe">' + esc(st.frames[f]) + '</p>';
+    const btns = stepShell(wid, bench, i, body); announce(st.frames[f]);
+    if (f + 1 < st.frames.length) primaryBtn(btns, 'Next', () => { f++; draw(); }, 'wsNext');
+    else primaryBtn(btns, 'Got it', () => stepDone(wid, bench, i), 'wsNext');
+  };
+  draw();
+}
+function stepTag(wid, bench, i, st) {
+  const roles = st.sentences.map((x) => (x.given ? x.role : null)), cycle = st.sentences.some((x) => x.role === 'neither') ? ['premise', 'conclusion', 'neither'] : ['premise', 'conclusion'];
+  const btns = stepShell(wid, bench, i, sentenceHtml(st.sentences, roles, { buttons: true }) + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : ''));
+  const wire = () => document.querySelectorAll('#modalBody .acsent').forEach((b) => b.onclick = () => {
+    const j = +b.dataset.j, cur = roles[j]; roles[j] = cycle[(cycle.indexOf(cur) + 1) % cycle.length];
+    b.className = 'acsent r-' + roles[j]; b.querySelector('.acrole').textContent = ROLE_NAMES[roles[j]]; b.setAttribute('aria-label', ROLE_NAMES[roles[j]] + ': ' + st.sentences[j].t);
+  });
+  document.querySelectorAll('#modalBody .acsent').forEach((b) => b.setAttribute('aria-label', (roles[+b.dataset.j] ? ROLE_NAMES[roles[+b.dataset.j]] : 'Not marked') + ': ' + st.sentences[+b.dataset.j].t + '. Tap to change.'));
+  wire();
+  let tries = 0;
+  primaryBtn(btns, 'Check', () => {
+    if (roles.some((r) => !r)) return wsMsg(false, 'Mark every sentence first.');
+    const wrong = st.sentences.findIndex((x, j) => x.role !== roles[j]);
+    if (wrong < 0) { wsMsg(true, 'Right: “' + st.sentences.find((x) => x.role === 'conclusion').t + '” is the conclusion; the others ' + (cycle.length === 3 ? 'are its premises, or just a remark.' : 'are its premises.')); swapToNext(wid, bench, i); return; }
+    tries++; wsMsg(false, 'Not quite: look again at “' + st.sentences[wrong].t + '”.' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+  }, 'wsCheck');
+}
+function swapToNext(wid, bench, i) {
+  const c = $('#wsCheck'); if (c) c.remove();
+  document.querySelectorAll('#modalBody .acsent, #modalBody .choice, #modalBody .acv').forEach((b) => { b.disabled = true; });
+  primaryBtn($('#wsBtns'), i + 1 >= bench.steps.length ? 'Finish' : 'Next', () => stepDone(wid, bench, i), 'wsNext');
+}
+/* one right answer among options, graded by the step's own rule: a counterexample test, a model check, or the authored strawman verdict */
+function optionRight(st, o) {
+  if (st.kind === 'counter') return ACL.isCounter(st.claim, o.v);
+  if (st.kind === 'world') return ACL.breaksArgument(st.terms, st.f.p, st.f.c, o.people);
+  return !!o.ok;
+}
+function stepPick(wid, bench, i, st) {
+  const arg = st.premises ? '<div class="premises">' + st.premises.map((p, j) => '<p><b>' + (j + 1) + '.</b> ' + esc(p) + '</p>').join('') + '<p class="concl"><b>So:</b> ' + esc(st.conclusion) + '</p></div>' : '';
+  const btns = stepShell(wid, bench, i, arg + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : '') + '<div class="opts">' + st.options.map((o, j) => '<button class="choice" data-o="' + j + '">' + esc(o.t) + '</button>').join('') + '</div>');
+  let tries = 0;
+  document.querySelectorAll('#modalBody .choice[data-o]').forEach((b) => b.onclick = () => {
+    const o = st.options[+b.dataset.o];
+    if (optionRight(st, o)) { b.classList.add('right'); wsMsg(true, o.why); swapToNext(wid, bench, i); return; }
+    tries++; b.disabled = true; b.classList.add('tried'); wsMsg(false, o.why + (tries >= 2 && !st.guided ? ' ' + st.hint : ''));
+  });
+  void btns;
+}
+function stepValid(wid, bench, i, st) {
+  const ans = st.items.map(() => null);
+  const body = (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : '') + st.items.map((it, j) => '<div class="acvitem"><div class="premises">' + it.premises.map((p, k) => '<p><b>' + (k + 1) + '.</b> ' + esc(p) + '</p>').join('') + '<p class="concl"><b>So:</b> ' + esc(it.conclusion) + '</p></div>' +
+    '<div class="acvbtns" role="group" aria-label="Argument ' + (j + 1) + '"><button class="acv" data-j="' + j + '" data-a="1" aria-pressed="false">Must be true</button><button class="acv" data-j="' + j + '" data-a="0" aria-pressed="false">Doesn’t have to be</button></div><p class="sub small acvwhy" id="acvw' + j + '" hidden></p></div>').join('');
+  const btns = stepShell(wid, bench, i, '<p class="lask">If the premises were true, would the conclusion have to be true?</p>' + body);
+  document.querySelectorAll('#modalBody .acv').forEach((b) => b.onclick = () => {
+    const j = +b.dataset.j; ans[j] = b.dataset.a === '1';
+    document.querySelectorAll('#modalBody .acv[data-j="' + j + '"]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+  });
+  primaryBtn(btns, 'Check', () => {
+    if (ans.some((x) => x === null)) return wsMsg(false, 'Answer each one first.');
+    let bad = 0;
+    st.items.forEach((it, j) => {
+      const valid = LOGIC.valid(it.terms, it.f.p, it.f.c);
+      const w = $('#acvw' + j); w.hidden = false;
+      if (ans[j] === valid) { w.textContent = '✓ ' + it.why; w.className = 'sub small acvwhy good'; }
+      else { bad++; w.textContent = 'Look again at this one.' + (st.guided ? ' Could the premises be true and the conclusion false?' : ''); w.className = 'sub small acvwhy bad'; }
+    });
+    if (!bad) { wsMsg(true, 'All right. Valid means the steps hold; it says nothing yet about whether the premises are true.'); swapToNext(wid, bench, i); }
+    else wsMsg(false, bad === 1 ? 'One of them isn’t right yet.' : bad + ' of them aren’t right yet.');
+  }, 'wsCheck');
+}
+
+/* ---------- the seating grid: rows are people, columns are seats. A cell is open, crossed out, or the person's seat. ----------
+   Demonstrations draw ACL.possible after each clue. Practice is checked against ACL.possible (exact deduction) or, when the
+   step asks for a solution, against ACL.arrangementOk: never against a stored answer. */
+function gridHtml(pz, cells, upto, opts) {
+  const n = pz.people.length, live = !!(opts && opts.live);
+  const clues = '<ol class="acclues">' + pz.clues.map((c, j) => '<li class="' + (j < upto ? 'used' : '') + '">' + esc(c.t) + '</li>').join('') + '</ol>';
+  let t = '<div class="acgridwrap"><table class="acgrid" role="grid" aria-label="Seating grid: rows are people, columns are seats 1 to ' + n + '"><thead><tr><th scope="col"><span class="sr-only">Person</span></th>';
+  for (let s = 1; s <= n; s++) t += '<th scope="col">Seat ' + s + '</th>';
+  t += '</tr></thead><tbody>';
+  pz.people.forEach((p, r) => {
+    t += '<tr><th scope="row">' + esc(p) + '</th>';
+    for (let s = 1; s <= n; s++) {
+      const v = cells[p][s], sym = v === 'x' ? '✕' : v === 'o' ? '●' : '', lab = p + ', seat ' + s + ': ' + (v === 'x' ? 'ruled out' : v === 'o' ? 'sits here' : 'still possible');
+      t += '<td>' + (live ? '<button class="acc ' + (v || '') + '" data-p="' + esc(p) + '" data-s="' + s + '" data-r="' + r + '" aria-label="' + esc(lab) + '">' + sym + '</button>' : '<span class="acc ' + (v || '') + '" role="img" aria-label="' + esc(lab) + '">' + sym + '</span>') + '</td>';
+    }
+    t += '</tr>';
+  });
+  return clues + t + '</tbody></table></div>';
+}
+/* cells from the exact possibilities: a person with one seat left is placed there */
+function cellsFrom(pz, poss) {
+  const c = {}; for (const p of pz.people) { c[p] = {}; for (let s = 1; s <= pz.people.length; s++) c[p][s] = poss[p].includes(s) ? (poss[p].length === 1 ? 'o' : '') : 'x'; } return c;
+}
+function stepDemo(wid, bench, i, st) {
+  let k = 0;
+  const draw = () => {
+    const poss = ACL.possible(st.puzzle, k + 1);
+    const btns = stepShell(wid, bench, i, gridHtml(st.puzzle, cellsFrom(st.puzzle, poss), k + 1) + '<p class="acframe">' + esc(st.narration[k]) + '</p>');
+    announce(st.narration[k]);
+    if (k + 1 < st.narration.length) primaryBtn(btns, 'Next clue', () => { k++; draw(); }, 'wsNext');
+    else primaryBtn(btns, 'Got it', () => stepDone(wid, bench, i), 'wsNext');
+  };
+  draw();
+}
+function stepPuzzle(bench, i) { for (let j = i; j >= 0; j--) { const p = bench.steps[j].puzzle; if (p && p !== 'same') return p; } return null; }
+function stepGrid(wid, bench, i, st) {
+  const pz = stepPuzzle(bench, i), n = pz.people.length;
+  const cells = st.given ? cellsFrom(pz, ACL.possible(pz, st.given)) : cellsFrom(pz, Object.fromEntries(pz.people.map((p) => [p, pz.people.map((_, j) => j + 1)])));
+  const locked = {}; if (st.given) for (const p of pz.people) for (let s = 1; s <= n; s++) if (cells[p][s]) locked[p + s] = true;
+  const btns = stepShell(wid, bench, i, gridHtml(pz, cells, st.given || 0, { live: true }) + '<p class="sub small achint">Tap a cell once to cross it out, twice to seat the person there, a third time to clear it.' + (st.given ? ' Cells already filled from the clues used so far stay as they are.' : '') + ' Arrow keys move between cells.</p>' + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : ''));
+  const label = (p, s) => p + ', seat ' + s + ': ' + (cells[p][s] === 'x' ? 'ruled out' : cells[p][s] === 'o' ? 'sits here' : 'still possible');
+  document.querySelectorAll('#modalBody .acc').forEach((b) => {
+    const p = b.dataset.p, s = +b.dataset.s;
+    if (locked[p + s]) { b.disabled = true; b.classList.add('given'); }
+    b.onclick = () => { const v = cells[p][s]; cells[p][s] = v === '' ? 'x' : v === 'x' ? 'o' : ''; b.className = 'acc ' + cells[p][s]; b.textContent = cells[p][s] === 'x' ? '✕' : cells[p][s] === 'o' ? '●' : ''; b.setAttribute('aria-label', label(p, s)); SFX.blip(); };
+    b.onkeydown = (e) => {
+      const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key]; if (!d) return; e.preventDefault();
+      let r = +b.dataset.r, c = s;
+      for (let tries = 0; tries < 30; tries++) { r = (r + d[0] + n) % n; c = ((c - 1 + d[1] + n) % n) + 1; const nb = document.querySelector('#modalBody .acc[data-r="' + r + '"][data-s="' + c + '"]'); if (nb && !nb.disabled) { nb.focus(); return; } if (!d[0] && false) break; }
+    };
+  });
+  let tries = 0;
+  primaryBtn(btns, 'Check', () => {
+    if (st.solve) {
+      const pos = {}; let bad = '';
+      for (const p of pz.people) { const seats = []; for (let s = 1; s <= n; s++) if (cells[p][s] === 'o') seats.push(s); if (seats.length !== 1) { bad = bad || p; continue; } pos[p] = seats[0]; }
+      if (bad) return wsMsg(false, 'Seat everyone first: tap a cell twice to seat a person. ' + bad + ' has ' + (Object.values(cells[bad]).filter((v) => v === 'o').length ? 'more than one seat.' : 'no seat yet.'));
+      if (new Set(Object.values(pos)).size !== n) return wsMsg(false, 'Two people are in the same seat.');
+      if (ACL.arrangementOk(pz, pos)) { wsMsg(true, 'Every clue holds, and because each step followed from the clues, this is the only arrangement that works. Solved.'); swapToNext(wid, bench, i); return; }
+      tries++;
+      const broken = pz.clues.find((c) => !ACL.seatOk(c, pos, n));
+      return wsMsg(false, 'Not yet: this breaks a clue: “' + broken.t + '”' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+    }
+    const poss = ACL.possible(pz, st.target);
+    let wrongX = null, missing = null;
+    for (const p of pz.people) for (let s = 1; s <= n; s++) {
+      const ok = poss[p].includes(s);
+      if (ok && cells[p][s] === 'x' && !wrongX) wrongX = [p, s];
+      if (!ok && cells[p][s] !== 'x' && !missing) missing = [p, s];
+    }
+    if (!wrongX && !missing) { wsMsg(true, 'Exactly right: the clues so far rule out those seats and no others.'); swapToNext(wid, bench, i); return; }
+    tries++;
+    if (wrongX) return wsMsg(false, 'Careful: the clues don’t rule out ' + wrongX[0] + ' in seat ' + wrongX[1] + ' yet.' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+    wsMsg(false, 'There’s still a seat the clues rule out. ' + (tries >= 2 || st.guided ? st.hint : 'Look at the clue you’re using now.'));
+  }, 'wsCheck');
+}
+
+/* ---------- drawing the Academy's own props ---------- */
+function drawAcademyEnt(g, e, px, py, t) {
+  if (e.kind === 'portal') {
+    if (e.id === 'gate') {
+      shadowAt(g, px + 16, py + 30, 22, 4);
+      rr(g, px - 14, py - 14, 8, 44, 2.5, '#8d857a'); rr(g, px + 38, py - 14, 8, 44, 2.5, '#8d857a');
+      g.strokeStyle = '#8d857a'; g.lineWidth = 7; g.beginPath(); g.arc(px + 16, py - 10, 26, Math.PI, 0); g.stroke(); g.strokeStyle = PROP_OL; g.lineWidth = 1; g.beginPath(); g.arc(px + 16, py - 10, 29.5, Math.PI, 0); g.stroke();
+      const gl = 0.35 + (SET.reduced ? 0 : Math.sin(t * 2) * 0.12); const gr = g.createRadialGradient(px + 16, py + 6, 2, px + 16, py + 6, 30);
+      gr.addColorStop(0, 'rgba(255,214,140,' + gl.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gr; g.fillRect(px - 8, py - 30, 48, 62);
+      return true;
+    }
+    const gl = 0.25 + (SET.reduced ? 0 : Math.sin(t * 2.2 + px) * 0.08);
+    g.fillStyle = 'rgba(255,220,150,' + gl.toFixed(3) + ')'; g.beginPath(); g.ellipse(px + 16, py + 26, 15, 5, 0, 0, 7); g.fill();
+    return true;
+  }
+  if (e.kind === 'pedestal') {
+    shadowAt(g, px + 16, py + 29, 12, 3.5); rr(g, px + 8, py + 12, 16, 16, 2.5, '#9a9184'); rr(g, px + 5, py + 9, 22, 5, 2, '#b0a796');
+    const lit = (acPiecesCache || []).filter(Boolean).length;
+    for (let k = 0; k < 8; k++) { const a = -Math.PI / 2 + k * Math.PI / 4; g.fillStyle = k < lit ? '#ffd27a' : 'rgba(80,70,60,.55)'; g.beginPath(); g.arc(px + 16 + Math.cos(a) * 6, py + 1 + Math.sin(a) * 6, 1.8, 0, 7); g.fill(); }
+    rr(g, px + 13, py - 3, 6, 9, 2, '#b8893f'); g.fillStyle = 'rgba(255,220,150,' + (0.25 + lit * 0.08).toFixed(3) + ')'; g.beginPath(); g.arc(px + 16, py + 1, 4, 0, 7); g.fill();
+    return true;
+  }
+  if (e.kind === 'sign' && e.label) {
+    shadowAt(g, px + 16, py + 29, 12, 3.5); rr(g, px + 14, py + 10, 4, 19, 1.2, '#5b4632', 0.8);
+    rr(g, px - 2, py + 1, 36, 13, 2.5, '#2f2620'); g.fillStyle = '#d6c193'; g.font = 'bold 6px Georgia'; g.textAlign = 'center'; g.fillText(e.label, px + 16, py + 10);
+    return true;
+  }
+  if (e.kind === 'chalk') {
+    const a = revealed(e); if (a <= 0) return true;
+    g.globalAlpha = a; g.fillStyle = 'rgba(244,240,230,.9)'; g.font = 'italic 6px Georgia'; g.textAlign = 'center';
+    g.fillText('THIS SENTENCE', px + 16, py + 12); g.fillText('IS FALSE', px + 16, py + 20); g.globalAlpha = 1;
+    return true;
+  }
+  return false;
+}
+
 function wire() {
   window.addEventListener('keydown', (e) => {
     ac();
@@ -2318,7 +2715,9 @@ function wire() {
   });
   $('#talkBtn').onclick = () => { ac(); interact(); };
   $('#lanternBtn').onclick = () => { ac(); toggleLantern(); };
-  $('#journalBtn').onclick = () => openJournal();
+  $('#journalBtn').onclick = () => (S && S.academy ? openAlbum() : openJournal());
+  { const mb = $('#mapBtn'); if (mb) mb.onclick = () => { if (S && S.academy && !busy()) openAcademyMap(); }; }
+  { const ab = $('#academyBtn'); if (ab) ab.onclick = () => { ac(); startAcademy(); }; }
   $('#menuBtn').onclick = () => openSettings();
   $('#modalClose').onclick = closeModal;
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
@@ -2360,7 +2759,7 @@ function wire() {
   $('#settingsBtn').onclick = () => openSettings();
   $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
   $('#introNext').onclick = introNext;
-  $('#introSkip').onclick = enterWorld;
+  $('#introSkip').onclick = introDone;
 }
 
 /* ---------------- loop ---------------- */
@@ -2400,6 +2799,11 @@ window.__LR = {
   face(sp) { const d = $('#dlg'); d.classList.add('open'); drawFace(sp); },
   pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
+  /* v0.7.0 Academy (tests only): the open workshop step, its puzzle, and how the page grades each option */
+  ws() { return WS ? Object.assign({}, WS) : null; },
+  acStep() { if (!WS || WS.bench == null) return null; const b = ACADEMY.WORKSHOPS[WS.wid].benches.find((x) => x.id === WS.bench); return b.steps[WS.step]; },
+  acPuzzle() { if (!WS || WS.bench == null) return null; const b = ACADEMY.WORKSHOPS[WS.wid].benches.find((x) => x.id === WS.bench); return stepPuzzle(b, WS.step); },
+  acRight() { const s = this.acStep(); return s && s.options ? s.options.map((o) => optionRight(s, o)) : null; },
   saveFailing() { return !!(SAVEFAIL.camp || SAVEFAIL.replay); },
   saveEpisodes() { return { camp: !!SAVEFAIL.camp, replay: !!SAVEFAIL.replay, backup: !!SAVEFAIL.backup }; },
   askOren() { if (!busy() && f('introDone') && !S.hearing) interact({ id: 'oren', name: 'Oren', oren: true }); },

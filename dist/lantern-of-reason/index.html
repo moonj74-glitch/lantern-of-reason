@@ -327,6 +327,72 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
   .stats > * { margin: 0 8px 8px 0; }
 }
 #toast.bad { border-color: #c4524a; }
+
+/* ---------- v0.7.0: Lantern Academy ---------- */
+.tgroup { margin: 8px 0 -2px; font-family: var(--serif); font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; }
+.achead { float: left; margin: 0 12px 6px 0; }
+.achost { width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #4a3a28, #241b13); border: 2px solid var(--gold2); display: block; }
+.acstage { font-size: 13px; color: var(--muted); margin: 0 0 4px; } .acstage span { color: var(--gold); font-weight: 700; }
+.acdots { display: flex; gap: 6px; margin: 0 0 10px; } .acdots i { width: 10px; height: 10px; border-radius: 50%; background: #3a2e22; border: 1px solid var(--line); }
+.acdots i.done { background: var(--gold2); } .acdots i.now { background: var(--gold); box-shadow: 0 0 6px rgba(255,210,120,.6); }
+.achostline { font-family: var(--serif); font-size: calc(var(--fs) * 1); line-height: 1.45; margin: 0 0 10px; }
+.acframe { font-family: var(--serif); background: #2c231a; border-left: 3px solid var(--gold2); border-radius: 6px; padding: 10px 12px; margin: 10px 0; line-height: 1.5; clear: both; }
+.achint { color: var(--ink2); border-left: 2px solid var(--teal); padding-left: 8px; }
+.acsents { clear: both; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
+.acsent { display: block; width: 100%; text-align: left; font-family: var(--serif); font-size: calc(var(--fs) * .95); line-height: 1.4; color: #2a2018; background: #f3ead2; border: 2px solid #c9b78f; border-radius: 8px; padding: 8px 10px; margin: 0; min-height: 44px; }
+.acsent .acrole { display: block; font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #7a6a4a; margin-bottom: 2px; min-height: 1em; }
+.acsent.r-premise { border-color: #5a9ab0; background: #e4eff2; } .acsent.r-premise .acrole { color: #2f6d82; }
+.acsent.r-conclusion { border-color: #c8963e; background: #f8e7bf; } .acsent.r-conclusion .acrole { color: #8a5d14; }
+.acsent.r-neither { border-color: #a7a096; background: #ece8e1; } .acsent.r-neither .acrole { color: #5d574f; }
+button.acsent:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.acsents > * + * { margin-top: 6px; }
+.choice.right { border-color: var(--good); background: rgba(127,207,143,.12); }
+.choice.tried { opacity: .6; }
+.acvitem { margin: 0 0 14px; }
+.acvbtns { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.acv { flex: 1 1 140px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #2c231a; color: var(--ink); font-size: 15px; padding: 8px 10px; }
+.acv.on { border-color: var(--gold); background: #4a3a22; font-weight: 700; }
+.acvwhy.good { color: var(--good); } .acvwhy.bad { color: var(--bad); }
+.acclues { clear: both; margin: 4px 0 10px; padding-left: 22px; font-family: var(--serif); line-height: 1.45; }
+.acclues li { margin: 3px 0; color: var(--ink2); } .acclues li.used { color: var(--ink); } .acclues li.used::marker { color: var(--gold); font-weight: 700; }
+.acgridwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.acgrid { border-collapse: separate; border-spacing: 4px; margin: 0 auto 6px; }
+.acgrid th { font-size: 13px; color: var(--ink2); font-weight: 600; padding: 0 2px; }
+.acgrid th[scope="row"] { text-align: right; padding-right: 6px; font-size: 15px; color: var(--ink); }
+.acc { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 9px; background: #f3ead2; border: 2px solid #c9b78f; color: #2a2018; font-size: 20px; font-weight: 700; padding: 0; }
+.acc.x { background: #5a4a3a; border-color: #6d5a46; color: #f0c8b8; }
+.acc.o { background: #f8d982; border-color: var(--gold2); color: #5a3a10; }
+.acc.given { opacity: .75; }
+button.acc:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.acalbum { list-style: none; padding: 0; margin: 10px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.accard { position: relative; background: #2a2119; border: 2px dashed #4d3e2c; border-radius: 12px; padding: 10px 12px; color: var(--muted); min-height: 90px; }
+.accard b { display: block; font-family: var(--serif); font-size: 17px; color: var(--ink2); margin: 2px 0 4px; }
+.accard p { margin: 4px 0; font-size: 14px; line-height: 1.4; }
+.accard.got { border: 2px solid var(--gold2); background: linear-gradient(170deg, #3a2d1f, #241b13); color: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,.35), inset 0 0 18px rgba(224,180,90,.12); }
+.accard.got b { color: var(--gold); }
+@media (max-width: 520px) { .acalbum { grid-template-columns: 1fr; } .accard { min-height: 0; } }
+.accard.big { margin: 12px auto; max-width: 340px; animation: acpop .45s ease-out; }
+@keyframes acpop { from { transform: scale(.85) rotate(-2deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .accard.big { animation: none; } }
+body.reduced .accard.big { animation: none; }
+.ack { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+.actool { color: var(--ink2); } .actool span { font-weight: 700; color: var(--teal); }
+.achow { font-style: italic; }
+.acskills { list-style: none; padding: 0; margin: 6px 0 12px; }
+.acskills li { padding: 6px 0; border-bottom: 1px solid #3a2e22; }
+.acstages { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.acstages i { font-style: normal; font-size: 12px; border-radius: 6px; padding: 2px 7px; background: #2c231a; border: 1px solid var(--line); color: var(--muted); }
+.acstages i.on { background: #3e4f2e; border-color: var(--good); color: #dff2d6; }
+.aclantern { display: flex; gap: 6px; margin: 6px 0 12px; }
+.aclantern span { width: 26px; height: 34px; border-radius: 8px 8px 12px 12px; background: #2c231a; border: 2px solid #4d3e2c; }
+.aclantern span.on { background: radial-gradient(circle at 50% 60%, #fff4c9, #ffd27a 45%, #c8963e); border-color: var(--gold); box-shadow: 0 0 10px rgba(255,210,120,.5); }
+.acadv { list-style: none; padding: 0; margin: 6px 0 12px; }
+.acadv li { padding: 6px 0; border-bottom: 1px solid #3a2e22; }
+.acsk { display: inline-block; font-size: 12px; border-radius: 6px; padding: 2px 7px; margin: 3px 4px 0 0; background: #2c231a; border: 1px solid var(--line); color: var(--ink2); }
+.acsk.on { border-color: var(--good); color: #dff2d6; } .acsk.later { opacity: .65; }
+.acdone { font-size: 12px; color: var(--gold); }
+.acbench.done { border-color: var(--good); }
+@supports not (inset: 0) { .acdots i + i, .acvbtns > * + *, .aclantern span + span { margin-left: 6px; } }
 </style>
 </head>
 <body>
@@ -335,7 +401,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
 
   <div id="hud">
     <div class="hl"><div id="place">Lowmarket</div><div class="trust" title="How far people here trust you"><span aria-hidden="true">Trust</span><span id="trustLamps" role="img" aria-label="Trust"></span><span id="purse" hidden></span></div><div class="tags"><span id="rtag" hidden></span><span id="hintTag" hidden></span></div></div>
-    <div class="hr"><button id="journalBtn" class="hbtn">Journal</button><button id="menuBtn" class="hbtn" aria-label="Settings">&#9776;</button></div>
+    <div class="hr"><button id="mapBtn" class="hbtn" hidden>Map</button><button id="journalBtn" class="hbtn">Journal</button><button id="menuBtn" class="hbtn" aria-label="Settings">&#9776;</button></div>
   </div>
   <div id="meter"><div class="ml"><span id="meterLabel">The square with you</span><b id="meterVal">0</b><span id="meterDelta"></span></div><div class="mbar"><div id="meterFill"></div><i class="mid"></i></div><div id="meterReact"></div></div>
   <div id="prompt"></div>
@@ -382,6 +448,8 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
       <h1>Lantern of Reason</h1>
       <p class="tsub">A campaign in eight missions</p>
       <div class="tbtns">
+        <button id="academyBtn" class="btn primary">Enter Lantern Academy<small>Explore, puzzle and collect</small></button>
+        <p class="tgroup">Story Campaign</p>
         <button id="continueBtn" class="btn primary" hidden>Continue</button>
         <button id="replayBtn" class="btn" hidden>Replay a mission</button>
         <button id="newBtn" class="btn">New game</button>
@@ -389,7 +457,7 @@ body:not(.reduced) .tlantern { animation: sway 4s ease-in-out infinite; transfor
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.6.6</p>
+      <p class="tfoot">Prototype v0.7.0</p>
     </div>
   </section>
 
@@ -5178,11 +5246,399 @@ const M8 = {
 };
 MODS[8] = M8;
 
+/* Lantern Academy (v0.7.0): the explorable school around the campaign. Data and exact evaluators only; the engine
+   draws it, runs it and keeps its progress in its own save slot (lantern.academy.v1). Nothing here reads or writes the
+   campaign. Teaching order everywhere: SHOW (someone does it), GUIDE (you do it with help), PRACTICE (less help),
+   APPLY (a new problem on your own). Grading is computed, never looked up: validity by LOGIC.valid, counterexample worlds
+   by LOGIC.holds, counterexample cases by the claim's own test, seating puzzles by trying every arrangement. */
+
+/* ---------- exact helpers (tests/academy_content.js checks every authored answer against these) ---------- */
+const ACL = {
+  /* a case is a counterexample to "every X is Y" exactly when it is an X and is not a Y */
+  isCounter(claim, v) { return !!claim.if(v) && !claim.then(v); },
+  /* a world of named individuals, each with the terms that are true of them, as LOGIC's {occ, at} */
+  world(terms, people) {
+    let occ = 0; const at = {};
+    for (const [name, props] of Object.entries(people)) { let r = 0; terms.forEach((t, i) => { if (props.includes(t)) r |= 1 << i; }); occ |= 1 << r; at[name] = r; }
+    return { occ, at };
+  },
+  /* a world shows an argument invalid exactly when every premise is true in it and the conclusion is false */
+  breaksArgument(terms, premises, conclusion, people) {
+    const w = ACL.world(terms, people);
+    return premises.every((p) => LOGIC.holds(p, w, terms)) && !LOGIC.holds(conclusion, w, terms);
+  },
+  /* seating: every arrangement of the people in seats 1..n that satisfies the clues */
+  perms(a) { if (a.length <= 1) return [a.slice()]; const out = []; a.forEach((x, i) => { for (const p of ACL.perms(a.slice(0, i).concat(a.slice(i + 1)))) out.push([x].concat(p)); }); return out; },
+  seatOk(c, pos, n) {
+    const P = (x) => pos[x];
+    if (c.at) return P(c.at[0]) === c.at[1];
+    if (c.notAt) return P(c.notAt[0]) !== c.notAt[1];
+    if (c.end) return P(c.end) === 1 || P(c.end) === n;
+    if (c.notEnd) return P(c.notEnd) !== 1 && P(c.notEnd) !== n;
+    if (c.rightOf) return P(c.rightOf[0]) === P(c.rightOf[1]) + 1;          // immediately to the right
+    if (c.leftOfAny) return P(c.leftOfAny[0]) < P(c.leftOfAny[1]);        // somewhere to the left
+    if (c.nextTo) return Math.abs(P(c.nextTo[0]) - P(c.nextTo[1])) === 1;
+    if (c.notNextTo) return Math.abs(P(c.notNextTo[0]) - P(c.notNextTo[1])) !== 1;
+    throw new Error('unknown clue');
+  },
+  solutions(pz, upto) {
+    const clues = pz.clues.slice(0, upto == null ? pz.clues.length : upto), n = pz.people.length, out = [];
+    for (const order of ACL.perms(pz.people)) { const pos = {}; order.forEach((p, i) => { pos[p] = i + 1; }); if (clues.every((c) => ACL.seatOk(c, pos, n))) out.push(pos); }
+    return out;
+  },
+  /* which seats are still possible for each person after the first `upto` clues: the exact deduction grid */
+  possible(pz, upto) {
+    const sols = ACL.solutions(pz, upto), out = {};
+    for (const p of pz.people) out[p] = [...new Set(sols.map((s) => s[p]))].sort();
+    return out;
+  },
+  arrangementOk(pz, pos) {
+    const n = pz.people.length, seats = pz.people.map((p) => pos[p]);
+    if (seats.some((s) => !(s >= 1 && s <= n)) || new Set(seats).size !== n) return false;
+    return pz.clues.every((c) => ACL.seatOk(c, pos, n));
+  },
+};
+
+Object.assign(SPEAKERS, {
+  socrates: { n: 'Socrates', c: '#e6c98f' },
+  dion: { n: 'Dion', c: '#9fc3d9' },
+  mira: { n: 'Mira', c: '#e0a3c8' },
+  imani: { n: 'Imani', c: '#a6d98f' },
+});
+
+/* the imagined Socrates scene and the Academy's people. The scene's words are ours; the plaque says what is documented. */
+Object.assign(NODES, {
+  'ac.start': { sp: 'oren', t: 'So this is the Academy, or what we’re making of it. Students used to come here just to argue for the fun of it. Look around: there’s an old man in Socrates’ Square who won’t stop asking people questions.', next: 'ac.start.2' },
+  'ac.start.2': { sp: 'oren', t: 'The Argument Workshop and the Deduction Hall are open. The rest is still being built. If you ever want the story of Lowmarket and the wells, the Adventure Gate is south of the fountain.', end: true },
+
+  'ac.soc.0': { sp: 'narr', t: 'An imagined conversation, in the spirit of Plato’s dialogues. The words here are ours, not Plato’s. A barefoot old man in a plain cloak is talking with a young guard by the steps.', next: 'ac.soc.1' },
+  'ac.soc.1': { sp: 'socrates', t: 'Ah, a student. Dion was just telling me what courage is. Tell our friend, Dion.', next: 'ac.soc.2' },
+  'ac.soc.2': { sp: 'dion', t: 'Easy. Courage is never retreating. A brave guard holds the line. Always.', next: 'ac.soc.3' },
+  'ac.soc.3': { sp: 'socrates', t: 'Then help me with something. A small troop is caught on open ground. Their captain calls them back to the hill, and there they turn and hold. Did they retreat?', next: 'ac.soc.4' },
+  'ac.soc.4': { sp: 'dion', t: 'Well, yes. They fell back.', next: 'ac.soc.5' },
+  'ac.soc.5': { sp: 'socrates', t: 'And was it cowardly, to follow that order and then stand firm on the hill?', next: 'ac.soc.6' },
+  'ac.soc.6': { sp: 'dion', t: 'No... It was the brave thing. Charging into the spears below would have been foolish, not brave.', next: 'ac.soc.7' },
+  'ac.soc.7': { key: true, sp: 'socrates', t: 'So here is one case: a retreat, and yet courage. What does it do to “courage is never retreating”?',
+    ch: [
+      { id: 'breaks', t: 'One real case breaks a “never.” The rule can’t be right as it stands.', go: 'ac.soc.8',
+        why: { tone: 'good', t: 'Exactly. A claim about every case (always, never, all) is broken by a single case that fits the condition and goes against the claim. Here: a retreat that was courageous.' } },
+      { id: 'onecase', t: 'One example can’t matter against a general rule.', go: 'ac.soc.8',
+        why: { tone: 'bad', t: 'For “most” or “usually,” one case wouldn’t settle it. But “never” claims every case, so one clear exception is enough to show it’s false as stated.' } },
+      { id: 'opposite', t: 'So courage must be retreating.', go: 'ac.soc.8',
+        why: { tone: 'bad', t: 'That goes too far. The case shows “never retreating” isn’t what courage is. It doesn’t show the opposite. Some retreats are cowardly too.' } },
+    ] },
+  'ac.soc.8': { sp: 'socrates', t: 'Notice what we did. Nobody called Dion foolish. We found one case that meets the condition, a retreat, and breaks the claim, because it was brave. That is a counterexample.', next: 'ac.soc.9' },
+  'ac.soc.9': { sp: 'dion', t: 'Then what is courage?', next: 'ac.soc.10' },
+  'ac.soc.10': { sp: 'socrates', t: 'I don’t know. But now we know one thing it isn’t, which is more than we knew before. Shall we keep looking? Mira, in the Argument Workshop, can show you how arguments are built.', fx: () => G.acEarn('socrates', 'counterexample', 'show'), end: true },
+  'ac.soc.again': { sp: 'socrates', t: 'Still here? Good. Dion now says courage is “knowing when to stand and when to fall back.” I suspect we’ll find a case against that too. Go and see Mira, and come back with questions.', end: true },
+
+  'ac.plaque': { sp: 'narr', t: 'SOCRATES’ SQUARE. What is documented: Socrates lived in Athens, about 470 to 399 BCE. He wrote nothing; we know him mostly through his students Plato and Xenophon, and through the comic playwright Aristophanes. In 399 BCE an Athenian jury condemned him to death on charges of impiety and corrupting the young. Plato’s early dialogues show him asking people what courage, piety or justice is, and testing their answers with cases. In Plato’s Laches, a general defines courage as standing one’s ground, and Socrates points to soldiers who fight well while falling back.', next: 'ac.plaque.2' },
+  'ac.plaque.2': { sp: 'narr', t: 'Coming to the Square later: thinkers from other traditions who studied argument, such as the Nyāya school of classical India, the Later Mohists of ancient China, and Ibn Sīnā (Avicenna) of Persia.', end: true },
+
+  'ac.mira': { sp: 'mira', t: () => G.acDone('argument') ? 'You’ve been through every bench in the Workshop. Come back whenever you want to practise again.' : 'Welcome! The Workshop’s through that door. We take arguments apart, find what holds them up, and test them.', end: true },
+  'ac.imani': { sp: 'imani', t: () => G.acDone('deduction') ? 'You solved the hall’s bench puzzle on your own. I’ll have harder ones when the next wing opens.' : 'The Deduction Hall is a place for patient people. No guessing: every seat you fill, you can prove.', end: true },
+  'ac.forge': { sp: 'narr', t: 'THE SYMBOLIC LOGIC FORGE. Opening later: propositions, truth tables, conditionals and proofs. Scaffolding still covers the door.', end: true },
+  'ac.lab': { sp: 'narr', t: 'THE EVIDENCE LABORATORY. Opening later: causes and correlations, samples, chances, fair tests and sources. The windows are still papered over.', end: true },
+  'ac.garden': { sp: 'narr', t: 'THE PARADOX GARDEN. Opening later: puzzles about knowledge, identity, minds and right and wrong. Through the gate you can see a hedge maze, still half planted.', end: true },
+  'ac.board': { sp: 'narr', t: 'The Academy notice board. A map of the grounds is pinned to it.', fx: () => G.acMap(), end: true },
+  'ac.studentA': { sp: 'narr', t: 'A student is scribbling on a slate. “I’m looking for a counterexample to ‘every rule has an exception.’ But if I find one... is that an exception to the rule, or proof of it? I need to sit down.”', end: true },
+  'ac.studentB': { sp: 'narr', t: 'A student by the path: “Imani says every puzzle in the Deduction Hall has exactly one answer. So I tried every possible seating, all 120 of them. She’s right. It took me all morning.”', end: true },
+  'ac.liar': { sp: 'narr', t: 'Under the lantern’s light, chalk letters on a garden stone: THIS SENTENCE IS FALSE. Tucked behind the stone is a card.', fx: () => G.acEarn('liar'), end: true },
+  'ac.liar.again': { sp: 'narr', t: 'THIS SENTENCE IS FALSE. If it’s true, then it’s false. If it’s false, then it’s true. The Paradox Garden will have more of these.', end: true },
+});
+
+const ACADEMY = {
+  map: 'academy', prefix: 'ac.', clueOrder: [], daylight: false,
+  start: [14, 15],
+  looks: {
+    socrates: { robe: '#d8cdb4', trim: '#9c8a64', skin: '#c99a73', hair: '#b9b4ab' },
+    dion: { robe: '#5c7a8e', trim: '#c9a86a', skin: '#b98262', hair: '#2a1d14' },
+    mira: { robe: '#a6597f', trim: '#f0c27a', skin: '#8d5b3e', hair: '#1d1410' },
+    imani: { robe: '#4f8a5c', trim: '#e8d39a', skin: '#6e4630', hair: '#151018' },
+    studentA: { robe: '#d7a440', trim: '#f6e2a6', skin: '#e0b090', hair: '#a3542a' },
+    studentB: { robe: '#6b4a8f', trim: '#d0b4ee', skin: '#9c6a4c', hair: '#3b2a1c' },
+  },
+  ents: [
+    { id: 'socrates', map: 'academy', x: 4, y: 11, kind: 'npc', name: 'Socrates', look: 'socrates', act: () => G.acHas('socrates') ? 'ac.soc.again' : 'ac.soc.0' },
+    { id: 'dion', map: 'academy', x: 6, y: 11, kind: 'npc', name: 'Dion', look: 'dion', act: () => G.acHas('socrates') ? 'ac.soc.again' : 'ac.soc.0' },
+    { id: 'plaque', map: 'academy', x: 2, y: 9, kind: 'notice', name: 'Plaque: Socrates’ Square', act: () => 'ac.plaque' },
+    { id: 'mira', map: 'academy', x: 9, y: 7, kind: 'npc', name: 'Mira', look: 'mira', act: () => 'ac.mira' },
+    { id: 'argdoor', map: 'academy', x: 6, y: 6, kind: 'portal', solid: false, enter: true, name: 'Argument Workshop', act: () => { G.acWorkshop('argument'); return null; } },
+    { id: 'imani', map: 'academy', x: 21, y: 7, kind: 'npc', name: 'Imani', look: 'imani', act: () => 'ac.imani' },
+    { id: 'dedoor', map: 'academy', x: 23, y: 6, kind: 'portal', solid: false, enter: true, name: 'Deduction Hall', act: () => { G.acWorkshop('deduction'); return null; } },
+    { id: 'forge', map: 'academy', label: 'FORGE', x: 26, y: 13, kind: 'sign', name: 'The Logic Forge (opening later)', act: () => 'ac.forge' },
+    { id: 'lab', map: 'academy', label: 'LAB', x: 26, y: 19, kind: 'sign', name: 'The Evidence Laboratory (opening later)', act: () => 'ac.lab' },
+    { id: 'garden', map: 'academy', label: 'GARDEN', x: 5, y: 15, kind: 'sign', name: 'The Paradox Garden (opening later)', act: () => 'ac.garden' },
+    { id: 'board', map: 'academy', x: 11, y: 8, kind: 'notice', name: 'Notice board and map', act: () => 'ac.board' },
+    { id: 'gate', map: 'academy', x: 14, y: 20, kind: 'portal', solid: false, enter: true, name: 'The Adventure Gate', act: () => { G.acGate(); return null; } },
+    { id: 'pedestal', map: 'academy', x: 17, y: 18, kind: 'pedestal', name: 'The Lantern of the Eight Adventures', act: () => { G.acGate(); return null; } },
+    { id: 'fountain', map: 'academy', x: 14, y: 11, kind: 'fountain', nointer: true, name: 'Fountain' },
+    { id: 'benchA', map: 'academy', x: 11, y: 13, kind: 'bench', nointer: true, name: 'Bench' },
+    { id: 'benchB', map: 'academy', x: 17, y: 13, kind: 'bench', nointer: true, name: 'Bench' },
+    { id: 'planterA', map: 'academy', x: 9, y: 9, kind: 'planter', nointer: true, name: 'Planter' },
+    { id: 'planterB', map: 'academy', x: 19, y: 9, kind: 'planter', nointer: true, name: 'Planter' },
+    { id: 'studentA', map: 'academy', x: 16, y: 9, kind: 'npc', name: 'A student', look: 'studentA', act: () => 'ac.studentA' },
+    { id: 'studentB', map: 'academy', x: 12, y: 16, kind: 'npc', name: 'A student', look: 'studentB', act: () => 'ac.studentB' },
+    { id: 'liar', map: 'academy', x: 9, y: 19, kind: 'chalk', hidden: true, solid: false, found: () => G.acHas('liar'), name: 'Chalk on a stone', act: () => G.acHas('liar') ? 'ac.liar.again' : 'ac.liar' },
+  ],
+  buildMaps({ grid, fill, MAPS }) {
+    const W = 30, H = 26, g = grid(W, H, 1);   // rows below the Gate keep it clear of the on-screen controls
+    fill(g, 0, 0, W - 1, 0, 8); fill(g, 0, 0, 0, H - 1, 8); fill(g, W - 1, 0, W - 1, H - 1, 8); fill(g, 0, H - 1, W - 1, H - 1, 8);
+    fill(g, 13, H - 1, 15, H - 1, 0);                                 // the road south, out through the Adventure Gate
+    fill(g, 8, 8, 20, 15, 7);                                         // the central square
+    fill(g, 1, 9, 7, 13, 7);                                          // Socrates' Square
+    fill(g, 2, 6, 27, 7, 0); fill(g, 13, 16, 15, H - 1, 0); fill(g, 21, 10, 23, 19, 0); fill(g, 7, 10, 8, 12, 0);
+    fill(g, 1, 16, 8, 20, 8); fill(g, 3, 16, 6, 19, 1); g[16][5] = 1; // the Paradox Garden behind its hedge, gate on the north side
+    fill(g, 10, 18, 12, 20, 2);                                       // a small pond
+    fill(g, 1, 22, 11, 24, 8); fill(g, 17, 22, 28, 24, 8);            // the woods beyond the Gate
+    const B = [
+      { x: 3, y: 2, w: 7, h: 4, kind: 'books', label: 'ARGUMENT WORKSHOP' },
+      { x: 20, y: 2, w: 7, h: 4, kind: 'court', label: 'DEDUCTION HALL' },
+      { x: 24, y: 9, w: 5, h: 4, kind: 'station', label: 'LOGIC FORGE' },
+      { x: 24, y: 15, w: 5, h: 4, kind: 'healer', label: 'EVIDENCE LAB' },
+    ];
+    MAPS.academy = { id: 'academy', name: 'Lantern Academy', W, H, g, B, dark: false };
+  },
+  progress() { return 0; },
+  zone() { return null; },
+  trigger() { return null; },
+  tasks() { return []; },
+  logic: {}, workbench: {},
+  hint() {
+    if (!G.acHas('socrates')) return pointTo('socrates', 'There’s an old man in Socrates’ Square, west of the fountain, asking a guard what courage is. Go and listen.');
+    if (!G.acDone('argument')) return pointTo('argdoor', 'Mira’s Argument Workshop is the building in the north-west corner. Go in through the door.');
+    if (!G.acDone('deduction')) return pointTo('dedoor', 'Imani’s Deduction Hall is the building in the north-east corner, with the pillars.');
+    if (!G.acHas('liar')) return 'You’ve done everything that’s open. People say something is written by the Paradox Garden that you can only see with the lantern up.';
+    return pointTo('gate', 'Everything that’s open, you’ve done. The Adventure Gate, south of the fountain, leads to the story of Lowmarket.');
+  },
+
+  /* skills, with the four stages of the teaching order. A skill is learned when its APPLY stage is done. */
+  SKILLS: {
+    argument: { name: 'Premises and conclusions', where: 'Argument Workshop' },
+    counterexample: { name: 'Counterexamples', where: 'Socrates’ Square and the Argument Workshop' },
+    strawman: { name: 'Spotting a strawman', where: 'Argument Workshop' },
+    validity: { name: 'Valid is not the same as true', where: 'Argument Workshop' },
+    deduction: { name: 'Step-by-step deduction', where: 'Deduction Hall' },
+    /* later skills, so adventures can name them now; their areas are not built yet */
+    conditionals: { name: 'Conditionals and truth tables', where: 'Symbolic Logic Forge (opening later)', later: true },
+    causation: { name: 'Cause and correlation', where: 'Evidence Laboratory (opening later)', later: true },
+    sampling: { name: 'Fair samples', where: 'Evidence Laboratory (opening later)', later: true },
+    sources: { name: 'Weighing sources', where: 'Evidence Laboratory (opening later)', later: true },
+    steelman: { name: 'Steelmanning', where: 'Argument Workshop, a later bench', later: true },
+  },
+  /* each adventure's preparation. In v0.7.0 this is advice, never a lock. */
+  ADVENTURES: [
+    { n: 1, name: 'The Wells', skills: ['argument', 'counterexample', 'causation'] },
+    { n: 2, name: 'The Market of Promises', skills: ['argument', 'strawman'] },
+    { n: 3, name: 'Temple of Syllogism', skills: ['validity', 'counterexample', 'deduction'] },
+    { n: 4, name: 'The Truth Vaults', skills: ['validity', 'deduction', 'conditionals'] },
+    { n: 5, name: 'The Grain Docks', skills: ['argument', 'sampling', 'causation'] },
+    { n: 6, name: 'The Academy Fire', skills: ['counterexample', 'deduction', 'sources'] },
+    { n: 7, name: 'The Common House', skills: ['argument', 'strawman', 'steelman'] },
+    { n: 8, name: 'The Last Council', skills: ['strawman', 'validity', 'counterexample'] },
+  ],
+  CARDS: [
+    { id: 'socrates', name: 'Socrates', kind: 'Thinker', how: 'Listen to Socrates in Socrates’ Square.',
+      text: 'Athens, about 470 to 399 BCE. He wrote nothing; we know him through Plato, Xenophon and Aristophanes. Plato shows him testing people’s definitions against cases.',
+      tool: 'When someone says what a thing “is,” ask for the meaning, then test it against a case.' },
+    { id: 'argument', name: 'Premise and Conclusion', kind: 'Tool', how: 'Finish the first bench in the Argument Workshop.',
+      text: 'An argument gives reasons (premises) for a claim (the conclusion). Words like “so” and “therefore” often come before the conclusion; “because” and “since” before a premise.',
+      tool: 'Before you agree or disagree, find the conclusion, then ask what is offered for it.' },
+    { id: 'counterexample', name: 'Counterexample', kind: 'Tool', how: 'Finish the counterexample bench in the Argument Workshop.',
+      text: 'A single case that meets a claim’s condition and goes against it. It refutes claims about every case (all, never, always), not claims about most cases.',
+      tool: 'Hear “all,” “every” or “never”? Look for one case that fits the condition and breaks the claim.' },
+    { id: 'strawman', name: 'Strawman', kind: 'Tool', how: 'Finish the strawman bench in the Argument Workshop.',
+      text: 'Answering a weaker or more extreme version of someone’s view than the one they hold. Spotting one doesn’t show their real view is right, or wrong.',
+      tool: 'Before you answer, say their view back in a form they would accept.' },
+    { id: 'validity', name: 'Valid Isn’t True', kind: 'Tool', how: 'Finish the validity bench in the Argument Workshop.',
+      text: 'An argument is valid when its conclusion must be true if its premises are. A valid argument can still have false premises, and an invalid one can still reach a true conclusion.',
+      tool: 'Ask two separate questions: do the steps hold? Are the premises true?' },
+    { id: 'deduction', name: 'Deduction', kind: 'Tool', how: 'Solve the Deduction Hall’s last puzzle on your own.',
+      text: 'Reasoning from fixed facts, one step at a time, ruling out what cannot be true until only what must be true is left.',
+      tool: 'Write down what’s fixed first. Rule things out. Combine two clues when one alone isn’t enough.' },
+    { id: 'liar', name: 'The Liar', kind: 'Paradox', hidden: true, how: 'Somewhere in the Academy, only by lantern light.',
+      text: '“This sentence is false.” If it’s true, it’s false; if it’s false, it’s true. Ancient Greek writers already argued over versions of it; it is often linked to Eubulides of Miletus (4th century BCE).',
+      tool: 'Not every sentence that looks like a claim can simply be true or false. The Paradox Garden will test this.' },
+  ],
+};
+
+/* ---------- THE ARGUMENT WORKSHOP: four benches, each SHOW → GUIDE → PRACTICE → APPLY ---------- */
+ACADEMY.WORKSHOPS = {
+  argument: {
+    title: 'The Argument Workshop', host: 'mira',
+    welcome: 'Four benches, four tools. Take them in order or come back to any of them. You can always leave and return.',
+    benches: [
+      { id: 'argument', skill: 'argument', card: 'argument', title: 'Premises and conclusions',
+        steps: [
+          { kind: 'show', t: 'Watch me take one apart. Here’s something Tam said at the bakery this morning.',
+            sentences: [
+              { t: 'The bakery will be closed today.', role: 'conclusion' },
+              { t: 'Every shop on Harbor Row closes on festival days.', role: 'premise' },
+              { t: 'The bakery is on Harbor Row.', role: 'premise' },
+              { t: 'Today is a festival day.', role: 'premise' }],
+            frames: [
+              'First I look for the claim Tam wants me to accept. That’s the conclusion: the bakery will be closed today.',
+              'Then I look for the reasons offered for it. Those are the premises: three of them here.',
+              'Notice the conclusion came first. Order doesn’t tell you which is which; what supports what does.'] },
+          { kind: 'tag', guided: true, t: 'Your turn, with help. I’ve marked the conclusion. Tap each other sentence to mark it.',
+            sentences: [
+              { t: 'So we should water the garden tonight.', role: 'conclusion', given: true },
+              { t: 'It hasn’t rained for a week.', role: 'premise' },
+              { t: 'The forecast says tomorrow will be hot.', role: 'premise' }],
+            hint: '“So” usually comes just before a conclusion. The other two are reasons for it.' },
+          { kind: 'tag', t: 'Now on your own. Which is the conclusion? Mark every sentence.',
+            sentences: [
+              { t: 'Lena can’t have taken the boat out at dawn.', role: 'conclusion' },
+              { t: 'The boat was chained to the pier until noon.', role: 'premise' },
+              { t: 'Only the harbormaster has the key to that chain.', role: 'premise' },
+              { t: 'Lena isn’t the harbormaster.', role: 'premise' }],
+            hint: 'Ask: which sentence do the others give reasons for?' },
+          { kind: 'tag', apply: true, t: 'A new one, no help. One sentence here is neither a premise nor the conclusion: it’s just a remark.',
+            sentences: [
+              { t: 'What a windy morning.', role: 'neither' },
+              { t: 'The ferry won’t sail today,', role: 'conclusion' },
+              { t: 'since the ferry never sails when the harbor flags are red,', role: 'premise' },
+              { t: 'and the flags are red.', role: 'premise' }],
+            hint: 'A remark can sit next to an argument without being part of it. “Since” often comes before a premise.' },
+        ] },
+      { id: 'counterexample', skill: 'counterexample', card: 'counterexample', title: 'Counterexamples',
+        steps: [
+          { kind: 'show', t: 'You heard Socrates do this with courage. Here’s the shape of it, slowly.',
+            frames: [
+              'Claim: “Every bird can fly.” It talks about every bird, so one bird that can’t fly would be enough to show it’s false.',
+              'A sparrow doesn’t help: it’s a bird, and it flies. It fits the claim.',
+              'A bat doesn’t help either: it flies, but it isn’t a bird, so the claim isn’t about it.',
+              'A penguin does it: it is a bird, and it can’t fly. One case that meets the condition and breaks the claim. That’s a counterexample.'] },
+          { kind: 'counter', guided: true, t: 'Your turn, with help. Claim: “Every number that can be divided by 2 can also be divided by 4.” Which number is a counterexample?',
+            hint: 'It has to meet the condition (divisible by 2) and break the claim (not divisible by 4).',
+            claim: { if: (v) => v % 2 === 0, then: (v) => v % 4 === 0 },
+            options: [
+              { v: 8, t: '8', why: '8 is divisible by 2 and also by 4. It fits the claim, so it can’t refute it.' },
+              { v: 6, t: '6', why: '6 is divisible by 2 but not by 4. It meets the condition and breaks the claim.' },
+              { v: 3, t: '3', why: '3 isn’t divisible by 2, so the claim says nothing about it.' }] },
+          { kind: 'counter', t: 'On your own. Claim: “Every shape with four equal sides is a square.” Which shape is a counterexample?',
+            hint: 'Meets the condition, breaks the claim.',
+            claim: { if: (v) => v.sides === 4 && v.equal, then: (v) => v.square },
+            options: [
+              { v: { sides: 4, equal: true, square: true }, t: 'A square', why: 'A square has four equal sides and is a square. It fits the claim.' },
+              { v: { sides: 4, equal: false, square: false }, t: 'A long rectangle', why: 'A long rectangle’s sides aren’t all equal, so the claim isn’t about it.' },
+              { v: { sides: 4, equal: true, square: false }, t: 'A diamond (a rhombus with no right angles)', why: 'It has four equal sides and is not a square. It meets the condition and breaks the claim.' }] },
+          { kind: 'counter', apply: true, t: 'A new one, no help. Pell says: “Nobody who works at the docks can read.” Which case would show he’s wrong?',
+            hint: 'What would one case have to be, to break a “nobody”?',
+            claim: { if: (v) => v.docks, then: (v) => !v.reads },
+            options: [
+              { v: { docks: false, reads: true }, t: 'Sabine, the healer, who reads every day', why: 'Sabine reads, but she doesn’t work at the docks, so Pell’s claim isn’t about her.' },
+              { v: { docks: true, reads: true }, t: 'Tobin, a net-mender on the pier, who keeps the dock ledger', why: 'Tobin works at the docks and reads. One such person shows “nobody” is false.' },
+              { v: { docks: true, reads: false }, t: 'A docker who never learned to read', why: 'This fits Pell’s claim, so it can’t refute it, however many like him there are.' }] },
+        ] },
+      { id: 'strawman', skill: 'strawman', card: 'strawman', title: 'Strawmen',
+        steps: [
+          { kind: 'show', t: 'A strawman answers a view nobody holds. Watch.',
+            frames: [
+              'Ana says: “Let’s close the market road to carts on festival days, so children can walk safely.”',
+              'Bram replies: “Ana wants to ban carts forever and starve every shop in town.” That isn’t what Ana said. Bram is answering a more extreme view, which is easier to knock down. That’s a strawman.',
+              'A fair reply takes on what she actually proposed: “Closing it on festival days would hold up the bakers’ deliveries. Could carts use the east lane those days?”',
+              'Spotting the strawman doesn’t prove Ana right. It just means Bram hasn’t answered her yet.'] },
+          { kind: 'pick', guided: true, t: 'Your turn, with help. Dell says: “The fish market should open an hour later in winter, when it’s dark at six.” Which reply is a strawman?',
+            hint: 'Look for the reply that answers a bigger or different claim than Dell made.',
+            options: [
+              { t: '“So Dell wants the market shut half the year.”', ok: true, why: 'Dell asked for one hour later, in winter. Answering “shut half the year” is answering a view Dell doesn’t hold.' },
+              { t: '“An hour later in winter would miss the early ferry buyers.”', ok: false, why: 'This is a fair objection: it takes on exactly what Dell proposed.' },
+              { t: '“Is it really dark at six in winter here? Let’s check.”', ok: false, why: 'This tests one of Dell’s reasons. That’s fair questioning, not a strawman.' }] },
+          { kind: 'pick', t: 'On your own. Hale says: “The council should publish how it spends the harbor levy.” Which reply is fair?',
+            hint: 'A fair reply answers what Hale actually said.',
+            options: [
+              { t: '“Hale thinks every councillor is a thief.”', ok: false, why: 'Hale asked for published spending. Accusing him of calling everyone a thief answers a claim he didn’t make.' },
+              { t: '“Publishing it every month would cost clerk time; would once a year do?”', ok: true, why: 'This answers the real proposal and raises a real cost. That’s a fair reply, whether or not it wins.' },
+              { t: '“Hale just wants attention.”', ok: false, why: 'This is about Hale, not his proposal. Even if it were true, it wouldn’t answer whether spending should be published.' }] },
+          { kind: 'pick', apply: true, t: 'A new one, no help. Oren says: “Students should be able to borrow books overnight.” Which restatement would Oren accept as his view?',
+            hint: 'The best restatement is the one Oren would say “yes, that’s what I mean” to.',
+            options: [
+              { t: '“Oren wants the library to give its books away.”', ok: false, why: 'Borrowing overnight isn’t giving away. Oren would reject this as his view.' },
+              { t: '“Oren wants students to be able to take a book home for a night and bring it back.”', ok: true, why: 'This says his view in a form he would accept. Starting from here, any objection is about his real proposal.' },
+              { t: '“Oren doesn’t care if books get lost.”', ok: false, why: 'Nothing he said shows that. This puts a careless motive in his mouth.' }] },
+        ] },
+      { id: 'validity', skill: 'validity', card: 'validity', title: 'Valid isn’t the same as true',
+        steps: [
+          { kind: 'show', t: 'Two questions people mix up. Watch them come apart.',
+            frames: [
+              '“All fish can fly. A salmon is a fish. So a salmon can fly.” The first premise is false. But IF both premises were true, the conclusion would have to be true. That makes it valid, and still not sound.',
+              '“Some cats are black. Tom is a cat. So Tom is black.” Tom might well be black. But the premises don’t force it: Tom could be one of the cats that isn’t. That makes it invalid, even if its conclusion happens to be true.',
+              'So: valid is about the steps. True is about the facts. An argument is sound only when it’s valid and its premises are true.'] },
+          { kind: 'valid', guided: true, t: 'Your turn, with help. For each argument: if its premises were true, would the conclusion have to be true?',
+            hint: 'Pretend the premises are true even if they sound silly. Then ask whether the conclusion could still be false.',
+            items: [
+              { premises: ['All dragons are green.', 'Ember is a dragon.'], conclusion: 'Ember is green.', terms: ['D', 'G'], f: { p: [{ all: ['D', 'G'] }, { is: ['e', 'D'] }], c: { is: ['e', 'G'] } },
+                why: 'If every dragon is green and Ember is a dragon, Ember must be green. Valid. (Dragons don’t exist, but that’s the facts, not the steps.)' },
+              { premises: ['All sailors can swim.', 'Mara can swim.'], conclusion: 'Mara is a sailor.', terms: ['S', 'W'], f: { p: [{ all: ['S', 'W'] }, { is: ['m', 'W'] }], c: { is: ['m', 'S'] } },
+                why: 'Mara could swim without being a sailor; lots of people do. The premises don’t force the conclusion. Invalid.' }] },
+          { kind: 'valid', t: 'On your own. Same question for each.',
+            items: [
+              { premises: ['No fish are birds.', 'All salmon are fish.'], conclusion: 'No salmon are birds.', terms: ['F', 'B', 'S'], f: { p: [{ no: ['F', 'B'] }, { all: ['S', 'F'] }], c: { no: ['S', 'B'] } },
+                why: 'Every salmon is a fish, and no fish is a bird, so no salmon can be a bird. Valid, and here the premises are true too: sound.' },
+              { premises: ['Some students are musicians.', 'Some musicians are sailors.'], conclusion: 'Some students are sailors.', terms: ['T', 'M', 'S'], f: { p: [{ some: ['T', 'M'] }, { some: ['M', 'S'] }], c: { some: ['T', 'S'] } },
+                why: 'The student musicians and the sailor musicians could be different people. Invalid, even though in our Academy it happens to be true.' },
+              { premises: ['All squares have four sides.', 'This shape has four sides.'], conclusion: 'This shape is a square.', terms: ['Q', 'F'], f: { p: [{ all: ['Q', 'F'] }, { is: ['x', 'F'] }], c: { is: ['x', 'Q'] } },
+                why: 'A rectangle has four sides and isn’t a square. Having four sides doesn’t force being a square. Invalid.' }] },
+          { kind: 'world', apply: true, t: 'A new one, no help. The argument below is invalid. Pick the situation that proves it: one where both premises are true and the conclusion is false.',
+            hint: 'Check each situation: are both premises true in it? Is the conclusion false in it? You need both.',
+            premises: ['All poets are dreamers.', 'Some dreamers are sailors.'], conclusion: 'Some poets are sailors.',
+            terms: ['poet', 'dreamer', 'sailor'], f: { p: [{ all: ['poet', 'dreamer'] }, { some: ['dreamer', 'sailor'] }], c: { some: ['poet', 'sailor'] } },
+            options: [
+              { t: 'Ada is a poet, a dreamer and a sailor. No one else.', people: { Ada: ['poet', 'dreamer', 'sailor'] },
+                why: 'Both premises are true here, but so is the conclusion: Ada is a poet and a sailor. This situation doesn’t show the argument invalid.' },
+              { t: 'Ada is a poet and a dreamer. Bo is a dreamer and a sailor. No one else.', people: { Ada: ['poet', 'dreamer'], Bo: ['dreamer', 'sailor'] },
+                why: 'Every poet (Ada) is a dreamer, and a dreamer (Bo) is a sailor, so both premises are true. But no poet is a sailor. Premises true, conclusion false: the argument is invalid.' },
+              { t: 'Ada is a poet but not a dreamer. Bo is a dreamer and a sailor. No one else.', people: { Ada: ['poet'], Bo: ['dreamer', 'sailor'] },
+                why: 'Here the first premise is false, since Ada is a poet who isn’t a dreamer. A situation only proves invalidity if every premise is true in it.' }] },
+        ] },
+    ],
+  },
+
+  /* ---------- THE DEDUCTION HALL: one bench of seating puzzles, SHOW → GUIDE → PRACTICE → APPLY ---------- */
+  deduction: {
+    title: 'The Deduction Hall', host: 'imani',
+    welcome: 'Five people, five seats in a row, numbered 1 to 5 from left to right. Every puzzle has exactly one answer, and you can prove it.',
+    benches: [
+      { id: 'deduction', skill: 'deduction', card: 'deduction', title: 'Seating puzzles',
+        steps: [
+          { kind: 'demo', t: 'Watch me solve one. The grid shows who could still sit where. A cross means “ruled out.”',
+            puzzle: { people: ['Ana', 'Ben', 'Cai', 'Dee', 'Eli'],
+              clues: [{ at: ['Cai', 3], t: 'Cai sits in seat 3.' }, { end: 'Ana', t: 'Ana sits at one end.' }, { rightOf: ['Ben', 'Cai'], t: 'Ben sits immediately to the right of Cai.' },
+                { notNextTo: ['Dee', 'Ben'], t: 'Dee does not sit next to Ben.' }, { leftOfAny: ['Eli', 'Dee'], t: 'Eli sits somewhere to the left of Dee.' }] },
+            narration: [
+              'Clue 1 is a fixed fact: Cai is in seat 3. So Cai is nowhere else, and nobody else is in seat 3.',
+              'Clue 2: Ana is at an end, seat 1 or seat 5. Cross out seats 2 and 4 for her.',
+              'Clue 3: Ben is right next to Cai, on the right. Cai is in 3, so Ben is in 4. Now nobody else can be in 4.',
+              'Clue 4: Dee isn’t next to Ben, who’s in 4. So Dee isn’t in 5 (and 3 is taken). Dee is in 1 or 2.',
+              'Clue 5 needs combining: Eli is somewhere left of Dee. If Dee were in seat 1, nobody could be to her left. So Dee is in 2, Eli in 1, and that leaves seat 5 for Ana. Every seat is proved.'],
+            expect: [{ Cai: [3] }, { Ana: [1, 5] }, { Ben: [4] }, { Dee: [1, 2] }, { Ana: [5], Ben: [4], Cai: [3], Dee: [2], Eli: [1] }] },
+          { kind: 'grid', guided: true, t: 'Your turn, with help. I’ve used clues 1 and 2 for you. Now use clue 3: cross out every seat it rules out for Lou, then press Check.',
+            puzzle: { people: ['Kit', 'Lou', 'Max', 'Nia', 'Oli'],
+              clues: [{ at: ['Nia', 1], t: 'Nia sits in seat 1.' }, { nextTo: ['Kit', 'Nia'], t: 'Kit sits next to Nia.' }, { notEnd: 'Lou', t: 'Lou does not sit at either end.' },
+                { rightOf: ['Oli', 'Max'], t: 'Oli sits immediately to the right of Max.' }] },
+            given: 2, target: 3,
+            hint: 'Lou can’t be at an end: seat 1 or seat 5. Seat 1 is already taken by Nia. Which other seat does clue 3 rule out?' },
+          { kind: 'grid', t: 'Now finish it with less help. Clue 4 alone isn’t enough: combine it with what clue 3 left for Lou. Mark the grid as you like, place everyone (tap a cell twice), then press Check.',
+            puzzle: 'same', given: 3, target: 4, solve: true,
+            hint: 'Max and Oli sit side by side, Max on the left, in seats 3 to 5. If they took 3 and 4, where could Lou sit?' },
+          { kind: 'grid', apply: true, t: 'A new puzzle, on your own. Use the grid any way you like. When you’ve placed all five, press Check.',
+            puzzle: { people: ['Pia', 'Quin', 'Ros', 'Sol', 'Tam'],
+              clues: [{ rightOf: ['Ros', 'Pia'], t: 'Ros sits immediately to the right of Pia.' }, { end: 'Tam', t: 'Tam sits at one end.' },
+                { notNextTo: ['Sol', 'Tam'], t: 'Sol does not sit next to Tam.' }, { leftOfAny: ['Quin', 'Pia'], t: 'Quin sits somewhere to the left of Pia.' },
+                { notNextTo: ['Quin', 'Sol'], t: 'Quin does not sit next to Sol.' }] },
+            given: 0, target: 5, solve: true,
+            hint: 'Start with what’s fixed or nearly fixed. Pia and Ros sit together; Quin is to their left; Tam is at an end.' },
+        ] },
+    ],
+  },
+};
+
 /* Lantern of Reason — engine: world, lantern, dialogue/debate, puzzles, journal, saves */
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.6';
+const VERSION = '0.7.0';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -5193,6 +5649,8 @@ const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.sa
 /* replays: a separate save slot, mission-entry snapshots of the campaign, and their own playtest answers. A replay never writes GKEY or BKEY. */
 const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.playtest.replay.v1';
 const RESTORE_KEY='lantern.restore.recovery.v1';
+/* v0.7.0: Lantern Academy keeps its own slot. Nothing in the Academy ever writes the campaign, its backup, its snapshots or a replay. */
+const AKEY = 'lantern.academy.v1';
 let restoreBlocked=false;
 try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -5231,9 +5689,10 @@ let saveTimer = 0;
 /* Save status. Runtime bookkeeping only (no save schema change). Three independent failure episodes, each tied to the run it happened in:
    camp = campaign primary, replay = replay primary, backup = the campaign's backup copy. Only a successful write of the same slot clears its episode:
    a Settings write, another slot's save or a no-state save is no evidence of recovery. */
-const SAVEFAIL = { camp: null, replay: null, backup: null };
-const saveCtx = () => (S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
+const SAVEFAIL = { camp: null, replay: null, backup: null, academy: null };
+const saveCtx = () => (S.academy ? 'a' : S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
 function saveStatusText() {
+  if (SAVEFAIL.academy && S && S.academy) return 'Your Academy progress could not be saved on this device. Keep this page open and try Save and return to title again later.';
   if (SAVEFAIL.camp || SAVEFAIL.replay) return 'Your ' + (SAVEFAIL.replay ? 'replay progress' : 'progress') + ' could not be saved on this device. Keep this page open, and try Save and return to title again later, or keep playing.';
   if (SAVEFAIL.backup) return 'Your latest progress is saved, but the backup copy could not be updated.';
   return 'Saving on this device is working.';
@@ -5245,12 +5704,12 @@ function savePrimary(slot, ok, ctx, explicit) {
   if (ok) { if (cur) { SAVEFAIL[slot] = null; toast('Saving works again.', 'clue'); } return true; }
   const warn = explicit || !cur || cur.ctx !== ctx;
   SAVEFAIL[slot] = { ctx };
-  if (warn) toast('Could not save ' + (slot === 'replay' ? 'replay progress' : 'your progress') + '. Keep this page open and try again.', 'bad');
+  if (warn) toast('Could not save ' + (slot === 'replay' ? 'replay progress' : slot === 'academy' ? 'your Academy progress' : 'your progress') + '. Keep this page open and try again.', 'bad');
   return false;
 }
 function save(explicit = false) {
   if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
-  const slot = S.replay ? 'replay' : 'camp', key = S.replay ? RKEY : GKEY, ctx = saveCtx();
+  const slot = S.academy ? 'academy' : S.replay ? 'replay' : 'camp', key = S.academy ? AKEY : S.replay ? RKEY : GKEY, ctx = saveCtx();
   let out = S;
   if (D && D.ck) {
     // prepare from the active checkpoint before touching storage; a malformed checkpoint must not fall back to the later live state
@@ -5258,7 +5717,7 @@ function save(explicit = false) {
     catch (e) { const r = savePrimary(slot, false, ctx, explicit); refreshSaveStatus(); return r; }
   }
   let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
-  if (!S.replay) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
+  if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
   const ok = lsSet(key, out);
   savePrimary(slot, ok, ctx, explicit);
   if (backupOk === true) SAVEFAIL.backup = null;
@@ -5302,7 +5761,7 @@ function loadReplay() { if(restoreBlocked)return null;const r = lsGet(RKEY); ret
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
 function snapTake() {
-  if (!S || S.replay) return;
+  if (!S || S.replay || S.academy) return;
   const live = JSON.parse(JSON.stringify(S)); delete live.resume;
   const st = lsGet(NKEY); const out = st && st.seed === S.seed && st.snaps ? st : { seed: S.seed, snaps: {} };
   out.snaps[S.mission || 1] = live;
@@ -5376,8 +5835,8 @@ function validateBackup(value) {
 function backupSnapshot() {
   let current=S;
   if(S&&D&&D.ck){current=JSON.parse(D.ck.json);current.resume=D.ck.node;current.tm=S.tm;}
-  const campaign=current&&!current.replay?current:loadSave();
-  const previous=lsGet(BKEY),replay=current&&current.replay?current:loadReplay();
+  const campaign=current&&!current.replay&&!current.academy?current:loadSave();
+  const previous=lsGet(BKEY),replay=current&&current.replay&&!current.academy?current:loadReplay();
   return validateBackup(JSON.parse(JSON.stringify({app:'lantern-of-reason',format:1,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET})));
 }
 function downloadBackup() {
@@ -5420,7 +5879,7 @@ async function chooseBackup(file) {
 }
 
 const MIS = () => (S && S.mission) || 1;
-const MOD = () => MODS[MIS()] || null;
+const MOD = () => (S && S.academy && typeof ACADEMY !== 'undefined' ? ACADEMY : MODS[MIS()]) || null;
 const MCLUES = () => MIS() >= 2 ? MOD().clueOrder : CLUE_ORDER;
 function mh(n, k) { const h = S && S.history && S.history['m' + n]; return h && h.flags ? h.flags[k] : undefined; }
 function m1(k) { return !!mh(1, k); }
@@ -5502,6 +5961,7 @@ const MAPS = {};
   MAPS.quarter = { id: 'quarter', name: 'The Archive Quarter', W, H, g, B, dark: false };
 })();
 for (const M of Object.values(MODS)) if (M.buildMaps) M.buildMaps({ grid, fill, MAPS });
+if (typeof ACADEMY !== 'undefined') ACADEMY.buildMaps({ grid, fill, MAPS });
 
 const LOOKS = {
   oren: { robe: '#b8742e', trim: '#f0c27a', skin: '#c99a73', hair: '#3b2a1c' },
@@ -5580,6 +6040,7 @@ const HEARING_CROWD = [];
 })();
 const AMBERLY = { id: 'amberly', map: 'district', x: 20, y: 11, kind: 'npc', name: 'Clerk Amberly', look: 'amberly', nointer: true, hearingOnly: true };
 const MOD_CROWDS = {};
+if (typeof ACADEMY !== 'undefined') { Object.assign(LOOKS, ACADEMY.looks); for (const e of ACADEMY.ents) { e.m = 9; ENTS.push(e); } }
 for (const [n, M] of Object.entries(MODS)) {
   Object.assign(LOOKS, M.looks || {});
   for (const e of M.ents || []) { e.m = +n; ENTS.push(e); }
@@ -5832,6 +6293,7 @@ function updateHud() {
   lamps.innerHTML = h; lamps.setAttribute('aria-label', 'Trust: ' + S.trust + ' of 10');
   const rt = $('#rtag'); if (rt) { rt.hidden = !S.replay; rt.textContent = S.replay ? 'Replay \u00b7 Mission ' + S.replay : ''; }
   const ht = $('#hintTag'); if (ht) { ht.hidden = !hintMark || S.hearing; ht.textContent = hintMark ? 'Oren pointed: ' + hintMark.name : ''; }
+  { const tr = document.querySelector('#hud .trust'); if (tr) tr.hidden = !!S.academy; const mb = $('#mapBtn'); if (mb) mb.hidden = !S.academy; $('#journalBtn').textContent = S.academy ? 'Album' : 'Journal'; }
   const ph = dayPhase();
   $('#place').textContent = S.hearing ? (MIS() >= 2 ? MOD().court.label : 'The hearing, at dusk') : MAPS[S.map].name + (daylit() ? ' \u00b7 ' + PHASES[ph] : '');
   const pu = $('#purse'); if (pu) { pu.hidden = !(MIS() >= 2 && MOD().purse); pu.textContent = (S.purse || 0) + (S.purse === 1 ? ' crown' : ' crowns'); }
@@ -6248,6 +6710,7 @@ function openSettings() {
     '<label class="row"><span>Left-handed controls</span><input type="checkbox" id="setLeft"' + (SET.left ? ' checked' : '') + '></label>' +
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
     (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
+    (S && S.academy ? '<p class="sub small">You are in Lantern Academy. Its progress is saved separately from your story campaign, and is not yet included in save backups.</p>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
     '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>' +
     '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p>' +
@@ -6824,6 +7287,7 @@ function rr(g, x, y, w, h, r, fill, lw = 1) { rrect(g, x, y, w, h, r); g.fillSty
 function shadowAt(g, cx, cy, rx, ry) { g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill(); }
 function drawEnt(g, e, t) {
   const [ex, ey] = entPos(e); const px = ex * T, py = ey * T;
+  if (e.m === 9 && drawAcademyEnt(g, e, px, py, t)) return;
   switch (e.kind) {
     case 'npc': {
       const lk = e.lookObj || LOOKS[e.look]; let dir = 'd';
@@ -7114,8 +7578,8 @@ function render(t) {
   if (tg) {
     let tx2, ty2; if (tg.oren) { tx2 = oren.x; ty2 = oren.y - 46; } else { const [ex, ey] = entPos(tg); tx2 = (ex + (tg.w || 1) / 2) * T; ty2 = ey * T - (tg.kind === 'npc' ? 18 : 2); }
     pr.style.transform = 'translate(' + Math.round((tx2 - camX) * zoom) + 'px,' + Math.round((ty2 - camY) * zoom) + 'px) translate(-50%,-100%)';
-    pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : 'Look: ') + tg.name; pr.classList.add('show');
-    $('#talkBtn').classList.add('ready'); $('#talkBtn').setAttribute('aria-label', (tg.kind === 'npc' || tg.oren ? 'Talk to ' : 'Look at ') + tg.name);
+    pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : tg.enter ? 'Enter: ' : 'Look: ') + tg.name; pr.classList.add('show');
+    $('#talkBtn').classList.add('ready'); $('#talkBtn').setAttribute('aria-label', (tg.kind === 'npc' || tg.oren ? 'Talk to ' : tg.enter ? 'Enter ' : 'Look at ') + tg.name);
   } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); $('#talkBtn').removeAttribute('aria-label'); }
   // Oren's hint marker (its text equivalent is the "Oren pointed" tag in the HUD)
   if (hintMark && !S.hearing) {
@@ -7174,6 +7638,7 @@ function showTitle() {
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
+  { const ab = $('#academyBtn'), as = loadAcademy(); if (ab) ab.innerHTML = as ? 'Return to the Academy<small>' + esc(as.name) + ' \u00b7 ' + as.ac.cardOrder.length + ' of ' + ACADEMY.CARDS.length + ' cards</small>' : 'Enter Lantern Academy<small>Explore, puzzle and collect</small>'; }
   const un = $('#saveNote'); if (un) { un.hidden = restoreBlocked || !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. If you downloaded a save backup, restore it in Settings; starting a new game will replace the unreadable save.'; }
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
@@ -7230,7 +7695,8 @@ const INTRO = [
 let introI = 0; let introList = INTRO; let introLast = 'Go down the hill';
 function startIntro(list, last) { introI = 0; introList = list || INTRO; introLast = last || 'Go down the hill'; setScreen('intro'); showIntro(); }
 function showIntro() { $('#introText').textContent = fillName(introList[introI]); announce(fillName(introList[introI])); $('#introNext').textContent = introI < introList.length - 1 ? 'Next' : introLast; $('#introDots').innerHTML = introList.map((_, i) => '<i class="' + (i === introI ? 'on' : '') + '"></i>').join(''); }
-function introNext() { introI++; if (introI >= introList.length) return enterWorld(); showIntro(); }
+function introNext() { introI++; if (introI >= introList.length) return introDone(); showIntro(); }
+function introDone() { if (!acAfterIntro()) enterWorld(); }
 
 /* the campaign: finishing a mission archives it, the next one starts fresh; notebook, name, Oren and the record carry over */
 function summarize() { return { flags: Object.assign({}, S.flags), clues: Object.keys(S.clues), ending: S.ending || (MIS() >= 2 ? MOD().ending() : G.ending()), trust: S.trust, crowd: S.crowd, bond: S.bond, picked: Object.assign({}, S.picked), tm: S.tm }; }
@@ -7462,8 +7928,395 @@ function copyText(t) {
 /* ---------------- wiring ---------------- */
 function titleSub() {
   const n = Object.keys(MODS).length + 1, el = document.querySelector('.tsub'); if (!el) return;
-  el.textContent = n >= 8 ? 'A campaign in eight missions' : 'A campaign in eight missions \u00b7 Missions 1\u2013' + n + ' playable';
+  el.textContent = n >= 8 ? 'An Academy to explore, and a campaign in eight missions' : 'A campaign in eight missions \u00b7 Missions 1\u2013' + n + ' playable';
 }
+/* ---------------- Lantern Academy (v0.7.0) ----------------
+   Its own save slot (AKEY). A state is a normal game state with academy: true, mission 9 and an `ac` record:
+   ac.skills[skill][stage] (show, guide, practice, apply), ac.cards[id] (time earned), ac.cardOrder, ac.benches[id]
+   (index of the next step to do), ac.started. The campaign save is only ever read here (for the Lantern's pieces). */
+const AC_STAGES = ['show', 'guide', 'practice', 'apply'];
+const AC_STAGE_NAMES = { show: 'Shown', guide: 'Guided', practice: 'Practised', apply: 'Applied' };
+function acNew() { return { skills: {}, cards: {}, cardOrder: [], benches: {}, started: false }; }
+function academyOk(s) {
+  if (!isObj(s) || s.v !== 1 || s.academy !== true || s.map !== 'academy' || typeof s.x !== 'number' || typeof s.y !== 'number' || !isObj(s.flags) || !isObj(s.ac)) return false;
+  const a = s.ac; if (!isObj(a.skills) || !isObj(a.cards) || !Array.isArray(a.cardOrder) || !isObj(a.benches)) return false;
+  return a.cardOrder.every((c) => typeof c === 'string' && ACADEMY.CARDS.some((k) => k.id === c));
+}
+function loadAcademy() { if (restoreBlocked) return null; const a = lsGet(AKEY); return academyOk(a) ? a : null; }
+function acState() { return S && S.academy ? S.ac : null; }
+function acEarn(card, skill, stage) {
+  const a = acState(); if (!a) return;
+  if (skill) { a.skills[skill] = a.skills[skill] || {}; a.skills[skill][stage] = true; }
+  if (card && !a.cards[card]) {
+    a.cards[card] = Date.now(); a.cardOrder.push(card);
+    const c = ACADEMY.CARDS.find((k) => k.id === card);
+    if (c) { SFX.clue(); slamCard('New card', c.name); toast('Card added to your album: ' + c.name + '.', 'clue'); }
+  }
+  save();
+}
+function slamCard(kind, name) {
+  const el = $('#slam'); if (!el) return; const k = el.querySelector('.slam-k'); if (k) k.textContent = kind; $('#slamName').textContent = name;
+  el.className = ''; void el.offsetWidth; el.className = 'on'; setTimeout(() => { el.className = ''; }, 1100);
+}
+function acBenchDone(id) { const a = acState(); if (!a) return false; for (const W of Object.values(ACADEMY.WORKSHOPS)) for (const b of W.benches) if (b.id === id) return (a.benches[id] || 0) >= b.steps.length; return false; }
+function acWorkshopDone(wid) { const W = ACADEMY.WORKSHOPS[wid]; return !!W && W.benches.every((b) => acBenchDone(b.id)); }
+/* the Lantern's pieces: one per finished campaign mission, read from the campaign save, never written */
+let acPiecesCache = null;
+function acPieces() {
+  const sv = loadSave(), out = [];
+  for (let n = 1; n <= 8; n++) out.push(!!(sv && ((sv.history && sv.history['m' + n]) || ((sv.mission || 1) === n && sv.done))));
+  acPiecesCache = out; return out;
+}
+Object.assign(G, {
+  acHas: (id) => { const a = acState(); return !!(a && a.cards[id]); },
+  acDone: (id) => (ACADEMY.WORKSHOPS[id] ? acWorkshopDone(id) : acBenchDone(id)),
+  acEarn: (card, skill, stage) => acEarn(card, skill, stage),
+  acWorkshop: (id) => { pendingAfter = null; setTimeout(() => openWorkshop(id), 0); },
+  acMap: () => { pendingAfter = () => openAcademyMap(); },
+  acGate: () => { setTimeout(() => openGate(), 0); },
+});
+
+/* entering: from the title. A new student gives a name (the campaign's name is offered), sees two intro pages, and
+   arrives in the square with Oren. */
+const ACADEMY_INTRO = [
+  'Since the fire, the Academy of Aster has stood half empty. Oren has an idea: rebuild it as a place where anyone can come to argue, puzzle and ask questions.',
+  'Some halls are open already. Wander, talk to people, try the workshops. When you are ready for a real adventure, the Adventure Gate leads to Lowmarket, where the wells have gone bad.',
+];
+function startAcademy() {
+  const ex = loadAcademy();
+  if (ex) { enterAcademy(ex); return; }
+  const sv = loadSave(), nm0 = sv && sv.name ? sv.name : 'Ari';
+  const h = '<h2>Lantern Academy</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="' + esc(nm0) + '" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Enter the Academy</button></div>' +
+    '<p class="sub small">The Academy keeps its own progress. Your story campaign is not changed.</p>';
+  openModal(h, 'name');
+  const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  const go = () => {
+    const nm = cleanName(inp.value); modalOnClose = null; closeModal();
+    const st = newState(nm); const [sx, sy] = ACADEMY.start;
+    Object.assign(st, { academy: true, mission: 9, map: 'academy', x: sx * T + 16, y: sy * T + 26, dir: 'u', flags: { introDone: true }, ac: acNew() });
+    S = st; save();
+    startIntro(ACADEMY_INTRO, 'Walk into the square');
+  };
+  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+function enterAcademy(st) {
+  S = st; delete S.resume; acPieces(); enterWorld();
+  if (!S.ac.started) { S.ac.started = true; save(); setTimeout(() => { if (!D && !modalOpen()) startDialog('ac.start'); }, 450); }
+}
+/* the campaign's intro ends in finishIntro(); for the Academy the same intro screen ends in the square */
+function acAfterIntro() { if (S && S.academy) { enterAcademy(S); return true; } return false; }
+
+/* ---------- the album: cards, skills and the Lantern ---------- */
+function openAlbum() {
+  const a = acState(); if (!a) return;
+  const cards = ACADEMY.CARDS.map((c) => {
+    const got = !!a.cards[c.id];
+    return '<li class="accard' + (got ? ' got' : '') + '"><div class="ack">' + esc(got ? c.kind : '?') + '</div><b>' + esc(got ? c.name : (c.hidden ? 'A hidden card' : c.name)) + '</b>' +
+      (got ? '<p>' + esc(c.text) + '</p><p class="actool"><span>Use it:</span> ' + esc(c.tool) + '</p>' : '<p class="achow">' + esc(c.how) + '</p>') + '</li>';
+  }).join('');
+  const sk = Object.entries(ACADEMY.SKILLS).filter(([, v]) => !v.later).map(([id, v]) => {
+    const st = a.skills[id] || {};
+    return '<li><b>' + esc(v.name) + '</b> <span class="sub small">' + esc(v.where) + '</span><span class="acstages">' +
+      AC_STAGES.map((g) => '<i class="' + (st[g] ? 'on' : '') + '" aria-label="' + AC_STAGE_NAMES[g] + (st[g] ? ': done' : ': not yet') + '">' + AC_STAGE_NAMES[g] + '</i>').join('') + '</span></li>';
+  }).join('');
+  const n = a.cardOrder.length;
+  openModal('<h2>Your album</h2><p class="sub">' + n + ' of ' + ACADEMY.CARDS.length + ' cards. Cards are tools: each one says how to use it.</p><ul class="acalbum">' + cards + '</ul>' +
+    '<h3>Skills</h3><p class="sub small">Each skill is taught in four steps: shown, guided, practised, then applied on your own.</p><ul class="acskills">' + sk + '</ul>' + lanternHtml(), 'album');
+}
+function lanternHtml() {
+  const p = acPiecesCache || acPieces(), n = p.filter(Boolean).length;
+  return '<h3>The Lantern of the Eight Adventures</h3><p class="sub small">Each adventure in the story campaign you finish lights one piece. ' + n + ' of 8 lit.</p><div class="aclantern" role="img" aria-label="' + n + ' of 8 lantern pieces lit">' +
+    p.map((on, i) => '<span class="' + (on ? 'on' : '') + '" title="Adventure ' + (i + 1) + '"></span>').join('') + '</div>';
+}
+
+/* ---------- the map: every place, one tap to go there ---------- */
+const AC_PLACES = [
+  { id: 'fountain', name: 'The square and fountain', at: [14, 13] },
+  { id: 'socrates', name: 'Socrates’ Square', at: [5, 12], note: 'Socrates and Dion' },
+  { id: 'argdoor', name: 'The Argument Workshop', at: [6, 7], note: 'Mira’s four benches' },
+  { id: 'dedoor', name: 'The Deduction Hall', at: [23, 7], note: 'Imani’s seating puzzles' },
+  { id: 'gate', name: 'The Adventure Gate', at: [14, 19], note: 'the story campaign' },
+  { id: 'forge', name: 'The Symbolic Logic Forge', at: [26, 14], later: true },
+  { id: 'lab', name: 'The Evidence Laboratory', at: [26, 20], later: true },
+  { id: 'garden', name: 'The Paradox Garden', at: [5, 14], later: true },
+];
+function openAcademyMap() {
+  openModal('<h2>Map of the Academy</h2><p class="sub">Tap a place to go straight there.</p><div class="opts">' +
+    AC_PLACES.map((p) => '<button class="choice" data-go="' + p.id + '"><b>' + esc(p.name) + '</b>' + (p.later ? '<small>Opening later. You can visit the door.</small>' : p.note ? '<small>' + esc(p.note) + '</small>' : '') + '</button>').join('') + '</div>', 'acmap');
+  document.querySelectorAll('#modalBody [data-go]').forEach((b) => b.onclick = () => {
+    const p = AC_PLACES.find((x) => x.id === b.dataset.go); modalOnClose = null; closeModal();
+    path = null; S.x = p.at[0] * T + 16; S.y = p.at[1] * T + 26; S.dir = 'u'; trail.length = 0; occDirty = true; save(); announce('You walk to ' + p.name + '.');
+  });
+}
+
+/* ---------- the Adventure Gate: the Lantern, what each adventure draws on, and the way into the campaign ---------- */
+function openGate() {
+  const a = acState(); if (!a) return; acPieces();
+  const sv = loadSave();
+  const rows = ACADEMY.ADVENTURES.map((ad) => {
+    const lit = acPiecesCache[ad.n - 1];
+    const sk = ad.skills.map((id) => { const k = ACADEMY.SKILLS[id], ok = !!(a.skills[id] && a.skills[id].apply); return '<span class="acsk' + (ok ? ' on' : '') + (k.later ? ' later' : '') + '">' + esc(k.name) + (ok ? ' ✓' : k.later ? ' (later)' : '') + '</span>'; }).join(' ');
+    return '<li><b>' + ad.n + '. ' + esc(ad.name) + '</b>' + (lit ? ' <span class="acdone">piece lit</span>' : '') + '<div>' + sk + '</div></li>';
+  }).join('');
+  const go = sv ? '<button class="btn primary" id="gateGo">Continue the story campaign<small>' + esc(misLabel(sv.mission || 1)) + '</small></button>' : '<button class="btn primary" id="gateNew">Begin the story campaign</button>';
+  openModal('<h2>The Adventure Gate</h2><p class="sub">Beyond the gate is the story of Lowmarket. Each adventure draws on skills from the Academy. For now this is advice: every adventure stays open to you.</p>' +
+    '<div class="row btns">' + go + '<button class="btn" id="gateStay">Stay in the Academy</button></div>' + lanternHtml() + '<h3>What each adventure draws on</h3><ul class="acadv">' + rows + '</ul>', 'gate');
+  $('#gateStay').onclick = () => { modalOnClose = null; closeModal(); };
+  const leave = (then) => { if (!save(true)) return; modalOnClose = null; closeModal(); dropDialog(); S = null; then(); };
+  if ($('#gateGo')) $('#gateGo').onclick = () => leave(() => resumeSaved(loadSave()));
+  if ($('#gateNew')) $('#gateNew').onclick = () => leave(() => { showTitle(); newGame(); });
+}
+
+/* ---------- workshops ---------- */
+let WS = null;   // the open workshop: { wid, bench, step, ... }
+function hostFace(sp) {
+  const c = document.createElement('canvas'); c.width = 88; c.height = 88; c.className = 'achost'; c.setAttribute('aria-hidden', 'true');
+  const lk = LOOKS[sp]; if (!lk) return c; const g = c.getContext('2d'), k = c.width / 33; g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2 + 24 * k);
+  personDraw(g, 0, 0, Object.assign({}, lk, { kid: false }), 'd', { key: 'f', step: 0, bob: 0, blink: false }, 1); return c;
+}
+function openWorkshop(wid) {
+  const W = ACADEMY.WORKSHOPS[wid]; if (!W || !acState()) return;
+  WS = { wid }; SFX.door();
+  const a = acState();
+  const list = W.benches.map((b, i) => {
+    const done = acBenchDone(b.id), at = a.benches[b.id] || 0;
+    return '<button class="choice acbench' + (done ? ' done' : '') + '" data-b="' + i + '"><b>' + esc(b.title) + '</b><small>' + (done ? 'Done. Card: ' + esc((ACADEMY.CARDS.find((c) => c.id === b.card) || {}).name || '') + '. Do it again any time.' : at ? 'Step ' + (at + 1) + ' of ' + b.steps.length + ': carry on where you left off' : b.steps.length + ' steps') + '</small></button>';
+  }).join('');
+  openModal('<div class="achead"></div><h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.welcome) + '</p><div class="opts">' + list + '</div><div class="row btns"><button class="btn" id="wsLeave">Leave the ' + (wid === 'argument' ? 'Workshop' : 'Hall') + '</button></div>', 'workshop');
+  $('#modalBody .achead').appendChild(hostFace(W.host));
+  document.querySelectorAll('#modalBody .acbench').forEach((b) => b.onclick = () => { const bench = W.benches[+b.dataset.b]; const at = acBenchDone(bench.id) ? 0 : (a.benches[bench.id] || 0); runStep(wid, bench, at); });
+  $('#wsLeave').onclick = () => { WS = null; modalOnClose = null; closeModal(); };
+  modalOnClose = () => { WS = null; };
+}
+function stageOf(st, i) { return i === 0 ? 'show' : st.apply ? 'apply' : st.guided ? 'guide' : 'practice'; }
+function stepDone(wid, bench, i) {
+  const a = acState(), st = bench.steps[i];
+  acEarn(null, bench.skill, stageOf(st, i));
+  if ((a.benches[bench.id] || 0) < i + 1) a.benches[bench.id] = i + 1;
+  if (i + 1 >= bench.steps.length) { a.benches[bench.id] = bench.steps.length; save(); return finishBench(wid, bench); }
+  save(); runStep(wid, bench, i + 1);
+}
+function finishBench(wid, bench) {
+  const W = ACADEMY.WORKSHOPS[wid], c = ACADEMY.CARDS.find((k) => k.id === bench.card);
+  openModal('<div class="achead"></div><h2>' + esc(bench.title) + ': done</h2><p class="sub">You saw it shown, did it with help, practised it, and then used it on a new problem on your own.</p>' +
+    (c ? '<div class="accard got big"><div class="ack">' + esc(c.kind) + '</div><b>' + esc(c.name) + '</b><p>' + esc(c.text) + '</p><p class="actool"><span>Use it:</span> ' + esc(c.tool) + '</p></div>' : '') +
+    '<div class="row btns"><button class="btn primary" id="wsBack">Back to the ' + esc(W.title.replace(/^The /, '')) + '</button></div>', 'workshop');
+  $('#modalBody .achead').appendChild(hostFace(W.host));
+  if (c) acEarn(c.id);
+  $('#wsBack').onclick = () => openWorkshop(wid);
+}
+function stepShell(wid, bench, i, body) {
+  const W = ACADEMY.WORKSHOPS[wid], st = bench.steps[i], stage = stageOf(st, i);
+  const dots = bench.steps.map((s2, j) => '<i class="' + (j < i ? 'done' : j === i ? 'now' : '') + '" aria-hidden="true"></i>').join('');
+  openModal('<div class="achead"></div><p class="acstage"><span>' + esc(bench.title) + '</span> · ' + esc({ show: 'Watch', guide: 'With help', practice: 'Practise', apply: 'On your own' }[stage]) + ' · step ' + (i + 1) + ' of ' + bench.steps.length + '</p><div class="acdots">' + dots + '</div>' +
+    '<p class="achostline">' + esc(st.t) + '</p>' + body + '<p class="pmsg" id="wsMsg" role="status" hidden></p><div class="row btns" id="wsBtns"></div>', 'workshop');
+  $('#modalBody .achead').appendChild(hostFace(W.host));
+  const btns = $('#wsBtns');
+  const out = document.createElement('button'); out.className = 'btn'; out.textContent = 'Leave this bench'; out.onclick = () => openWorkshop(wid); btns.appendChild(out);
+  return btns;
+}
+function wsMsg(ok, t) { const m = $('#wsMsg'); m.hidden = false; m.className = 'pmsg ' + (ok ? 'good' : 'bad'); m.textContent = t; announce(t); if (ok) SFX.good(); else SFX.wrong(); }
+function primaryBtn(btns, label, fn, id) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = label; if (id) b.id = id; b.onclick = fn; btns.insertBefore(b, btns.firstChild); if (!isTouch) b.focus({ preventScroll: true }); return b; }
+function runStep(wid, bench, i) {
+  WS = { wid, bench: bench.id, step: i };
+  const st = bench.steps[i];
+  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid })[st.kind](wid, bench, i, st);
+}
+const ROLE_NAMES = { premise: 'Premise', conclusion: 'Conclusion', neither: 'Neither' };
+function sentenceHtml(sents, roles, opts) {
+  return '<div class="premises acsents">' + sents.map((x, j) => {
+    const r = roles[j];
+    return opts && opts.buttons ? '<button class="acsent' + (r ? ' r-' + r : '') + '" data-j="' + j + '"' + (x.given ? ' disabled' : '') + '><span class="acrole">' + (r ? ROLE_NAMES[r] : 'Tap to mark') + '</span>' + esc(x.t) + '</button>'
+      : '<p class="acsent' + (r ? ' r-' + r : '') + '"><span class="acrole">' + (r ? ROLE_NAMES[r] : '') + '</span>' + esc(x.t) + '</p>';
+  }).join('') + '</div>';
+}
+function stepShow(wid, bench, i, st) {
+  let f = 0;
+  const draw = () => {
+    let body = '';
+    if (st.sentences) { const roles = st.sentences.map((x) => (f >= 1 && x.role === 'premise') || x.role === 'conclusion' ? x.role : null); if (f === 0) roles.forEach((r, j) => { if (st.sentences[j].role !== 'conclusion') roles[j] = null; }); body += sentenceHtml(st.sentences, roles); }
+    body += '<p class="acframe">' + esc(st.frames[f]) + '</p>';
+    const btns = stepShell(wid, bench, i, body); announce(st.frames[f]);
+    if (f + 1 < st.frames.length) primaryBtn(btns, 'Next', () => { f++; draw(); }, 'wsNext');
+    else primaryBtn(btns, 'Got it', () => stepDone(wid, bench, i), 'wsNext');
+  };
+  draw();
+}
+function stepTag(wid, bench, i, st) {
+  const roles = st.sentences.map((x) => (x.given ? x.role : null)), cycle = st.sentences.some((x) => x.role === 'neither') ? ['premise', 'conclusion', 'neither'] : ['premise', 'conclusion'];
+  const btns = stepShell(wid, bench, i, sentenceHtml(st.sentences, roles, { buttons: true }) + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : ''));
+  const wire = () => document.querySelectorAll('#modalBody .acsent').forEach((b) => b.onclick = () => {
+    const j = +b.dataset.j, cur = roles[j]; roles[j] = cycle[(cycle.indexOf(cur) + 1) % cycle.length];
+    b.className = 'acsent r-' + roles[j]; b.querySelector('.acrole').textContent = ROLE_NAMES[roles[j]]; b.setAttribute('aria-label', ROLE_NAMES[roles[j]] + ': ' + st.sentences[j].t);
+  });
+  document.querySelectorAll('#modalBody .acsent').forEach((b) => b.setAttribute('aria-label', (roles[+b.dataset.j] ? ROLE_NAMES[roles[+b.dataset.j]] : 'Not marked') + ': ' + st.sentences[+b.dataset.j].t + '. Tap to change.'));
+  wire();
+  let tries = 0;
+  primaryBtn(btns, 'Check', () => {
+    if (roles.some((r) => !r)) return wsMsg(false, 'Mark every sentence first.');
+    const wrong = st.sentences.findIndex((x, j) => x.role !== roles[j]);
+    if (wrong < 0) { wsMsg(true, 'Right: “' + st.sentences.find((x) => x.role === 'conclusion').t + '” is the conclusion; the others ' + (cycle.length === 3 ? 'are its premises, or just a remark.' : 'are its premises.')); swapToNext(wid, bench, i); return; }
+    tries++; wsMsg(false, 'Not quite: look again at “' + st.sentences[wrong].t + '”.' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+  }, 'wsCheck');
+}
+function swapToNext(wid, bench, i) {
+  const c = $('#wsCheck'); if (c) c.remove();
+  document.querySelectorAll('#modalBody .acsent, #modalBody .choice, #modalBody .acv').forEach((b) => { b.disabled = true; });
+  primaryBtn($('#wsBtns'), i + 1 >= bench.steps.length ? 'Finish' : 'Next', () => stepDone(wid, bench, i), 'wsNext');
+}
+/* one right answer among options, graded by the step's own rule: a counterexample test, a model check, or the authored strawman verdict */
+function optionRight(st, o) {
+  if (st.kind === 'counter') return ACL.isCounter(st.claim, o.v);
+  if (st.kind === 'world') return ACL.breaksArgument(st.terms, st.f.p, st.f.c, o.people);
+  return !!o.ok;
+}
+function stepPick(wid, bench, i, st) {
+  const arg = st.premises ? '<div class="premises">' + st.premises.map((p, j) => '<p><b>' + (j + 1) + '.</b> ' + esc(p) + '</p>').join('') + '<p class="concl"><b>So:</b> ' + esc(st.conclusion) + '</p></div>' : '';
+  const btns = stepShell(wid, bench, i, arg + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : '') + '<div class="opts">' + st.options.map((o, j) => '<button class="choice" data-o="' + j + '">' + esc(o.t) + '</button>').join('') + '</div>');
+  let tries = 0;
+  document.querySelectorAll('#modalBody .choice[data-o]').forEach((b) => b.onclick = () => {
+    const o = st.options[+b.dataset.o];
+    if (optionRight(st, o)) { b.classList.add('right'); wsMsg(true, o.why); swapToNext(wid, bench, i); return; }
+    tries++; b.disabled = true; b.classList.add('tried'); wsMsg(false, o.why + (tries >= 2 && !st.guided ? ' ' + st.hint : ''));
+  });
+  void btns;
+}
+function stepValid(wid, bench, i, st) {
+  const ans = st.items.map(() => null);
+  const body = (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : '') + st.items.map((it, j) => '<div class="acvitem"><div class="premises">' + it.premises.map((p, k) => '<p><b>' + (k + 1) + '.</b> ' + esc(p) + '</p>').join('') + '<p class="concl"><b>So:</b> ' + esc(it.conclusion) + '</p></div>' +
+    '<div class="acvbtns" role="group" aria-label="Argument ' + (j + 1) + '"><button class="acv" data-j="' + j + '" data-a="1" aria-pressed="false">Must be true</button><button class="acv" data-j="' + j + '" data-a="0" aria-pressed="false">Doesn’t have to be</button></div><p class="sub small acvwhy" id="acvw' + j + '" hidden></p></div>').join('');
+  const btns = stepShell(wid, bench, i, '<p class="lask">If the premises were true, would the conclusion have to be true?</p>' + body);
+  document.querySelectorAll('#modalBody .acv').forEach((b) => b.onclick = () => {
+    const j = +b.dataset.j; ans[j] = b.dataset.a === '1';
+    document.querySelectorAll('#modalBody .acv[data-j="' + j + '"]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+  });
+  primaryBtn(btns, 'Check', () => {
+    if (ans.some((x) => x === null)) return wsMsg(false, 'Answer each one first.');
+    let bad = 0;
+    st.items.forEach((it, j) => {
+      const valid = LOGIC.valid(it.terms, it.f.p, it.f.c);
+      const w = $('#acvw' + j); w.hidden = false;
+      if (ans[j] === valid) { w.textContent = '✓ ' + it.why; w.className = 'sub small acvwhy good'; }
+      else { bad++; w.textContent = 'Look again at this one.' + (st.guided ? ' Could the premises be true and the conclusion false?' : ''); w.className = 'sub small acvwhy bad'; }
+    });
+    if (!bad) { wsMsg(true, 'All right. Valid means the steps hold; it says nothing yet about whether the premises are true.'); swapToNext(wid, bench, i); }
+    else wsMsg(false, bad === 1 ? 'One of them isn’t right yet.' : bad + ' of them aren’t right yet.');
+  }, 'wsCheck');
+}
+
+/* ---------- the seating grid: rows are people, columns are seats. A cell is open, crossed out, or the person's seat. ----------
+   Demonstrations draw ACL.possible after each clue. Practice is checked against ACL.possible (exact deduction) or, when the
+   step asks for a solution, against ACL.arrangementOk: never against a stored answer. */
+function gridHtml(pz, cells, upto, opts) {
+  const n = pz.people.length, live = !!(opts && opts.live);
+  const clues = '<ol class="acclues">' + pz.clues.map((c, j) => '<li class="' + (j < upto ? 'used' : '') + '">' + esc(c.t) + '</li>').join('') + '</ol>';
+  let t = '<div class="acgridwrap"><table class="acgrid" role="grid" aria-label="Seating grid: rows are people, columns are seats 1 to ' + n + '"><thead><tr><th scope="col"><span class="sr-only">Person</span></th>';
+  for (let s = 1; s <= n; s++) t += '<th scope="col">Seat ' + s + '</th>';
+  t += '</tr></thead><tbody>';
+  pz.people.forEach((p, r) => {
+    t += '<tr><th scope="row">' + esc(p) + '</th>';
+    for (let s = 1; s <= n; s++) {
+      const v = cells[p][s], sym = v === 'x' ? '✕' : v === 'o' ? '●' : '', lab = p + ', seat ' + s + ': ' + (v === 'x' ? 'ruled out' : v === 'o' ? 'sits here' : 'still possible');
+      t += '<td>' + (live ? '<button class="acc ' + (v || '') + '" data-p="' + esc(p) + '" data-s="' + s + '" data-r="' + r + '" aria-label="' + esc(lab) + '">' + sym + '</button>' : '<span class="acc ' + (v || '') + '" role="img" aria-label="' + esc(lab) + '">' + sym + '</span>') + '</td>';
+    }
+    t += '</tr>';
+  });
+  return clues + t + '</tbody></table></div>';
+}
+/* cells from the exact possibilities: a person with one seat left is placed there */
+function cellsFrom(pz, poss) {
+  const c = {}; for (const p of pz.people) { c[p] = {}; for (let s = 1; s <= pz.people.length; s++) c[p][s] = poss[p].includes(s) ? (poss[p].length === 1 ? 'o' : '') : 'x'; } return c;
+}
+function stepDemo(wid, bench, i, st) {
+  let k = 0;
+  const draw = () => {
+    const poss = ACL.possible(st.puzzle, k + 1);
+    const btns = stepShell(wid, bench, i, gridHtml(st.puzzle, cellsFrom(st.puzzle, poss), k + 1) + '<p class="acframe">' + esc(st.narration[k]) + '</p>');
+    announce(st.narration[k]);
+    if (k + 1 < st.narration.length) primaryBtn(btns, 'Next clue', () => { k++; draw(); }, 'wsNext');
+    else primaryBtn(btns, 'Got it', () => stepDone(wid, bench, i), 'wsNext');
+  };
+  draw();
+}
+function stepPuzzle(bench, i) { for (let j = i; j >= 0; j--) { const p = bench.steps[j].puzzle; if (p && p !== 'same') return p; } return null; }
+function stepGrid(wid, bench, i, st) {
+  const pz = stepPuzzle(bench, i), n = pz.people.length;
+  const cells = st.given ? cellsFrom(pz, ACL.possible(pz, st.given)) : cellsFrom(pz, Object.fromEntries(pz.people.map((p) => [p, pz.people.map((_, j) => j + 1)])));
+  const locked = {}; if (st.given) for (const p of pz.people) for (let s = 1; s <= n; s++) if (cells[p][s]) locked[p + s] = true;
+  const btns = stepShell(wid, bench, i, gridHtml(pz, cells, st.given || 0, { live: true }) + '<p class="sub small achint">Tap a cell once to cross it out, twice to seat the person there, a third time to clear it.' + (st.given ? ' Cells already filled from the clues used so far stay as they are.' : '') + ' Arrow keys move between cells.</p>' + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : ''));
+  const label = (p, s) => p + ', seat ' + s + ': ' + (cells[p][s] === 'x' ? 'ruled out' : cells[p][s] === 'o' ? 'sits here' : 'still possible');
+  document.querySelectorAll('#modalBody .acc').forEach((b) => {
+    const p = b.dataset.p, s = +b.dataset.s;
+    if (locked[p + s]) { b.disabled = true; b.classList.add('given'); }
+    b.onclick = () => { const v = cells[p][s]; cells[p][s] = v === '' ? 'x' : v === 'x' ? 'o' : ''; b.className = 'acc ' + cells[p][s]; b.textContent = cells[p][s] === 'x' ? '✕' : cells[p][s] === 'o' ? '●' : ''; b.setAttribute('aria-label', label(p, s)); SFX.blip(); };
+    b.onkeydown = (e) => {
+      const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key]; if (!d) return; e.preventDefault();
+      let r = +b.dataset.r, c = s;
+      for (let tries = 0; tries < 30; tries++) { r = (r + d[0] + n) % n; c = ((c - 1 + d[1] + n) % n) + 1; const nb = document.querySelector('#modalBody .acc[data-r="' + r + '"][data-s="' + c + '"]'); if (nb && !nb.disabled) { nb.focus(); return; } if (!d[0] && false) break; }
+    };
+  });
+  let tries = 0;
+  primaryBtn(btns, 'Check', () => {
+    if (st.solve) {
+      const pos = {}; let bad = '';
+      for (const p of pz.people) { const seats = []; for (let s = 1; s <= n; s++) if (cells[p][s] === 'o') seats.push(s); if (seats.length !== 1) { bad = bad || p; continue; } pos[p] = seats[0]; }
+      if (bad) return wsMsg(false, 'Seat everyone first: tap a cell twice to seat a person. ' + bad + ' has ' + (Object.values(cells[bad]).filter((v) => v === 'o').length ? 'more than one seat.' : 'no seat yet.'));
+      if (new Set(Object.values(pos)).size !== n) return wsMsg(false, 'Two people are in the same seat.');
+      if (ACL.arrangementOk(pz, pos)) { wsMsg(true, 'Every clue holds, and because each step followed from the clues, this is the only arrangement that works. Solved.'); swapToNext(wid, bench, i); return; }
+      tries++;
+      const broken = pz.clues.find((c) => !ACL.seatOk(c, pos, n));
+      return wsMsg(false, 'Not yet: this breaks a clue: “' + broken.t + '”' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+    }
+    const poss = ACL.possible(pz, st.target);
+    let wrongX = null, missing = null;
+    for (const p of pz.people) for (let s = 1; s <= n; s++) {
+      const ok = poss[p].includes(s);
+      if (ok && cells[p][s] === 'x' && !wrongX) wrongX = [p, s];
+      if (!ok && cells[p][s] !== 'x' && !missing) missing = [p, s];
+    }
+    if (!wrongX && !missing) { wsMsg(true, 'Exactly right: the clues so far rule out those seats and no others.'); swapToNext(wid, bench, i); return; }
+    tries++;
+    if (wrongX) return wsMsg(false, 'Careful: the clues don’t rule out ' + wrongX[0] + ' in seat ' + wrongX[1] + ' yet.' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+    wsMsg(false, 'There’s still a seat the clues rule out. ' + (tries >= 2 || st.guided ? st.hint : 'Look at the clue you’re using now.'));
+  }, 'wsCheck');
+}
+
+/* ---------- drawing the Academy's own props ---------- */
+function drawAcademyEnt(g, e, px, py, t) {
+  if (e.kind === 'portal') {
+    if (e.id === 'gate') {
+      shadowAt(g, px + 16, py + 30, 22, 4);
+      rr(g, px - 14, py - 14, 8, 44, 2.5, '#8d857a'); rr(g, px + 38, py - 14, 8, 44, 2.5, '#8d857a');
+      g.strokeStyle = '#8d857a'; g.lineWidth = 7; g.beginPath(); g.arc(px + 16, py - 10, 26, Math.PI, 0); g.stroke(); g.strokeStyle = PROP_OL; g.lineWidth = 1; g.beginPath(); g.arc(px + 16, py - 10, 29.5, Math.PI, 0); g.stroke();
+      const gl = 0.35 + (SET.reduced ? 0 : Math.sin(t * 2) * 0.12); const gr = g.createRadialGradient(px + 16, py + 6, 2, px + 16, py + 6, 30);
+      gr.addColorStop(0, 'rgba(255,214,140,' + gl.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = gr; g.fillRect(px - 8, py - 30, 48, 62);
+      return true;
+    }
+    const gl = 0.25 + (SET.reduced ? 0 : Math.sin(t * 2.2 + px) * 0.08);
+    g.fillStyle = 'rgba(255,220,150,' + gl.toFixed(3) + ')'; g.beginPath(); g.ellipse(px + 16, py + 26, 15, 5, 0, 0, 7); g.fill();
+    return true;
+  }
+  if (e.kind === 'pedestal') {
+    shadowAt(g, px + 16, py + 29, 12, 3.5); rr(g, px + 8, py + 12, 16, 16, 2.5, '#9a9184'); rr(g, px + 5, py + 9, 22, 5, 2, '#b0a796');
+    const lit = (acPiecesCache || []).filter(Boolean).length;
+    for (let k = 0; k < 8; k++) { const a = -Math.PI / 2 + k * Math.PI / 4; g.fillStyle = k < lit ? '#ffd27a' : 'rgba(80,70,60,.55)'; g.beginPath(); g.arc(px + 16 + Math.cos(a) * 6, py + 1 + Math.sin(a) * 6, 1.8, 0, 7); g.fill(); }
+    rr(g, px + 13, py - 3, 6, 9, 2, '#b8893f'); g.fillStyle = 'rgba(255,220,150,' + (0.25 + lit * 0.08).toFixed(3) + ')'; g.beginPath(); g.arc(px + 16, py + 1, 4, 0, 7); g.fill();
+    return true;
+  }
+  if (e.kind === 'sign' && e.label) {
+    shadowAt(g, px + 16, py + 29, 12, 3.5); rr(g, px + 14, py + 10, 4, 19, 1.2, '#5b4632', 0.8);
+    rr(g, px - 2, py + 1, 36, 13, 2.5, '#2f2620'); g.fillStyle = '#d6c193'; g.font = 'bold 6px Georgia'; g.textAlign = 'center'; g.fillText(e.label, px + 16, py + 10);
+    return true;
+  }
+  if (e.kind === 'chalk') {
+    const a = revealed(e); if (a <= 0) return true;
+    g.globalAlpha = a; g.fillStyle = 'rgba(244,240,230,.9)'; g.font = 'italic 6px Georgia'; g.textAlign = 'center';
+    g.fillText('THIS SENTENCE', px + 16, py + 12); g.fillText('IS FALSE', px + 16, py + 20); g.globalAlpha = 1;
+    return true;
+  }
+  return false;
+}
+
 function wire() {
   window.addEventListener('keydown', (e) => {
     ac();
@@ -7498,7 +8351,9 @@ function wire() {
   });
   $('#talkBtn').onclick = () => { ac(); interact(); };
   $('#lanternBtn').onclick = () => { ac(); toggleLantern(); };
-  $('#journalBtn').onclick = () => openJournal();
+  $('#journalBtn').onclick = () => (S && S.academy ? openAlbum() : openJournal());
+  { const mb = $('#mapBtn'); if (mb) mb.onclick = () => { if (S && S.academy && !busy()) openAcademyMap(); }; }
+  { const ab = $('#academyBtn'); if (ab) ab.onclick = () => { ac(); startAcademy(); }; }
   $('#menuBtn').onclick = () => openSettings();
   $('#modalClose').onclick = closeModal;
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
@@ -7540,7 +8395,7 @@ function wire() {
   $('#settingsBtn').onclick = () => openSettings();
   $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
   $('#introNext').onclick = introNext;
-  $('#introSkip').onclick = enterWorld;
+  $('#introSkip').onclick = introDone;
 }
 
 /* ---------------- loop ---------------- */
@@ -7580,6 +8435,11 @@ window.__LR = {
   face(sp) { const d = $('#dlg'); d.classList.add('open'); drawFace(sp); },
   pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
+  /* v0.7.0 Academy (tests only): the open workshop step, its puzzle, and how the page grades each option */
+  ws() { return WS ? Object.assign({}, WS) : null; },
+  acStep() { if (!WS || WS.bench == null) return null; const b = ACADEMY.WORKSHOPS[WS.wid].benches.find((x) => x.id === WS.bench); return b.steps[WS.step]; },
+  acPuzzle() { if (!WS || WS.bench == null) return null; const b = ACADEMY.WORKSHOPS[WS.wid].benches.find((x) => x.id === WS.bench); return stepPuzzle(b, WS.step); },
+  acRight() { const s = this.acStep(); return s && s.options ? s.options.map((o) => optionRight(s, o)) : null; },
   saveFailing() { return !!(SAVEFAIL.camp || SAVEFAIL.replay); },
   saveEpisodes() { return { camp: !!SAVEFAIL.camp, replay: !!SAVEFAIL.replay, backup: !!SAVEFAIL.backup }; },
   askOren() { if (!busy() && f('introDone') && !S.hearing) interact({ id: 'oren', name: 'Oren', oren: true }); },
