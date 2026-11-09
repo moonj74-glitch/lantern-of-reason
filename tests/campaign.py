@@ -141,7 +141,7 @@ with sync_playwright() as pw:
         ('campaign record: seven of seven', 'Across the campaign, all seven earlier missions' in final),
         ('campaign complete, no further hand-off', 'The campaign is complete' in final and 'Go on to Mission' not in final),
         ('the finished campaign survives a reload', label.startswith('See your ending') and 'Mission 8' in label and 'The Lantern Passed On' in again),
-        ('title screen names the whole campaign', sub.strip() == 'A campaign in eight missions'),
+        ('title screen names the whole campaign', sub.strip() == 'An Academy to explore, and a campaign in eight missions'),
         ('notebook carried the whole way', len(S['notes']) >= 40 and all(k in S['notes'] for k in ['trace', 'define', 'valid', 'forms', 'sample', 'reliable', 'steelman', 'hasty'])),
         ('Oren stayed with you', S['bond'] >= 1),
     ]
