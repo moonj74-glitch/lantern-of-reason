@@ -8,7 +8,7 @@ const read = (f) => fs.readFileSync('src/' + f, 'utf8');
 const MFILES = fs.readdirSync('src').filter((f) => /^mission\d+\.js$/.test(f)).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
 
 function load() {
-  const G = { acHas: () => false, acDone: () => false, acEarn: () => {}, acWorkshop: () => {}, acMap: () => {}, acGate: () => {} };
+  const G = { acHas: () => false, acFlag: () => false, acSet: () => {}, acDone: () => false, acEarn: () => {}, acWorkshop: () => {}, acMap: () => {}, acGate: () => {} };
   const ctx = vm.createContext({ console, window: {}, G, pointTo: () => {} });
   vm.runInContext(['content.js'].concat(MFILES, ['academy.js']).map(read).join('\n') + '\n;globalThis.__A = { ACADEMY, ACL, LOGIC, NODES, SPEAKERS };', ctx);
   return ctx.__A;
@@ -36,6 +36,28 @@ function check(A) {
     if (e.act) { const r = e.act(); if (r && !NODES[r]) fail('entity ' + e.id + ' opens missing node ' + r); }
     if (e.kind === 'npc' && !ACADEMY.looks[e.look]) fail('no look for ' + e.id);
   }
+  // v0.7.1: Socrates' second imagined conversation: labelled, one rewarded answer, wrong answers explained and asked again
+  const sf0 = String(NODES['ac.sf.0'] && NODES['ac.sf.0'].t || '');
+  if (!/imagined/i.test(sf0) || !/not Plato/i.test(sf0)) fail('the second Socrates scene must say at its start that it is imagined');
+  const sf5 = NODES['ac.sf.5'] || {};
+  if (!sf5.key || (sf5.ch || []).filter((c) => c.why && c.why.tone === 'good').length !== 1) fail('the second Socrates scene needs exactly one rewarded answer');
+  for (const c of sf5.ch || []) if (c.why && c.why.tone === 'bad' && c.go !== 'ac.sf.5') fail('a wrong answer in the second Socrates scene must lead back to the question');
+  // lantern discoveries: hidden, found only by lantern, each with a visible clue nearby (never the secret itself), a card, and no award on a second visit
+  const finds = ACADEMY.ents.filter((e) => e.hidden);
+  for (const e of finds) {
+    if (e.solid !== false) fail('hidden find ' + e.id + ' must not block the path');
+    if (!e.found) fail('hidden find ' + e.id + ' needs found() so the lantern stops pulsing once it is found');
+    if (!ACADEMY.CARDS.some((c) => c.id === e.id && c.hidden)) fail('hidden find ' + e.id + ' needs a hidden card');
+  }
+  if (finds.length < 3) fail('expected the Liar and two more lantern discoveries');
+  for (const [prop, find] of [['sandheap', 'heap'], ['cat', 'converse']]) {
+    const p = ACADEMY.ents.find((e) => e.id === prop), h = ACADEMY.ents.find((e) => e.id === find);
+    if (!p || p.hidden) { fail('the visible clue ' + prop + ' is missing'); continue; }
+    if (!h || Math.abs(p.x - h.x) + Math.abs(p.y - h.y) > 3) fail('the visible clue ' + prop + ' must be near its hidden find');
+    const said = String(typeof NODES[p.act()].t === 'function' ? NODES[p.act()].t() : NODES[p.act()].t);
+    const secret = (h.lines || []).join(' ');
+    if (/lantern/i.test(said) || (secret && said.toUpperCase().includes(secret.slice(0, 12)))) fail('the visible clue ' + prop + ' gives the secret away');
+  }
   if (!ACADEMY.ents.some((e) => e.id === 'liar' && e.hidden)) fail('the Liar card must be hidden');
   // cards and skills
   const cardIds = ACADEMY.CARDS.map((c) => c.id);
@@ -52,6 +74,31 @@ function check(A) {
     if (!b.steps[b.steps.length - 1].apply) fail(wid + '/' + b.id + ': last step must be applied on your own');
     if (!b.steps.some((s) => s.guided)) fail(wid + '/' + b.id + ': needs a guided step');
     if (b.steps.some((s, i) => s.apply && i !== b.steps.length - 1)) fail(wid + '/' + b.id + ': only the last step is "on your own"');
+    // no concept may first appear in the final step: everything the last step asks for must be shown in SHOW and met in an earlier step
+    const concepts = (st, prevPz) => {
+      if (st.kind === 'tag' || (st.kind === 'show' && st.sentences)) {
+        if (st.kind === 'show' && st.reveal) return [...new Set(st.reveal.flat())].filter((r) => st.sentences.some((x) => x.role === r));
+        return [...new Set(st.sentences.map((x) => x.role))];
+      }
+      if (st.kind === 'show') return st.shows || [];
+      if (st.kind === 'counter') return st.options.map((o) => ACL.isCounter(st.claim, o.v) ? 'counter' : st.claim.if(o.v) ? 'fits' : 'outside');
+      if (st.kind === 'pick') return st.options.map((o) => (o.ok ? 'fair' : 'unfair'));
+      if (st.kind === 'valid') return st.items.map((it) => (LOGIC.valid(it.terms, it.f.p, it.f.c) ? 'valid' : 'invalid'));
+      if (st.kind === 'world') return ['invalid'].concat(st.options.map((o) => ACL.breaksArgument(st.terms, st.f.p, st.f.c, o.people) ? 'breaks' : !st.f.p.every((q) => LOGIC.holds(q, ACL.world(st.terms, o.people), st.terms)) ? 'premise-false' : 'conclusion-true'));
+      if (st.kind === 'demo' || st.kind === 'grid') { const pz = st.puzzle === 'same' ? prevPz : st.puzzle; return pz ? [...new Set(pz.clues.map((c) => Object.keys(c).find((k) => k !== 't')))] : []; }
+      return [];
+    };
+    { let pp = null; const C = b.steps.map((st) => { const c = concepts(st, pp); if (st.puzzle && st.puzzle !== 'same') pp = st.puzzle; return new Set(c); });
+      const last = C[C.length - 1], shown = C[0], earlier = new Set(C.slice(0, -1).flatMap((x) => [...x]));
+      for (const c of last) {
+        if (!shown.has(c)) fail(wid + '/' + b.id + ': "' + c + '" is in the final step but not shown first');
+        else if (!earlier.has(c)) fail(wid + '/' + b.id + ': "' + c + '" first appears in the final step');
+      }
+      // for sentence roles, the player must also have met each role with help before being tested on it alone
+      if (b.steps.some((st) => st.kind === 'tag')) { const guided = new Set(b.steps.filter((st) => st.guided).flatMap((st) => concepts(st))); for (const c of last) if (!guided.has(c)) fail(wid + '/' + b.id + ': "' + c + '" is never practised with help before the final step'); }
+      // every tagged sentence explains why it is or isn't part of the reasoning (from v0.7.1)
+      for (const st of b.steps) if (st.kind === 'tag') for (const x of st.sentences) if (!x.given && !x.why) fail(wid + '/' + b.id + ': sentence without a why: ' + x.t);
+    }
     let lastPz = null;
     b.steps.forEach((s, i) => {
       if (s.kind === 'show' && !(s.frames && s.frames.length)) fail(at(i) + ': show without frames');
@@ -59,7 +106,6 @@ function check(A) {
         const conc = s.sentences.filter((x) => x.role === 'conclusion').length;
         if (conc !== 1) fail(at(i) + ': exactly one conclusion');
         if (!s.sentences.some((x) => x.role === 'premise')) fail(at(i) + ': no premise');
-        if (s.sentences.some((x) => x.role === 'neither') && !s.apply) fail(at(i) + ': "neither" only appears when applying on your own');
         if (s.guided && !s.sentences.some((x) => x.given)) fail(at(i) + ': a guided tag step marks something for you');
       }
       if (s.kind === 'counter') {
@@ -123,6 +169,12 @@ if (process.argv.includes('--mutate')) {
     ['a bench that skips SHOW', (A) => { W(A).argument.benches[0].steps.shift(); }],
     ['two conclusions in one argument', (A) => { W(A).argument.benches[0].steps[2].sentences.forEach((x) => { x.role = 'conclusion'; }); }],
     ['a broken dialogue link', (A) => { A.NODES['ac.soc.3'].next = 'ac.soc.missing'; }],
+    ['a remark that first appears in the final step (the v0.7.0 gap)', (A) => { const st = W(A).argument.benches[0].steps; st[0].sentences.pop(); st[0].reveal = st[0].reveal.map((r) => r.filter((x) => x !== 'neither')); st[1].sentences = st[1].sentences.filter((x) => x.role !== 'neither'); st[2].sentences = st[2].sentences.filter((x) => x.role !== 'neither'); }],
+    ['a remark shown but never practised with help', (A) => { const st = W(A).argument.benches[0].steps; st[1].sentences = st[1].sentences.filter((x) => x.role !== 'neither'); }],
+    ['a clue type first used in the final puzzle', (A) => { W(A).deduction.benches[0].steps[0].puzzle.clues = W(A).deduction.benches[0].steps[0].puzzle.clues.filter((c) => !c.notNextTo); }],
+    ['a second Socrates scene that rewards the redefinition', (A) => { A.NODES['ac.sf.5'].ch[1].why.tone = 'good'; }],
+    ['a hidden find that blocks the path', (A) => { A.ACADEMY.ents.find((e) => e.id === 'heap').solid = true; }],
+    ['a visible clue that names the lantern', (A) => { A.NODES['ac.cat'].t = 'Raise your lantern near the wall.'; }],
   ];
   let caught = 0;
   for (const [name, m] of muts) { const A = load(); m(A); const p = check(A); console.log((p.length ? 'caught  ' : 'MISSED  ') + name + (p.length ? '  (' + p[0] + ')' : '')); if (p.length) caught++; }

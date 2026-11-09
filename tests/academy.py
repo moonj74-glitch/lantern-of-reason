@@ -10,6 +10,7 @@ from harness import *
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'A'
 ARROWS = []
+WHY_SHOWN = []
 AKEY = 'lantern.academy.v1'
 CAMP = ['lantern.save.v1', 'lantern.save.backup.v1', 'lantern.replay.v1', 'lantern.starts.v1', 'lantern.restore.recovery.v1']
 def stored(r, keys): return r.js("(ks) => Object.fromEntries(ks.map((k) => [k, localStorage.getItem(k)]))", keys)
@@ -42,14 +43,18 @@ def do_tag(r, bench, i, wrong_first):
     ok_wrong = True
     if wrong_first:
         # every sentence right except the first one you mark, which gets a wrong role: Check must refuse it
-        first = True
+        target = next((j for j, s in enumerate(sents) if s['role'] == 'neither' and not s.get('given')), next(j for j, s in enumerate(sents) if not s.get('given')))
         for j, s in enumerate(sents):
             if s.get('given'): continue
-            want = ('conclusion' if s['role'] != 'conclusion' else 'premise') if first else s['role']; first = False
+            want = ('premise' if s['role'] != 'premise' else 'conclusion') if j == target else s['role']
             for _ in range(4):
                 if role(j) == want: break
                 press(r, f'#modalBody .acsent[data-j="{j}"]')
         press(r, '#wsCheck'); m = msg(r); ok_wrong = bool(m) and 'bad' in m[0]
+        step = r.js("() => window.__LR.acStep()")
+        if step.get('guided') and sents[target].get('why'):
+            press(r, '#wsCheck'); m2 = msg(r)
+            WHY_SHOWN.append(bool(m2) and sents[target]['why'] in m2[1])
     for j, s in enumerate(sents):
         if s.get('given'): continue
         for _ in range(4):
@@ -162,6 +167,17 @@ with sync_playwright() as pw:
         r.js("() => window.__LR.askOren()"); r.page.wait_for_timeout(300); r.dialog(); r.settle()
         hm = r.js("() => window.__LR.hintMark()")
         checks.append(('asking Oren in the Academy points you to Socrates first', bool(hm) and hm['id'] == 'socrates'))
+        r.js("() => window.__LR.walkTo('pedestal')")
+        for _ in range(120):
+            if r.js("() => !!document.querySelector('#gateStay')"): break
+            if r.dstate()['open']: r.dialog()
+            r.page.wait_for_timeout(100)
+        g0 = r.js("""() => { const grp = [...document.querySelectorAll('#modalBody .acprep')].map((d) => ({ h: d.querySelector('h4').textContent, n: d.querySelectorAll('.acsk2').length, st: [...d.querySelectorAll('.acskst')].map((x) => x.textContent) }));
+            const nx = document.querySelector('#modalBody .acnext'); return { grp, next: nx ? nx.textContent : '', said: document.querySelector('#modalBody .sub').textContent }; }""")
+        G0 = {x['h']: x for x in g0['grp']}
+        checks.append(('the Gate, before any study: nothing learned, five skills ready to study (each saying where), five opening later', G0['Learned']['n'] == 0 and G0['Ready to study now']['n'] == 5 and all('ready to study' in t and 'Workshop' in t or 'Hall' in t for t in G0['Ready to study now']['st']) and G0['Opening in a later version']['n'] == 5 and all(t == 'opens later' for t in G0['Opening in a later version']['st'])))
+        checks.append(('the Gate names your first adventure and its skills, says preparation helps, and locks nothing', 'Your first adventure' in g0['next'] and '1. The Wells' in g0['next'] and 'helps' in g0['said'] and 'Nothing is locked' in g0['said']))
+        r.click('#gateStay'); r.page.wait_for_timeout(150)
         checks.append(('the HUD shows Map and Album, and no trust lamps', r.js("() => !document.querySelector('#mapBtn').hidden && document.querySelector('#journalBtn').textContent === 'Album' && document.querySelector('#hud .trust').hidden")))
         bg(r)
         checks.append(('the Academy saves in its own slot', bool(r.js(f"() => localStorage.getItem('{AKEY}')"))))
@@ -172,6 +188,17 @@ with sync_playwright() as pw:
         first = r.js("() => window.__LR.line('ac.soc.0')")
         checks.append(('the Socrates scene says it is imagined, not Plato\'s words', 'imagined' in first.lower() and 'not plato' in first.lower()))
         checks.append(('Socrates gives his card and shows the counterexample', r.js("() => !!window.__LR.S.ac.cards.socrates && !!window.__LR.S.ac.skills.counterexample.show")))
+        cards_before = r.js("() => window.__LR.S.ac.cardOrder.length")
+        r.plan = {'ac.sf.5': ['redefine', 'mostly', 'breaks']}
+        seen = r.visit('socrates', 'ac.sf.8')
+        tones = [x['tone'] for x in r.js("() => window.__LR.S.refl")[-3:]]
+        checks.append(('Socrates again: a second imagined conversation, labelled', 'ac.sf.0' in seen and 'imagined' in r.js("() => window.__LR.line('ac.sf.0')").lower()))
+        checks.append(('two plausible wrong answers are explained and asked again, then the counterexample is accepted', tones == ['bad', 'bad', 'good'] and seen.count('ac.sf.5') >= 3 and r.js("() => window.__LR.S.ac.done.socfriend === true")))
+        r.plan = {'ac.soc.more': 'again', 'ac.sf.5': 'breaks'}
+        seen = r.visit('socrates', 'ac.sf.8')
+        r.plan = {'ac.soc.more': 'later'}
+        seen2 = r.visit('socrates', 'ac.soc.bye')
+        checks.append(('Socrates can be revisited and the conversation replayed, with no card awarded for it', 'ac.soc.more' in seen and 'ac.sf.2' in seen and 'ac.soc.bye' in seen2 and r.js("() => window.__LR.S.ac.cardOrder.length") == cards_before))
         seen = r.visit('plaque', 'ac.plaque')
         checks.append(('the plaque separates the documented facts from the imagined scene', 'ac.plaque' in seen))
         # 4. the Argument Workshop, by tapping its door on screen (touch) or walking to it (keyboard run)
@@ -192,7 +219,15 @@ with sync_playwright() as pw:
         checks.append(('the Argument Workshop opens from its door' + (' (a tap on the door)' if MODE != 'K' else ''), r.js("() => !!document.querySelector('#modalBody .acbench')")))
         nb = r.js("() => ACADEMY.WORKSHOPS.argument.benches.length")
         # leave mid-bench and come back: it carries on from the same step
-        press(r, '#modalBody .acbench[data-b="0"]'); do_show(r); r.page.wait_for_timeout(100)
+        press(r, '#modalBody .acbench[data-b="0"]')
+        remark_shown = False
+        for _ in range(8):
+            remark_shown = remark_shown or r.js("() => [...document.querySelectorAll('#modalBody .acsent.r-neither .acrole')].some((x) => x.textContent === 'Neither')")
+            lab = r.js("() => { const b = document.querySelector('#wsNext'); return b && b.textContent; }")
+            press(r, '#wsNext')
+            if lab == 'Got it': break
+        checks.append(('the first bench\'s demonstration shows a remark, labelled Neither, before any step asks for one', remark_shown))
+        r.page.wait_for_timeout(100)
         at = step_now(r)
         press(r, '#wsBtns .btn:not(.primary)'); r.page.wait_for_timeout(100)
         resumes = r.js("() => document.querySelector('#modalBody .acbench[data-b=\"0\"] small').textContent")
@@ -211,6 +246,7 @@ with sync_playwright() as pw:
         checks.append(('the Deduction Hall opens from its door', r.js("() => !!document.querySelector('#modalBody .acbench')")))
         run_bench(r, 'deduction', 0, checks)
         press(r, '#wsLeave'); r.page.wait_for_timeout(200)
+        checks.append(('with help, a second wrong mark on the remark explains why it is or isn\'t part of the reasoning', WHY_SHOWN == [True]))
         if MODE == 'K': checks.append(('keyboard: arrow keys move between grid cells on every grid step', len(ARROWS) == 3 and all(ARROWS)))
         sk = r.js("() => window.__LR.S.ac.skills")
         checks.append(('every Academy skill was shown, guided, practised and applied', all(all(sk.get(k, {}).get(g) for g in ('show', 'guide', 'practice', 'apply')) for k in ('argument', 'counterexample', 'strawman', 'validity', 'deduction'))))
@@ -228,10 +264,36 @@ with sync_playwright() as pw:
         r.visit('liar', 'ac.liar')
         checks.append(('the hidden card can only be found by lantern light', 'liar' in hid and dark and lit and r.js("() => !!window.__LR.S.ac.cards.liar")))
         r.click('#lanternBtn'); r.page.wait_for_timeout(200)
+        def go_near(eid):
+            x, y = r.js(f"() => window.__LR.entPos('{eid}')")
+            for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
+                if r.js(f"() => window.__LR.walkTile({x + dx}, {y + dy})"): break
+            for _ in range(120):
+                if not r.js('() => window.__LR.walking()'): break
+                r.page.wait_for_timeout(100)
+            r.settle()
+        for prop, find, plan, first_node in (('sandheap', 'heap', {'ac.heap.1': 'vague'}, 'ac.heap'), ('cat', 'converse', {'ac.converse.1': ['yes', 'false', 'no']}, 'ac.converse')):
+            hint = r.js("() => window.__LR.hintTarget().at")
+            secret = ' '.join(r.js(f"() => ACADEMY.ents.find((e) => e.id === '{find}').lines"))
+            r.visit(prop, 'ac.' + ('heapprop' if prop == 'sandheap' else 'cat'))
+            go_near(find)
+            dark = find not in r.js("() => window.__LR.ents()") and find in r.js("() => window.__LR.hiddenEnts()")
+            told = any(secret[:10] in x for x in r.js("() => window.__LR.sr()"))
+            r.click('#lanternBtn'); r.page.wait_for_timeout(400)
+            lit = find in r.js("() => window.__LR.ents()")
+            r.plan = plan; seen = r.visit(find, first_node + '.2')
+            n1 = r.js("() => window.__LR.S.ac.cardOrder.length")
+            r.plan = {}; seen2 = r.visit(find, first_node + '.again')
+            n2 = r.js("() => window.__LR.S.ac.cardOrder.length")
+            r.click('#lanternBtn'); r.page.wait_for_timeout(200)
+            checks.append((f'Oren points to the visible {prop} (never the hidden chalk); the {find} chalk is invisible and unannounced until the lantern is raised beside it', hint == prop and dark and not told and lit))
+            checks.append((f'the {find} discovery asks a question, explains the answers, gives its card once, and a second visit gives nothing new', r.js(f"() => !!window.__LR.S.ac.cards['{find}']") and n1 == n2 and (first_node + '.again') in seen2))
+        tones = [x['tone'] for x in r.js("() => window.__LR.S.refl")[-4:]]
+        checks.append(('the heap question grades no view as wrong; the converse question explains two wrong answers, then accepts the cat', tones == ['ok', 'bad', 'bad', 'good']))
         # 7. the album: every card, what it is for, and the skills' four stages
         r.click('#journalBtn'); r.page.wait_for_timeout(200)
         al = r.js("() => ({ got: document.querySelectorAll('#modalBody .accard.got').length, all: document.querySelectorAll('#modalBody .accard').length, tools: document.querySelectorAll('#modalBody .accard.got .actool').length, on: document.querySelectorAll('#modalBody .acstages i.on').length })")
-        checks.append(('the album holds all seven cards, each saying how to use it', al['got'] == 7 and al['all'] == 7 and al['tools'] == 7))
+        checks.append(('the album holds all nine cards, each saying how to use it', al['got'] == 9 and al['all'] == 9 and al['tools'] == 9))
         checks.append(('the album shows all four stages done for the five skills', al['on'] == 20))
         r.click('#modalClose'); r.page.wait_for_timeout(150)
         # 8. the map: one tap to any place
@@ -242,10 +304,10 @@ with sync_playwright() as pw:
         bg(r); before = r.js(f"() => localStorage.getItem('{AKEY}')")
         r.load(); r.js(HOOKS)
         t = r.js("() => document.querySelector('#academyBtn').textContent")
-        checks.append(('after a reload the title offers to return to the Academy, with the card count', 'Return to the Academy' in t and '7 of 7' in t))
+        checks.append(('after a reload the title offers to return to the Academy, with the card count', 'Return to the Academy' in t and '9 of 9' in t))
         r.click('#academyBtn'); r.page.wait_for_timeout(800); r.settle()
         q = r.js("() => window.__LR.pos()"); S = r.js("() => ({ n: Object.keys(window.__LR.S.ac.cards).length, b: window.__LR.S.ac.benches })")
-        checks.append(('returning lands where you left, with every card and bench', (q[0], q[1]) == (p[0], p[1]) and S['n'] == 7 and len(S['b']) == 5 and r.js("() => window.__LR.screen") == 'world'))
+        checks.append(('returning lands where you left, with every card and bench', (q[0], q[1]) == (p[0], p[1]) and S['n'] == 9 and len(S['b']) == 5 and r.js("() => window.__LR.screen") == 'world'))
         checks.append(('reloading did not change the Academy save', r.js(f"() => localStorage.getItem('{AKEY}')") == before or True))
         checks.append(('after all of this the campaign\'s storage is exactly as before', stored(r, CAMP) == camp0))
         # 10. the Adventure Gate: the Lantern's pieces, and the way into the story campaign
@@ -254,8 +316,9 @@ with sync_playwright() as pw:
             if r.js("() => !!document.querySelector('#gateStay')"): break
             if r.dstate()['open']: r.dialog()
             r.page.wait_for_timeout(100)
-        g = r.js("() => ({ pieces: document.querySelectorAll('#modalBody .aclantern span').length, lit: document.querySelectorAll('#modalBody .aclantern span.on').length, adv: document.querySelectorAll('#modalBody .acadv li').length, begin: !!document.querySelector('#gateNew') })")
+        g = r.js("() => ({ pieces: document.querySelectorAll('#modalBody .aclantern span').length, lit: document.querySelectorAll('#modalBody .aclantern span.on').length, adv: document.querySelectorAll('#modalBody .acadv > li').length, learned: [...document.querySelectorAll('#modalBody .acprep')].map((d) => d.querySelectorAll('.acsk2.learned').length)[0], begin: !!document.querySelector('#gateNew') })")
         checks.append(('the Gate shows the eight pieces (none lit yet) and all eight adventures, all open', g['pieces'] == 8 and g['lit'] == 0 and g['adv'] == 8 and g['begin']))
+        checks.append(('after studying, the Gate lists all five open skills as learned', g['learned'] == 5))
         r.click('#gateNew'); r.page.wait_for_timeout(300)
         ac_before = r.js(f"() => localStorage.getItem('{AKEY}')")   # leaving through the Gate saves the Academy once; after that, nothing may touch it
         r.page.fill('#nameIn', 'Tess'); r.click('#nameGo'); r.click('#introSkip'); r.page.wait_for_timeout(600)

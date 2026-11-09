@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2300,10 +2300,10 @@ function titleSub() {
    (index of the next step to do), ac.started. The campaign save is only ever read here (for the Lantern's pieces). */
 const AC_STAGES = ['show', 'guide', 'practice', 'apply'];
 const AC_STAGE_NAMES = { show: 'Shown', guide: 'Guided', practice: 'Practised', apply: 'Applied' };
-function acNew() { return { skills: {}, cards: {}, cardOrder: [], benches: {}, started: false }; }
+function acNew() { return { skills: {}, cards: {}, cardOrder: [], benches: {}, done: {}, started: false }; }
 function academyOk(s) {
   if (!isObj(s) || s.v !== 1 || s.academy !== true || s.map !== 'academy' || typeof s.x !== 'number' || typeof s.y !== 'number' || !isObj(s.flags) || !isObj(s.ac)) return false;
-  const a = s.ac; if (!isObj(a.skills) || !isObj(a.cards) || !Array.isArray(a.cardOrder) || !isObj(a.benches)) return false;
+  const a = s.ac; if (!isObj(a.skills) || !isObj(a.cards) || !Array.isArray(a.cardOrder) || !isObj(a.benches) || (a.done !== undefined && !isObj(a.done))) return false;
   return a.cardOrder.every((c) => typeof c === 'string' && ACADEMY.CARDS.some((k) => k.id === c));
 }
 function loadAcademy() { if (restoreBlocked) return null; const a = lsGet(AKEY); return academyOk(a) ? a : null; }
@@ -2333,6 +2333,9 @@ function acPieces() {
 }
 Object.assign(G, {
   acHas: (id) => { const a = acState(); return !!(a && a.cards[id]); },
+  /* small named milestones that aren't cards (v0.7.1: Socrates' second conversation); older saves have no `done` yet */
+  acFlag: (id) => { const a = acState(); return !!(a && a.done && a.done[id]); },
+  acSet: (id) => { const a = acState(); if (!a) return; a.done = isObj(a.done) ? a.done : {}; a.done[id] = true; save(); },
   acDone: (id) => (ACADEMY.WORKSHOPS[id] ? acWorkshopDone(id) : acBenchDone(id)),
   acEarn: (card, skill, stage) => acEarn(card, skill, stage),
   acWorkshop: (id) => { pendingAfter = null; setTimeout(() => openWorkshop(id), 0); },
@@ -2414,17 +2417,34 @@ function openAcademyMap() {
 }
 
 /* ---------- the Adventure Gate: the Lantern, what each adventure draws on, and the way into the campaign ---------- */
+/* each skill's state for the Gate: learned (applied on your own), started, ready to study now, or opening in a later version */
+function acSkillState(id) {
+  const a = acState(), k = ACADEMY.SKILLS[id], st = (a && a.skills[id]) || {};
+  if (st.apply) return 'learned';
+  if (k.later) return 'later';
+  return AC_STAGES.some((g) => st[g]) ? 'started' : 'ready';
+}
+const AC_STATE_LABEL = { learned: '\u2713 learned', started: 'started', ready: 'ready to study', later: 'opens later' };
+function skillChip(id) {
+  const k = ACADEMY.SKILLS[id], st = acSkillState(id);
+  return '<li class="acsk2 ' + st + '"><span class="acskn">' + esc(k.name) + '</span><span class="acskst">' + AC_STATE_LABEL[st] + (st === 'ready' || st === 'started' ? ' \u00b7 ' + esc(k.where) : '') + '</span></li>';
+}
 function openGate() {
   const a = acState(); if (!a) return; acPieces();
-  const sv = loadSave();
-  const rows = ACADEMY.ADVENTURES.map((ad) => {
-    const lit = acPiecesCache[ad.n - 1];
-    const sk = ad.skills.map((id) => { const k = ACADEMY.SKILLS[id], ok = !!(a.skills[id] && a.skills[id].apply); return '<span class="acsk' + (ok ? ' on' : '') + (k.later ? ' later' : '') + '">' + esc(k.name) + (ok ? ' ✓' : k.later ? ' (later)' : '') + '</span>'; }).join(' ');
-    return '<li><b>' + ad.n + '. ' + esc(ad.name) + '</b>' + (lit ? ' <span class="acdone">piece lit</span>' : '') + '<div>' + sk + '</div></li>';
-  }).join('');
+  const sv = loadSave(), nextN = !sv ? 1 : (sv.done && (sv.mission || 1) >= 8) ? 0 : (sv.mission || 1);
+  const ids = Object.keys(ACADEMY.SKILLS), by = (st) => ids.filter((id) => acSkillState(id) === st);
+  const learned = by('learned'), study = by('started').concat(by('ready')), later = by('later');
+  const group = (title, list, empty) => '<div class="acprep"><h4>' + title + '</h4>' + (list.length ? '<ul class="acsk2s">' + list.map(skillChip).join('') + '</ul>' : '<p class="sub small">' + empty + '</p>') + '</div>';
+  const adv = (ad) => '<li><b>' + ad.n + '. ' + esc(ad.name) + '</b>' + (acPiecesCache[ad.n - 1] ? ' <span class="acdone">\u2713 piece lit</span>' : '') + '<ul class="acsk2s">' + ad.skills.map(skillChip).join('') + '</ul></li>';
+  const next = nextN ? ACADEMY.ADVENTURES[nextN - 1] : null;
+  const nextHtml = next ? '<div class="acnext"><div class="acnexth">' + (sv ? 'Your next adventure' : 'Your first adventure') + '</div><b>' + next.n + '. ' + esc(next.name) + '</b>' +
+    '<p class="sub small">Skills that help here (' + next.skills.filter((id) => acSkillState(id) === 'learned').length + ' of ' + next.skills.length + ' learned):</p><ul class="acsk2s">' + next.skills.map(skillChip).join('') + '</ul></div>' : '<div class="acnext"><div class="acnexth">The campaign is finished</div><p class="sub small">You can replay any adventure from the title.</p></div>';
   const go = sv ? '<button class="btn primary" id="gateGo">Continue the story campaign<small>' + esc(misLabel(sv.mission || 1)) + '</small></button>' : '<button class="btn primary" id="gateNew">Begin the story campaign</button>';
-  openModal('<h2>The Adventure Gate</h2><p class="sub">Beyond the gate is the story of Lowmarket. Each adventure draws on skills from the Academy. For now this is advice: every adventure stays open to you.</p>' +
-    '<div class="row btns">' + go + '<button class="btn" id="gateStay">Stay in the Academy</button></div>' + lanternHtml() + '<h3>What each adventure draws on</h3><ul class="acadv">' + rows + '</ul>', 'gate');
+  openModal('<h2>The Adventure Gate</h2><p class="sub">Beyond the gate is the story of Lowmarket. What you practise in the Academy helps there: the people you meet make claims you will need to take apart and test. Nothing is locked. Go whenever you like.</p>' +
+    nextHtml + '<div class="row btns">' + go + '<button class="btn" id="gateStay">Stay in the Academy</button></div>' +
+    '<h3>Your preparation</h3>' + group('Learned', learned, 'Nothing yet. Finish a bench in a workshop to learn its skill.') + group('Ready to study now', study, 'You have studied everything that is open.') +
+    group('Opening in a later version', later, '') + lanternHtml() +
+    '<details class="acall"><summary>All eight adventures and their skills</summary><ul class="acadv">' + ACADEMY.ADVENTURES.map(adv).join('') + '</ul></details>', 'gate');
   $('#gateStay').onclick = () => { modalOnClose = null; closeModal(); };
   const leave = (then) => { if (!save(true)) return; modalOnClose = null; closeModal(); dropDialog(); S = null; then(); };
   if ($('#gateGo')) $('#gateGo').onclick = () => leave(() => resumeSaved(loadSave()));
@@ -2498,7 +2518,10 @@ function stepShow(wid, bench, i, st) {
   let f = 0;
   const draw = () => {
     let body = '';
-    if (st.sentences) { const roles = st.sentences.map((x) => (f >= 1 && x.role === 'premise') || x.role === 'conclusion' ? x.role : null); if (f === 0) roles.forEach((r, j) => { if (st.sentences[j].role !== 'conclusion') roles[j] = null; }); body += sentenceHtml(st.sentences, roles); }
+    if (st.sentences) {
+      const shown = st.reveal ? st.reveal[Math.min(f, st.reveal.length - 1)] : (f >= 1 ? ['conclusion', 'premise'] : ['conclusion']);
+      body += sentenceHtml(st.sentences, st.sentences.map((x) => (shown.includes(x.role) ? x.role : null)));
+    }
     body += '<p class="acframe">' + esc(st.frames[f]) + '</p>';
     const btns = stepShell(wid, bench, i, body); announce(st.frames[f]);
     if (f + 1 < st.frames.length) primaryBtn(btns, 'Next', () => { f++; draw(); }, 'wsNext');
@@ -2519,10 +2542,18 @@ function stepTag(wid, bench, i, st) {
   primaryBtn(btns, 'Check', () => {
     if (roles.some((r) => !r)) return wsMsg(false, 'Mark every sentence first.');
     const wrong = st.sentences.findIndex((x, j) => x.role !== roles[j]);
-    if (wrong < 0) { wsMsg(true, 'Right: “' + st.sentences.find((x) => x.role === 'conclusion').t + '” is the conclusion; the others ' + (cycle.length === 3 ? 'are its premises, or just a remark.' : 'are its premises.')); swapToNext(wid, bench, i); return; }
-    tries++; wsMsg(false, 'Not quite: look again at “' + st.sentences[wrong].t + '”.' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+    if (wrong < 0) {
+      const rem = st.sentences.filter((x) => x.role === 'neither');
+      wsMsg(true, 'Right: ' + quoted(st.sentences.find((x) => x.role === 'conclusion').t) + ' is the conclusion.' + (rem.length ? ' ' + rem.map((x) => (x.why || '“' + x.t + '” is a remark.')).join(' ') : ' The others are its premises.'));
+      swapToNext(wid, bench, i); return;
+    }
+    tries++;
+    const w = st.sentences[wrong], help = st.guided || tries >= 2;
+    wsMsg(false, 'Not quite: look again at ' + quoted(w.t) + (/[.!?]$/.test(w.t) ? '' : '.') + (help ? ' ' + (w.why && tries >= (st.guided ? 2 : 3) ? w.why : st.hint) : ''));
   }, 'wsCheck');
 }
+/* a sentence quoted inside feedback, without the comma or semicolon it had inside its argument */
+function quoted(t) { return '\u201c' + String(t).replace(/[,;]\s*$/, '') + '\u201d'; }
 function swapToNext(wid, bench, i) {
   const c = $('#wsCheck'); if (c) c.remove();
   document.querySelectorAll('#modalBody .acsent, #modalBody .choice, #modalBody .acv').forEach((b) => { b.disabled = true; });
@@ -2674,8 +2705,28 @@ function drawAcademyEnt(g, e, px, py, t) {
   }
   if (e.kind === 'chalk') {
     const a = revealed(e); if (a <= 0) return true;
-    g.globalAlpha = a; g.fillStyle = 'rgba(244,240,230,.9)'; g.font = 'italic 6px Georgia'; g.textAlign = 'center';
-    g.fillText('THIS SENTENCE', px + 16, py + 12); g.fillText('IS FALSE', px + 16, py + 20); g.globalAlpha = 1;
+    const L = e.lines || [];
+    g.globalAlpha = a; g.fillStyle = e.ink === 'dark' ? 'rgba(40,30,26,.92)' : 'rgba(244,240,230,.9)'; g.font = 'italic 6px Georgia'; g.textAlign = 'center';
+    L.forEach((ln, k) => g.fillText(ln, px + 16, py + 12 + (k - (L.length - 2) / 2) * 8)); g.globalAlpha = 1;
+    return true;
+  }
+  if (e.kind === 'sandheap') {
+    shadowAt(g, px + 16, py + 27, 13, 3.5);
+    g.fillStyle = '#d9c18f'; g.strokeStyle = PROP_OL; g.lineWidth = 1; g.beginPath(); g.moveTo(px + 3, py + 26); g.quadraticCurveTo(px + 16, py + 6, px + 29, py + 26); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,245,215,.35)'; g.beginPath(); g.ellipse(px + 13, py + 17, 4, 2.2, -0.5, 0, 7); g.fill();
+    g.fillStyle = 'rgba(120,95,60,.55)'; for (const [dx, dy] of [[6, 24], [10, 21], [22, 23], [18, 25], [25, 25]]) { g.beginPath(); g.arc(px + dx, py + dy, 0.6, 0, 7); g.fill(); }
+    rr(g, px + 26, py + 25, 5, 2, 1, '#f3efe6', 0.6);
+    return true;
+  }
+  if (e.kind === 'cat') {
+    shadowAt(g, px + 16, py + 28, 9, 2.6);
+    const sway = SET.reduced ? 0 : Math.sin(t * 1.6) * 2;
+    g.strokeStyle = '#1d1a1f'; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(px + 22, py + 25); g.quadraticCurveTo(px + 30, py + 22, px + 27 + sway, py + 14); g.stroke(); g.lineCap = 'butt';
+    g.fillStyle = '#1d1a1f'; g.strokeStyle = PROP_OL; g.lineWidth = 1;
+    g.beginPath(); g.ellipse(px + 16, py + 22, 8, 6, 0, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.arc(px + 13, py + 14, 5.2, 0, 7); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(px + 9, py + 12); g.lineTo(px + 9.5, py + 6.5); g.lineTo(px + 12.5, py + 10); g.moveTo(px + 14, py + 9.5); g.lineTo(px + 17, py + 6.5); g.lineTo(px + 17.5, py + 12); g.fill();
+    g.fillStyle = '#e8d36a'; g.beginPath(); g.arc(px + 11.3, py + 14, 1.1, 0, 7); g.arc(px + 15, py + 14, 1.1, 0, 7); g.fill();
     return true;
   }
   return false;
