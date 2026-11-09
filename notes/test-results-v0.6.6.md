@@ -37,7 +37,7 @@ Chromium with CDP CPU throttling at 6x, `__LR.bench(60)`. Repeated runs vary by 
   - The harness checked "no dialogue open, not walking", then clicked Talk. If the walk arrived in between, the arrival opened the dialogue and hid the Talk button, so the click timed out.
   - Captured state at the failure: the player beside Tessaly, her first line just shown. The game behaved correctly.
   - `harness.py` now clicks only a visible Talk button and tolerates the dialogue opening during the click. Both tests then passed on the same frozen build.
-  - The failure appeared about 1 run in 3 under load (5+ browsers), and not in 9 runs without the extra load.
+  - Before the fix, while the main suite was also running, the test failed 4 times in 9 runs. Ten later runs passed: 5 with tracing switched on and 5 in parallel. A race this timing-dependent can't be proven gone by passing runs. The fix removes the race from the harness, and the captured state shows the game behaving correctly.
 - **The randomized playtesters were rerun four at a time.** Seed 51 is slow, and the suite runs the testers in batches that wait for the slowest. Seed 51 was interrupted once and run again from the start; the result below is from the complete run.
 - New test `controls.py` (emulated touch: tap marker, wall cross, drag steering, tapping a person while the camera is still following). Mutation-checked: an offset tap mapping and a disabled drag handler each make it fail.
 
