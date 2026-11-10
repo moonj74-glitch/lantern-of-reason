@@ -8,7 +8,7 @@ const read = (f) => fs.readFileSync('src/' + f, 'utf8');
 const MFILES = fs.readdirSync('src').filter((f) => /^mission\d+\.js$/.test(f)).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
 
 function load() {
-  const G = { acHas: () => false, acFlag: () => false, acSet: () => {}, acDone: () => false, acEarn: () => {}, acWorkshop: () => {}, acMap: () => {}, acGate: () => {} };
+  const G = { acHas: () => false, acFlag: () => false, acSet: () => {}, acDone: () => false, acEarn: () => {}, acWorkshop: () => {}, acMap: () => {}, acGate: () => {}, acTheatre: () => {} };
   const ctx = vm.createContext({ console, window: {}, G, pointTo: () => {} });
   vm.runInContext(['content.js'].concat(MFILES, ['academy.js']).map(read).join('\n') + '\n;globalThis.__A = { ACADEMY, ACL, LOGIC, NODES, SPEAKERS };', ctx);
   return ctx.__A;
@@ -152,6 +152,64 @@ function check(A) {
       }
     });
   }
+  // ---------- the Strawman Theatre (v0.7.2) ----------
+  const TH = ACADEMY.THEATRE;
+  if (!TH) { fail('no Strawman Theatre'); return P; }
+  const norm = (x) => String(x).toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const has = (hay, needle) => (' ' + norm(hay) + ' ').includes(' ' + norm(needle) + ' ');
+  if (TH.scenes.map((x) => x.stage).join() !== 'show,guide,practice,apply') fail('theatre scenes must go show, guide, practice, apply');
+  if (!ACADEMY.CARDS.some((c) => c.id === TH.card)) fail('theatre card missing');
+  if (!ACADEMY.SKILLS[TH.skill]) fail('theatre skill missing');
+  const acts = {};
+  TH.scenes.forEach((sc, si) => {
+    const at = 'theatre scene ' + (si + 1) + ' (' + sc.id + ')', A = acts[sc.stage] = new Set();
+    if (!sc.claim || !TH.looks[sc.a] || !TH.looks[sc.b] || sc.a === sc.b) fail(at + ': needs a claim and two different actors');
+    for (const k of ['big', 'real', 'bigText', 'realText']) if (!sc.prop || !sc.prop[k]) fail(at + ': prop needs ' + k);
+    // the distortion: words the claimant never said; the fair words in it must be the claimant's own
+    const strawLines = sc.lines ? sc.lines.filter((l) => l.straw) : [{ t: sc.straw.map((t) => t.w).join(' '), tokens: sc.straw }];
+    const toks = strawLines.flatMap((l) => l.tokens || []);
+    if (!toks.some((t) => t.bad)) fail(at + ': the strawman needs at least one twisted phrase');
+    for (const t of toks) {
+      if (t.bad && has(sc.claim, t.w)) fail(at + ': "' + t.w + '" is marked as never said, but the claim says it');
+      if (t.fair && !has(sc.claim, t.w)) fail(at + ': "' + t.w + '" is marked as fair, but the claim never says it');
+      if (t.bad && !sc.lines && !t.why) fail(at + ': twisted phrase without a why: ' + t.w);
+    }
+    if (!sc.lines) { A.add('spot'); if (toks.some((t) => t.fair) && !sc.fairWhy) fail(at + ': fair words need fairWhy'); }
+    // the honest side: no twisted phrase in it
+    const honestTexts = sc.lines ? sc.lines.filter((l) => !l.straw).map((l) => l.t) : [sc.honest];
+    for (const h of honestTexts) for (const t of toks) if (t.bad && has(h, t.w)) fail(at + ': the honest objection repeats the distortion "' + t.w + '"');
+    // the fair answer: the restatement's pieces are the claimant's own words; the last gap is an honest objection
+    const R = sc.rebuild, slots = R.frame.filter((x) => typeof x === 'number'), last = Math.max(...slots);
+    if (slots.slice().sort().join() !== slots.map((_, i) => i).join()) fail(at + ': gaps must be numbered 0..n-1 once each');
+    for (const sI of slots) if (!R.pieces.some((p) => p.ok === sI)) fail(at + ': gap ' + sI + ' has no right piece');
+    for (const p of R.pieces) {
+      if (p.ok == null) { if (!p.why) fail(at + ': wrong piece without a why: ' + p.t); if (has(sc.claim, p.t)) fail(at + ': wrong piece "' + p.t + '" is actually in the claim'); continue; }
+      if (p.ok < last && !has(sc.claim, p.t)) fail(at + ': restatement piece "' + p.t + '" is not in ' + sc.a + '\'s claim');
+      if (p.ok === last && !honestTexts.some((h) => has(h, p.t))) fail(at + ': objection piece "' + p.t + '" does not come from an honest objection');
+      if (p.ok === last && has(sc.claim, p.t)) fail(at + ': objection piece "' + p.t + '" just repeats the claim');
+    }
+    A.add('rebuild'); A.add('objection');
+    // sorting honest disagreement from strawman
+    const L = sc.lines || sc.sort || [];
+    if (L.length) {
+      A.add('sort');
+      if (!L.some((l) => l.straw) || !L.some((l) => !l.straw)) fail(at + ': sorting needs both a strawman and an honest line');
+      for (const l of L) {
+        if (!l.why) fail(at + ': sort line without a why');
+        const twisted = toks.some((t) => t.bad && has(l.t, t.w));
+        if (l.straw && !twisted) fail(at + ': a strawman line must contain a twisted phrase: ' + l.t);
+        if (!l.straw && twisted) fail(at + ': an honest line contains a twisted phrase: ' + l.t);
+      }
+    }
+    if (sc.stage === 'show' && (!sc.demo || sc.demo.length !== 5)) fail(at + ': SHOW needs five demonstration captions');
+    if ((sc.stage === 'guide' || sc.stage === 'practice') && !sc.hint) fail(at + ': needs a hint');
+    if (sc.stage === 'guide' && (!R.slotHints || R.slotHints.length !== slots.length)) fail(at + ': GUIDE labels every gap');
+  });
+  // nothing first appears in the final scene: everything APPLY asks you to do was shown, and done with help
+  for (const x of acts.apply || []) {
+    if (!(acts.show || new Set()).has(x)) fail('theatre: "' + x + '" is in the final scene but not shown first');
+    if (!(acts.guide || new Set()).has(x)) fail('theatre: "' + x + '" is never practised with help before the final scene');
+  }
   return P;
 }
 
@@ -174,6 +232,12 @@ if (process.argv.includes('--mutate')) {
     ['a clue type first used in the final puzzle', (A) => { W(A).deduction.benches[0].steps[0].puzzle.clues = W(A).deduction.benches[0].steps[0].puzzle.clues.filter((c) => !c.notNextTo); }],
     ['a second Socrates scene that rewards the redefinition', (A) => { A.NODES['ac.sf.5'].ch[1].why.tone = 'good'; }],
     ['a hidden find that blocks the path', (A) => { A.ACADEMY.ents.find((e) => e.id === 'heap').solid = true; }],
+    ['a theatre restatement piece the claimant never said', (A) => { A.ACADEMY.THEATRE.scenes[1].rebuild.pieces[1].t = 'two hours later'; }],
+    ['a theatre objection that is really the distortion', (A) => { const p = A.ACADEMY.THEATRE.scenes[2].rebuild.pieces.find((x) => x.ok === 3); p.t = 'buckets of water'; }],
+    ['words the claimant did say, marked as never said', (A) => { A.ACADEMY.THEATRE.scenes[1].straw[1].bad = true; }],
+    ['an honest line that repeats the strawman', (A) => { A.ACADEMY.THEATRE.scenes[3].lines[0].t += ' So you want us to quit school!'; }],
+    ['a final scene with no honest disagreement', (A) => { A.ACADEMY.THEATRE.scenes[3].lines.forEach((l) => { l.straw = true; }); }],
+    ['sorting never practised with help before the final scene', (A) => { delete A.ACADEMY.THEATRE.scenes[1].sort; }],
     ['a visible clue that names the lantern', (A) => { A.NODES['ac.cat'].t = 'Raise your lantern near the wall.'; }],
   ];
   let caught = 0;

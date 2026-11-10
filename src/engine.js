@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.7.1';
+const VERSION = '0.7.2';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1490,6 +1490,7 @@ function drawBuilding(g, b) {
   if (b.kind === 'granary') { roof = '#8a6a3a'; wall = '#d8c8a0'; door = '#5a4026'; }
   if (b.kind === 'mill') { roof = '#5a6a4a'; wall = '#e0d4b8'; door = '#4a3a26'; }
   if (b.kind === 'bakers') { roof = '#a8553a'; wall = '#f0e2c4'; door = '#6a3a22'; }
+  if (b.kind === 'theatre') { roof = '#8e2f3a'; wall = '#efe0c4'; door = '#5a1e24'; }
   const roofH = h - T;
   // v0.6.6: soft shaded walls, shingled roofs with a lit ridge and a dark eave, framed windows, arched doors
   g.fillStyle = 'rgba(0,0,0,.24)'; g.beginPath(); g.ellipse(px + w / 2 + 3, py + h + 2, w / 2 + 2, 5, 0, 0, 7); g.fill();
@@ -1509,6 +1510,8 @@ function drawBuilding(g, b) {
   { const dy = py + roofH + 6, dh = T - 6; g.beginPath(); g.moveTo(doorX, dy + dh); g.lineTo(doorX, dy + 8); g.arc(doorX + 8, dy + 8, 8, Math.PI, 0); g.lineTo(doorX + 16, dy + dh); g.closePath(); g.fillStyle = door; g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 1; g.stroke();
     g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(doorX + 2.5, dy + 6, 2, dh - 8); g.fillStyle = '#d9b25f'; g.beginPath(); g.arc(doorX + 12.5, dy + dh / 2 + 3, 1.3, 0, 7); g.fill(); }
   if (b.kind === 'healer') { g.fillStyle = '#3f7a46'; g.fillRect(doorX + 20, py + roofH + 8, 10, 3); g.fillRect(doorX + 23.5, py + roofH + 4.5, 3, 10); }
+  if (b.kind === 'theatre') { /* drapes either side of the door and two masks over it */ const dx = px + Math.floor(b.w / 2) * T - 6; for (const x of [dx - 14, dx + 22]) { rrect(g, x, py + roofH + 3, 8, T - 4, 2); g.fillStyle = '#a52a36'; g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 0.8; g.stroke(); }
+    for (const [mx, c] of [[dx - 26, '#f3e7c4'], [dx + 42, '#e2c27a']]) { g.fillStyle = c; g.beginPath(); g.arc(mx, py + roofH - 2, 6, 0, 7); g.fill(); g.strokeStyle = PROP_OL; g.stroke(); g.fillStyle = '#3a2a1c'; g.fillRect(mx - 3, py + roofH - 4, 2, 1.6); g.fillRect(mx + 1, py + roofH - 4, 2, 1.6); } }
   if (b.kind === 'court') { g.fillStyle = '#c9c0a8'; for (let i = 0; i < 4; i++) g.fillRect(px + 14 + i * ((w - 40) / 3), py + roofH + 2, 6, T - 4); }
   if (b.kind === 'guild') { g.fillStyle = '#b08d57'; g.beginPath(); g.arc(px + w - 20, py + roofH / 2, 8, 0, 7); g.fill(); g.fillStyle = '#7a5a2e'; g.fillRect(px + w - 22, py + roofH / 2 - 8, 4, 16); }
   if (b.kind === 'crb') { g.fillStyle = '#c0392b'; g.fillRect(px + 8, py + 6, 10, roofH - 6); g.fillRect(px + w - 18, py + 6, 10, roofH - 6); g.fillStyle = '#f0c36a'; g.fillRect(px + 10, py + 10, 6, 6); g.fillRect(px + w - 16, py + 10, 6, 6); }
@@ -2336,7 +2339,8 @@ Object.assign(G, {
   /* small named milestones that aren't cards (v0.7.1: Socrates' second conversation); older saves have no `done` yet */
   acFlag: (id) => { const a = acState(); return !!(a && a.done && a.done[id]); },
   acSet: (id) => { const a = acState(); if (!a) return; a.done = isObj(a.done) ? a.done : {}; a.done[id] = true; save(); },
-  acDone: (id) => (ACADEMY.WORKSHOPS[id] ? acWorkshopDone(id) : acBenchDone(id)),
+  acDone: (id) => (id === 'theatre' ? theatreDone() : ACADEMY.WORKSHOPS[id] ? acWorkshopDone(id) : acBenchDone(id)),
+  acTheatre: () => { setTimeout(() => openTheatre(), 0); },
   acEarn: (card, skill, stage) => acEarn(card, skill, stage),
   acWorkshop: (id) => { pendingAfter = null; setTimeout(() => openWorkshop(id), 0); },
   acMap: () => { pendingAfter = () => openAcademyMap(); },
@@ -2401,6 +2405,7 @@ const AC_PLACES = [
   { id: 'fountain', name: 'The square and fountain', at: [14, 13] },
   { id: 'socrates', name: 'Socrates’ Square', at: [5, 12], note: 'Socrates and Dion' },
   { id: 'argdoor', name: 'The Argument Workshop', at: [6, 7], note: 'Mira’s four benches' },
+  { id: 'theatre', name: 'The Strawman Theatre', at: [15, 7], note: 'Juno, Pip and Bram on stage' },
   { id: 'dedoor', name: 'The Deduction Hall', at: [23, 7], note: 'Imani’s seating puzzles' },
   { id: 'gate', name: 'The Adventure Gate', at: [14, 19], note: 'the story campaign' },
   { id: 'forge', name: 'The Symbolic Logic Forge', at: [26, 14], later: true },
@@ -2732,6 +2737,316 @@ function drawAcademyEnt(g, e, px, py, t) {
   return false;
 }
 
+/* ---------------- The Strawman Theatre (v0.7.2) ----------------
+   A stage game inside the Academy's modal panel: a canvas stage (curtains, backdrop, two actors drawn by personDraw, a prop
+   that grows with a distortion and shrinks back into the real thing, an audience) above speech bubbles and a workspace of
+   pieces. Every action is a real button, so touch, mouse and keyboard all work: tap a piece then tap where it goes, or drag
+   it there. Progress: S.ac.benches.theatre = scenes finished; the card is given once, on finishing the last scene. */
+const TH_STAGE = { show: 'Watch', guide: 'With help', practice: 'Practise', apply: 'On your own' };
+let TH = null;
+function thProgress() { const a = acState(); return a ? Math.min(a.benches.theatre || 0, ACADEMY.THEATRE.scenes.length) : 0; }
+function theatreDone() { return thProgress() >= ACADEMY.THEATRE.scenes.length; }
+function thName(id) { return ACADEMY.THEATRE.names[id] || id; }
+function openTheatre(n) {
+  if (!acState()) return;
+  const N = ACADEMY.THEATRE.scenes.length;
+  if (n == null) { if (theatreDone()) return openProgramme(); n = thProgress(); }
+  SFX.door();
+  openModal('<div class="thwrap"><h2 class="sr-only">The Strawman Theatre</h2><div class="thtop" id="thTop"></div>' +
+    '<div class="thsay"><div class="thbub thA" id="thA" aria-live="off"></div><div class="thbub thB" id="thB" aria-live="off"></div></div>' +
+    '<div class="thstage"><canvas id="thCv" aria-hidden="true"></canvas></div>' +
+    '<p class="thtask" id="thTask"></p><div class="thwork" id="thWork"></div><p class="pmsg" id="thMsg" role="status" hidden></p><div class="row btns" id="thBtns"></div></div>', 'theatre');
+  const sc = ACADEMY.THEATRE.scenes[n];
+  TH = { n, sc, phase: null, big: 0, bigT: 0, real: 0, realT: 0, curtain: 0, curtainT: 1, cheer: -9, puffs: [], act: {}, tries: 0, token: {}, found: 0, t0: performance.now(), raf: 0, sel: null };
+  TH.act[sc.a] = { x: 0.2, re: null, t: 0 }; TH.act[sc.b] = { x: 0.8, re: null, t: 0 };
+  $('#thTop').innerHTML = '<b>' + esc(ACADEMY.THEATRE.title) + '</b><span>Scene ' + (n + 1) + ' of ' + N + ' · ' + esc(sc.title) + ' · ' + TH_STAGE[sc.stage] + '</span>';
+  modalOnClose = () => { if (TH) cancelAnimationFrame(TH.raf); TH = null; thDropGhost(); };
+  thSize(); TH.raf = requestAnimationFrame(thLoop);
+  announce('The Strawman Theatre. Scene ' + (n + 1) + ' of ' + N + ': ' + sc.title + '. ' + sc.intro);
+  thPhase('claim');
+}
+function openProgramme() {
+  const S2 = ACADEMY.THEATRE.scenes, done = thProgress();
+  openModal('<h2>The Strawman Theatre</h2><p class="sub">Every scene is open. Play any of them again; the card stays in your album.</p><div class="opts">' +
+    S2.map((sc, i) => '<button class="choice" data-n="' + i + '"><b>Scene ' + (i + 1) + ': ' + esc(sc.title) + '</b><small>' + TH_STAGE[sc.stage] + (i < done ? ' · played' : '') + '</small></button>').join('') + '</div>', 'programme');
+  document.querySelectorAll('#modalBody [data-n]').forEach((b) => b.onclick = () => { modalOnClose = null; openTheatre(+b.dataset.n); });
+}
+function thSize() { const c = $('#thCv'); if (!c) return; const r = c.parentNode.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5); c.width = Math.max(10, Math.round(r.width * d)); c.height = Math.max(10, Math.round(r.height * d)); TH.dpr = d; }
+function thSay(who, html, text) {
+  const sc = TH.sc, el = who === sc.a ? $('#thA') : $('#thB');
+  el.innerHTML = html ? '<span class="thwho">' + esc(thName(who)) + '</span>' + html : ''; el.classList.toggle('on', !!html);
+  if (html) { thReact(who, 'talk'); announce(thName(who) + ' says: ' + (text || el.textContent.replace(thName(who), ''))); }
+}
+function thReact(who, kind) { const a = TH && TH.act[who]; if (a) { a.re = kind; a.t = performance.now(); } }
+function thMsg(ok, t) { const m = $('#thMsg'); if (!m) return; if (t == null) { m.hidden = true; return; } m.hidden = false; m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong(); }
+function thTask(t) { $('#thTask').textContent = t; }
+function thButtons(list) {
+  const box = $('#thBtns'); box.innerHTML = '';
+  for (const [label, fn, primary, id] of list) { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; if (id) b.id = id; b.onclick = fn; box.appendChild(b); }
+  const out = document.createElement('button'); out.className = 'btn'; out.id = 'thLeave'; out.textContent = 'Leave the theatre'; out.onclick = () => { modalOnClose && modalOnClose(); modalOnClose = null; closeModal(); }; box.appendChild(out);
+  const p = box.querySelector('.primary'); if (p && !isTouch) p.focus({ preventScroll: true });
+}
+/* words and gaps in one line, with no space before punctuation */
+function thJoin(items) {
+  const out = [];
+  items.forEach(([h, txt]) => { if (out.length && /^[,.!?;:]+$/.test(String(txt).trim())) out[out.length - 1] = '<span class="thnw">' + out[out.length - 1] + esc(String(txt).trim()) + '</span>'; else out.push(h); });
+  return out.join(' ');
+}
+const thStrawText = (toks) => toks.map((t) => t.w).join(' ').replace(/ ([,.!?])/g, '$1');
+function thStrawLine() { return TH.sc.lines ? TH.sc.lines.find((l) => l.straw) : { tokens: TH.sc.straw }; }
+function thPropSay(which) { const p = TH.sc.prop; announce(which === 'big' ? p.bigText : p.realText); }
+/* the scene, one phase at a time */
+function thPhase(ph) {
+  if (!TH) return; TH.phase = ph; TH.tries = 0; thMsg(null); const sc = TH.sc, show = sc.stage === 'show';
+  $('#thWork').innerHTML = '';
+  if (ph === 'claim') {
+    TH.curtainT = 1; thSay(sc.a, esc(sc.claim), sc.claim); thSay(sc.b, '');
+    thTask(sc.intro); thButtons([['Next', () => thPhase(sc.lines ? 'lines' : 'straw'), true, 'thNext']]);
+  } else if (ph === 'straw') {
+    thSay(sc.b, thJoin(sc.straw.map((t, i) => ['<span class="thtok' + (t.bad ? ' bad' : '') + '" data-i="' + i + '">' + esc(t.w) + '</span>', t.w])), thStrawText(sc.straw));
+    TH.bigT = 1; thReact(sc.a, 'shake'); thPropSay('big');
+    thTask(show ? sc.demo[0] : 'That isn’t what ' + thName(sc.a) + ' said. Look how big it has grown.');
+    thButtons([[show ? 'Show me' : 'Fix it', () => thPhase('spot'), true, 'thNext']]);
+  } else if (ph === 'lines') {
+    TH.lineI = 0; thTask(sc.intro); thLines();
+  } else if (ph === 'spot') thSpot();
+  else if (ph === 'rebuild') thRebuild();
+  else if (ph === 'sort') thSort();
+  else if (ph === 'end') thEnd();
+}
+/* APPLY: Pip's three answers arrive one by one, as cards; the strawman one brings the giant prop with it */
+function thLines() {
+  const sc = TH.sc, L = sc.lines, i = TH.lineI, l = L[i];
+  thSay(sc.b, esc(l.t), l.t);
+  if (l.straw) { TH.bigT = 1; thReact(sc.a, 'shake'); thPropSay('big'); }
+  const w = $('#thWork'); w.innerHTML = '<div class="thtray" id="thTray">' + L.slice(0, i + 1).map((x, j) => '<span class="thline">' + esc(x.t) + '</span>').join('') + '</div>';
+  if (i + 1 < L.length) thButtons([['Next', () => { TH.lineI++; thLines(); }, true, 'thNext']]);
+  else thButtons([['Sort them', () => thPhase('sort'), true, 'thNext']]);
+}
+/* tap the words that were never said */
+function thSpot() {
+  const sc = TH.sc, show = sc.stage === 'show', toks = sc.straw, nBad = toks.filter((t) => t.bad).length;
+  TH.found = 0;
+  $('#thB').innerHTML = '<span class="thwho">' + esc(thName(sc.b)) + '</span>' + thJoin(toks.map((t, i) => [(t.bad || t.fair) ? '<button class="thtok" data-i="' + i + '" aria-pressed="false">' + esc(t.w) + '</button>' : '<span class="thglue">' + esc(t.w) + '</span>', t.w]));
+  thTask(show ? sc.demo[1] : 'Tap every word in ' + thName(sc.b) + '’s line that ' + thName(sc.a) + ' never said.' + (sc.stage === 'guide' ? ' ' + sc.hint : ''));
+  const hit = (b) => {
+    const t = toks[+b.dataset.i]; if (b.classList.contains('struck')) return;
+    if (t.bad) {
+      b.classList.add('struck'); b.setAttribute('aria-pressed', 'true'); b.setAttribute('aria-label', t.w + ': never said'); TH.found++; TH.bigT = Math.max(0.35, 1 - TH.found / nBad * 0.6); thPuff(); thReact(sc.a, 'nod');
+      thMsg(true, t.why); if (TH.found === nBad) { thTask('Every twisted word found.'); thButtons([['Rebuild the answer', () => thPhase('rebuild'), true, 'thNext']]); }
+    } else {
+      TH.tries++; thReact(sc.a, 'nod'); thSay(sc.a, esc(sc.claim) + '<em class="thaside">(I did say that part.)</em>', 'I did say that part.');
+      thMsg(false, sc.fairWhy + (sc.stage === 'guide' || TH.tries >= 2 ? ' ' + sc.hint : ''));
+      if (sc.stage === 'guide') document.querySelectorAll('#thB .thtok').forEach((x) => { if (toks[+x.dataset.i].bad) x.classList.add('glow'); });
+    }
+  };
+  document.querySelectorAll('#thB .thtok').forEach((b) => { b.onclick = () => { if (!show) hit(b); }; });
+  thButtons([]);
+  if (show) setTimeout(() => thDemo([...document.querySelectorAll('#thB .thtok')].filter((b) => toks[+b.dataset.i].bad).map((b) => () => { b.classList.add('demohl'); hit(b); }), () => {}), SET.reduced ? 100 : 700);
+}
+/* SHOW: the game does each move itself, slowly, highlighting what it touches */
+function thDemo(steps, then) {
+  const tok = TH.token = {}; $('#thBtns').innerHTML = '';
+  const ph = TH.phase, go = (i) => { if (!TH || TH.token !== tok || TH.phase !== ph) return; if (i >= steps.length) { then(); return; } steps[i](); setTimeout(() => go(i + 1), SET.reduced ? 250 : 900); };
+  go(0);
+}
+/* rebuild the fair answer from pieces: drag a piece to a gap, or tap a piece and then a gap */
+function thRebuild() {
+  const sc = TH.sc, R = sc.rebuild, show = sc.stage === 'show', guide = sc.stage === 'guide';
+  const nSlots = R.frame.filter((x) => typeof x === 'number').length; TH.filled = 0;
+  const frame = thJoin(R.frame.map((x) => [typeof x === 'number' ? '<button class="thslot" data-s="' + x + '" aria-label="Gap ' + (x + 1) + (guide && R.slotHints ? ': ' + R.slotHints[x] : '') + ', empty">' + (guide && R.slotHints ? '<small>' + esc(R.slotHints[x]) + '</small>' : '…') + '</button>' : '<span class="thglue">' + esc(x) + '</span>', typeof x === 'number' ? 'x' : x]));
+  const order = R.pieces.map((p, i) => i).sort((a, b) => (hash(a, TH.n, S.seed % 997) - hash(b, TH.n, S.seed % 997)));
+  $('#thWork').innerHTML = '<div class="thframe" id="thFrame">' + frame + '</div><div class="thtray" id="thTray">' + order.map((i) => '<button class="thcard" data-i="' + i + '" aria-pressed="false">' + esc(R.pieces[i].t) + '</button>').join('') + '</div>';
+  thTask(show ? sc.demo[2] : 'Build a fair answer: ' + thName(sc.a) + '’s own words first, then an honest objection. Drag a piece into a gap, or tap a piece and then a gap.');
+  const place = (card, slot) => {
+    const p = R.pieces[+card.dataset.i], s = +slot.dataset.s; if (slot.classList.contains('ok')) return;
+    if (p.ok === s) {
+      slot.classList.add('ok'); slot.textContent = p.t; slot.disabled = true; slot.setAttribute('aria-label', 'Gap ' + (s + 1) + ': ' + p.t);
+      card.remove(); TH.filled++; thSelect(null); SFX.good(); thReact(sc.a, 'nod'); thPuff();
+      if (s < nSlots - 1) TH.bigT = Math.max(0.12, TH.bigT - 0.18);
+      if (TH.filled === nSlots) { thMsg(null); thRebuilt(); } else thMsg(null);
+    } else {
+      TH.tries++; card.classList.remove('shakeit'); void card.offsetWidth; card.classList.add('shakeit'); thSelect(null);
+      if (p.ok != null) thMsg(false, 'Those are fair words, but they belong in a different gap.' + (TH.tries >= 2 ? ' Read the sentence aloud with it in each gap.' : ''));
+      else { thReact(sc.a, 'shake'); thSay(sc.a, esc(sc.claim || '') + '<em class="thaside">(I never said that!)</em>', 'I never said that!'); thMsg(false, p.why + (TH.tries >= 2 && sc.hint ? ' ' + sc.hint : '')); }
+    }
+  };
+  thWire('#thTray .thcard', '#thFrame .thslot', place, guide ? (card) => { const p = card ? R.pieces[+card.dataset.i] : {}; document.querySelectorAll('#thFrame .thslot').forEach((sl) => sl.classList.toggle('glow', p.ok != null && +sl.dataset.s === p.ok && !sl.classList.contains('ok'))); } : null);
+  if (show) {
+    const steps = []; for (let s = 0; s < nSlots; s++) steps.push(() => { const i = R.pieces.findIndex((p) => p.ok === s); const card = document.querySelector('#thTray .thcard[data-i="' + i + '"]'), slot = document.querySelector('#thFrame .thslot[data-s="' + s + '"]'); if (card && slot) { card.classList.add('demohl'); place(card, slot); } });
+    thButtons([]); setTimeout(() => thDemo(steps, () => {}), SET.reduced ? 100 : 700);
+  } else thButtons([]);
+}
+function thRebuilt() {
+  const sc = TH.sc, R = sc.rebuild, filled = thJoin([...document.querySelectorAll('#thFrame > *')].map((e) => [e.textContent, e.textContent]));
+  TH.bigT = 0; TH.realT = 1; thPuff(true); TH.cheer = performance.now(); thPropSay('real');
+  thSay(sc.b, esc(filled), filled); setTimeout(() => { if (TH && TH.phase === 'rebuild') { thSay(sc.a, esc(sc.agree), sc.agree); thReact(sc.a, 'jump'); } }, SET.reduced ? 0 : 900);
+  thTask(sc.stage === 'show' ? sc.demo[3] : 'A fair answer: ' + thName(sc.a) + '’s real view, and a real objection to it.');
+  thButtons([[sc.lines ? 'Take a bow' : 'Next', () => thPhase(sc.lines ? 'end' : 'sort'), true, 'thNext']]);
+}
+/* sort lines into honest disagreement (stays on stage) and strawman (through the trapdoor) */
+function thSort() {
+  const sc = TH.sc, show = sc.stage === 'show', L = sc.lines || sc.sort, B = ACADEMY.THEATRE.bins; TH.sorted = 0;
+  $('#thWork').innerHTML = '<div class="thtray" id="thTray">' + L.map((l, i) => '<button class="thcard thline" data-i="' + i + '" aria-pressed="false">' + esc(l.t) + '</button>').join('') + '</div>' +
+    '<div class="thbins"><button class="thbin honest" data-b="honest"><b>' + esc(B.honest) + '</b><small>stays on stage</small><span class="thkept"></span></button><button class="thbin straw" data-b="straw"><b>' + esc(B.straw) + '</b><small>through the trapdoor</small></button></div>';
+  thTask(show ? sc.demo[4] : sc.lines ? sc.hint : 'Sort what ' + thName(sc.b) + ' said. Disagreeing, even strongly, is not a strawman.');
+  const place = (card, bin) => {
+    const l = L[+card.dataset.i], toStraw = bin.dataset.b === 'straw';
+    if (toStraw === !!l.straw) {
+      card.remove(); TH.sorted++; thSelect(null);
+      if (toStraw) { TH.trap = performance.now(); TH.bigT = Math.min(TH.bigT, 0.3); thPuff(); thMsg(true, 'Through the trapdoor. ' + l.why); }
+      else { bin.querySelector('.thkept').insertAdjacentHTML('beforeend', '<span>' + esc(l.t) + '</span>'); thReact(sc.b, 'nod'); thMsg(true, l.why); }
+      if (TH.sorted === L.length) { thTask(sc.lines ? 'Sorted. Now answer the real plan.' : 'Sorted.'); thButtons([[sc.lines ? 'Answer fairly' : 'Finish the scene', () => thPhase(sc.lines ? 'rebuild' : 'end'), true, 'thNext']]); }
+    } else {
+      TH.tries++; card.classList.remove('shakeit'); void card.offsetWidth; card.classList.add('shakeit'); thSelect(null);
+      thMsg(false, l.straw ? 'Look again at what ' + thName(sc.b) + ' says ' + thName(sc.a) + ' wants. Did ' + thName(sc.a) + ' say that? ' + l.why : 'This one disagrees, but does it twist ' + thName(sc.a) + '’s plan? ' + l.why);
+    }
+  };
+  thWire('#thTray .thcard', '.thbins .thbin', place, null);
+  thButtons([]);
+  if (show) setTimeout(() => thDemo(L.map((l, i) => () => { const c = document.querySelector('#thTray .thcard[data-i="' + i + '"]'), b = document.querySelector('.thbin.' + (l.straw ? 'straw' : 'honest')); if (c && b) { c.classList.add('demohl'); place(c, b); } }), () => {}), SET.reduced ? 100 : 700);
+}
+function thEnd() {
+  const sc = TH.sc, N = ACADEMY.THEATRE.scenes.length, n = TH.n, a = acState(), first = (a.benches.theatre || 0) <= n;
+  if ((a.benches.theatre || 0) < n + 1) a.benches.theatre = n + 1;
+  acEarn(null, ACADEMY.THEATRE.skill, sc.stage);
+  TH.curtainT = 0; TH.cheer = performance.now(); SFX.clue();
+  thSay(sc.a, ''); thSay(sc.b, ''); $('#thWork').innerHTML = '<p class="thlesson">' + esc(sc.lesson) + '</p>';
+  thTask(n + 1 < N ? 'Curtain. Scene ' + (n + 2) + ' is ready.' : 'Curtain. That was the last scene.'); announce(sc.lesson);
+  if (n + 1 >= N && first && !G.acHas(ACADEMY.THEATRE.card)) setTimeout(() => acEarn(ACADEMY.THEATRE.card), 300);
+  const next = n + 1 < N ? [['Next scene', () => { modalOnClose = null; if (TH) cancelAnimationFrame(TH.raf); TH = null; openTheatre(n + 1); }, true, 'thNext']] : [['The programme', () => { modalOnClose = null; if (TH) cancelAnimationFrame(TH.raf); TH = null; openProgramme(); }, true, 'thNext']];
+  thButtons(next);
+}
+/* pieces: tap to pick up (and tap a target), or drag onto a target; keyboard: Enter on a piece, then Enter on a target */
+let thGhost = null;
+function thDropGhost() { if (thGhost) { thGhost.remove(); thGhost = null; } }
+function thSelect(card) {
+  if (!TH) return; if (TH.sel) { TH.sel.classList.remove('sel'); TH.sel.setAttribute('aria-pressed', 'false'); }
+  TH.sel = card || null; if (card) { card.classList.add('sel'); card.setAttribute('aria-pressed', 'true'); }
+  document.querySelectorAll('.thslot, .thbin').forEach((x) => x.classList.toggle('ready', !!card));
+}
+function thWire(cardSel, targetSel, place, onPick) {
+  document.querySelectorAll(cardSel).forEach((card) => {
+    card.onclick = () => { if (card.dataset.dragged) return; if (TH.sel === card) { thSelect(null); if (onPick) onPick(null); return; } thSelect(card); if (onPick) onPick(card); announce('Picked up: ' + card.textContent + '. Now choose where it goes.'); };
+    card.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return; const sx = e.clientX, sy = e.clientY; let drag = false;
+      const at = (ev) => { const el = document.elementFromPoint(ev.clientX, ev.clientY); return el && el.closest(targetSel); };
+      const move = (ev) => {
+        if (!drag && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) { drag = true; thDropGhost(); thGhost = card.cloneNode(true); thGhost.className = card.className + ' thghost'; document.body.appendChild(thGhost); card.classList.add('lifting'); thSelect(card); if (onPick) onPick(card); }
+        if (drag) { ev.preventDefault(); thGhost.style.left = ev.clientX + 'px'; thGhost.style.top = ev.clientY + 'px'; document.querySelectorAll(targetSel).forEach((t) => t.classList.remove('over')); const t = at(ev); if (t) t.classList.add('over'); }
+      };
+      const up = (ev) => {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+        if (!drag) return; card.classList.remove('lifting'); thDropGhost(); document.querySelectorAll(targetSel).forEach((t) => t.classList.remove('over'));
+        card.dataset.dragged = '1'; setTimeout(() => { delete card.dataset.dragged; }, 50);
+        const t = ev.type === 'pointerup' ? at(ev) : null; if (t && TH) place(card, t); else thSelect(null);
+      };
+      window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
+  });
+  document.querySelectorAll(targetSel).forEach((t) => { t.onclick = () => { if (TH && TH.sel) place(TH.sel, t); else thMsg(null, 'Pick up a piece first: tap it, or drag it here.'); }; });
+}
+function thPuff(big) { if (!TH || SET.reduced) return; const now = performance.now(); for (let i = 0; i < (big ? 26 : 10); i++) TH.puffs.push({ a: hash(i, now % 997, 3) * 6.28, v: 0.25 + hash(i, 5, now % 991) * (big ? 0.8 : 0.45), t: now, c: big ? '#ffe3a0' : '#f3efe6' }); }
+
+/* the stage */
+function thLoop(now) {
+  if (!TH) return; TH.raf = requestAnimationFrame(thLoop);
+  const c = $('#thCv'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height, k = H / 300, red = SET.reduced;
+  const ease = (cur, tgt, sp) => (red ? tgt : cur + (tgt - cur) * Math.min(1, sp));
+  TH.big = ease(TH.big, TH.bigT, 0.08); TH.real = ease(TH.real, TH.realT, 0.06); TH.curtain = ease(TH.curtain, TH.curtainT, 0.06);
+  const t = now / 1000, sc = TH.sc;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
+  // backdrop and a starry painted sky, warmer as the scene resolves
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, sc.backdrop); bg.addColorStop(1, shade(sc.backdrop, -0.45)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,240,200,.5)'; for (let i = 0; i < 18; i++) { g.beginPath(); g.arc(hash(i, 1, TH.n) * W, hash(i, 2, TH.n) * H * 0.5, (1 + hash(i, 3, 1) * 1.6) * k, 0, 7); g.fill(); }
+  const floorY = H * 0.8;
+  // spotlight on whoever spoke last
+  for (const [id, a] of Object.entries(TH.act)) { const age = now - a.t; if (age < 4000 && a.re === 'talk') { const x = a.x * W, sg = g.createRadialGradient(x, floorY, 4, x, floorY - H * 0.25, H * 0.55); sg.addColorStop(0, 'rgba(255,236,170,.32)'); sg.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = sg; g.fillRect(0, 0, W, H); } }
+  // floor
+  const fg = g.createLinearGradient(0, floorY, 0, H); fg.addColorStop(0, '#8a5a36'); fg.addColorStop(1, '#4a2e1c'); g.fillStyle = fg; g.fillRect(0, floorY, W, H - floorY);
+  g.strokeStyle = 'rgba(30,18,10,.35)'; g.lineWidth = Math.max(1, k); for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(0, floorY + i * (H - floorY) / 6); g.lineTo(W, floorY + i * (H - floorY) / 6); g.stroke(); }
+  // the trapdoor, which opens briefly when a strawman goes through it
+  const trapAge = TH.trap ? now - TH.trap : 9e9, open = trapAge < 900 ? Math.sin(Math.min(1, trapAge / 900) * Math.PI) : 0;
+  g.fillStyle = '#2a1a10'; g.fillRect(W * 0.62, floorY + 4 * k, W * 0.14, (H - floorY) * 0.5); g.fillStyle = 'rgba(0,0,0,' + (0.3 + open * 0.6).toFixed(3) + ')'; g.fillRect(W * 0.62, floorY + 4 * k, W * 0.14, (H - floorY) * 0.5 * Math.max(0.15, open));
+  // the prop: the distortion (big) and the real thing (real)
+  const cx = W * 0.5;
+  if (TH.big > 0.01) thDrawProp(g, sc.prop.big, cx, floorY, k, TH.big, t, red);
+  if (TH.real > 0.01) thDrawProp(g, sc.prop.real, cx, floorY, k, TH.real, t, red);
+  // puffs
+  TH.puffs = TH.puffs.filter((p) => now - p.t < 900);
+  for (const p of TH.puffs) { const age = (now - p.t) / 900, r = age * p.v * H * 0.5; g.fillStyle = p.c; g.globalAlpha = 1 - age; g.beginPath(); g.arc(cx + Math.cos(p.a) * r, floorY - H * 0.22 + Math.sin(p.a) * r * 0.7, (3 + 5 * (1 - age)) * k, 0, 7); g.fill(); g.globalAlpha = 1; }
+  // actors
+  const sc2 = H * 0.36 / 33;
+  for (const [id, a] of Object.entries(TH.act)) {
+    const lk = ACADEMY.THEATRE.looks[id], age = (now - a.t) / 1000; let dx = 0, dy = 0;
+    if (!red) {
+      if (a.re === 'talk' && age < 2.2) dy = -Math.abs(Math.sin(age * 9)) * 3 * k;
+      if (a.re === 'shake' && age < 0.7) dx = Math.sin(age * 40) * 5 * k * (1 - age / 0.7);
+      if (a.re === 'nod' && age < 0.6) dy = Math.sin(age / 0.6 * Math.PI * 2) * 3 * k;
+      if (a.re === 'jump' && age < 0.8) dy = -Math.sin(age / 0.8 * Math.PI) * 18 * k;
+      if (a.re === 'bow' && age < 1.2) dy = Math.sin(age / 1.2 * Math.PI) * 5 * k;
+    }
+    const x = a.x * W + dx, y = floorY + dy - 2 * k, dir = a.x < 0.5 ? 'r' : 'l';
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(a.x * W, floorY + 2 * k, 13 * sc2, 3.5 * sc2, 0, 0, 7); g.fill();
+    g.save(); g.translate(x, y); personDraw(g, 0, 0, lk, dir, red ? { key: 's', step: 0, bob: 0, blink: false } : poseOf(lk, t + a.x * 3, a.re === 'talk' && age < 2.2), sc2); g.restore();
+  }
+  // curtains and valance
+  const cw = W * 0.5 * (1 - TH.curtain * 0.86);
+  for (const side of [0, 1]) {
+    const x0 = side ? W - cw : 0, cg = g.createLinearGradient(x0, 0, x0 + cw, 0);
+    for (let i = 0; i <= 6; i++) cg.addColorStop(i / 6, i % 2 ? '#7d1d27' : '#a52a36'); g.fillStyle = cg; g.fillRect(x0, 0, cw, H);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(side ? x0 : x0 + cw - 3 * k, 0, 3 * k, H);
+  }
+  g.fillStyle = '#8e2330'; g.fillRect(0, 0, W, H * 0.08); g.fillStyle = '#d9b25f'; g.fillRect(0, H * 0.08, W, 2 * k);
+  for (let i = 0; i < 12; i++) { g.fillStyle = '#8e2330'; g.beginPath(); g.arc((i + 0.5) * W / 12, H * 0.08, W / 24, 0, Math.PI); g.fill(); }
+  // footlights and the audience, who bounce when something good happens
+  for (let i = 0; i < 7; i++) { const x = (i + 0.5) * W / 7, lg = g.createRadialGradient(x, H, 1, x, H, 30 * k); lg.addColorStop(0, 'rgba(255,220,140,.55)'); lg.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = lg; g.fillRect(x - 30 * k, H - 30 * k, 60 * k, 30 * k); }
+  const cheerAge = (now - TH.cheer) / 1000;
+  for (let i = 0; i < 14; i++) { const x = (i + 0.5) * W / 14 + (hash(i, 7, 1) - 0.5) * 10 * k, hop = !red && cheerAge < 1.6 ? Math.abs(Math.sin(cheerAge * 9 + i)) * 7 * k * (1 - cheerAge / 1.6) : 0;
+    g.fillStyle = ['#1a1310', '#221813', '#15100d'][i % 3]; g.beginPath(); g.arc(x, H - 6 * k - hop, 10 * k, 0, 7); g.fill(); g.fillRect(x - 12 * k, H - 6 * k - hop, 24 * k, 12 * k); }
+}
+/* props, drawn in the Academy's rounded, outlined style; s (0..1) is how far they have grown */
+function thDrawProp(g, kind, cx, fy, k, s, t, red) {
+  const OL = PROP_OL; g.save(); g.translate(cx, fy); g.scale(k, k); g.lineWidth = 1.4; g.strokeStyle = OL;
+  const box = (x, y, w, h, c, r = 3) => { rrect(g, x, y, w, h, r); g.fillStyle = c; g.fill(); g.stroke(); };
+  const wob = red ? 0 : Math.sin(t * 3) * 2 * s;
+  if (kind === 'furniture') {
+    g.scale(s, s); g.rotate(wob * 0.01);
+    const items = [[-70, -26, 60, 26, '#8a5a36'], [10, -30, 70, 30, '#a66e3f'], [-50, -62, 50, 36, '#6e4a2c'], [5, -70, 55, 40, '#9a6b3e'], [-30, -105, 70, 34, '#b07a46'], [-12, -140, 40, 36, '#7a4e2e'], [-62, -128, 30, 24, '#c48a52'], [30, -112, 34, 30, '#8f5d35']];
+    for (const [x, y, w, h, c] of items) { box(x, y, w, h, c); g.strokeStyle = 'rgba(40,25,15,.5)'; g.beginPath(); g.moveTo(x + 4, y + h / 2); g.lineTo(x + w - 4, y + h / 2); g.stroke(); g.strokeStyle = OL; }
+    for (const [x, y] of [[-80, -160], [40, -150], [-10, -175]]) { g.strokeStyle = '#5a3a22'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 30); g.moveTo(x, y + 14); g.lineTo(x + 18, y + 14); g.lineTo(x + 18, y + 30); g.stroke(); }
+  } else if (kind === 'bench') {
+    g.scale(s, s); box(-34, -24, 68, 7, '#a0703f'); box(-34, -40, 68, 6, '#b07a46'); g.fillStyle = '#5e4630'; g.fillRect(-30, -17, 5, 17); g.fillRect(25, -17, 5, 17); g.fillRect(-30, -40, 4, 18); g.fillRect(26, -40, 4, 18);
+  } else if (kind === 'night') {
+    g.globalAlpha = Math.min(1, s); g.fillStyle = 'rgba(10,12,40,.55)'; g.fillRect(-400, -400, 800, 400); g.globalAlpha = 1;
+    const r = 55 * s; const mg = g.createRadialGradient(-10, -150, 4, 0, -140, r); mg.addColorStop(0, '#fffbe6'); mg.addColorStop(1, '#e8d58a'); g.fillStyle = mg; g.beginPath(); g.arc(0, -140, r, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(180,160,100,.5)'; g.beginPath(); g.arc(-14 * s, -150, 9 * s, 0, 7); g.arc(16 * s, -128, 6 * s, 0, 7); g.fill();
+    box(-40 * s, -50 * s, 80 * s, 50 * s, '#5a4a6e'); g.fillStyle = '#ffd27a'; for (let i = 0; i < 3; i++) g.fillRect((-30 + i * 22) * s, -38 * s, 12 * s, 14 * s);
+    g.fillStyle = '#fff6c8'; g.font = 'bold ' + Math.round(14 * s + 1) + 'px Georgia'; g.textAlign = 'center'; g.fillText('Z z z', 60 * s, -80 * s);
+  } else if (kind === 'clock') {
+    g.scale(s, s); g.fillStyle = '#5e4630'; g.fillRect(-4, -40, 8, 40); box(-24, -86, 48, 48, '#f3ead2', 24);
+    g.strokeStyle = '#3a2a1c'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -62); g.lineTo(0, -78); g.moveTo(0, -62); g.lineTo(12, -56); g.stroke();
+    g.fillStyle = '#c8963e'; g.font = 'bold 9px Georgia'; g.textAlign = 'center'; g.fillText('+1 hour', 0, -92);
+  } else if (kind === 'wave') {
+    g.scale(s, s); for (let i = 0; i < 5; i++) box(-60 + i * 4, -20 - i * 18, 50, 18, ['#8a3f3f', '#3f5a8a', '#5a7a3f', '#8a6a3f', '#5a3f7a'][i], 2);
+    const wy = red ? 0 : Math.sin(t * 2.4) * 6; g.fillStyle = '#3f86b8'; g.beginPath(); g.moveTo(-10, 0); g.quadraticCurveTo(10, -150 + wy, 90, -170 + wy); g.quadraticCurveTo(40, -140 + wy, 60, -110 + wy); g.quadraticCurveTo(110, -80, 100, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#e8f4fb'; g.beginPath(); g.arc(88, -168 + wy, 8, 0, 7); g.arc(72, -160 + wy, 6, 0, 7); g.arc(100, -158 + wy, 5, 0, 7); g.fill();
+  } else if (kind === 'bottle') {
+    g.scale(s, s); box(-9, -46, 18, 46, '#7fb6d6', 5); box(-6, -54, 12, 9, '#3f6e8a', 2); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(-5, -40, 3, 30);
+  } else if (kind === 'ship') {
+    g.scale(s, s); g.rotate(wob * 0.02);
+    g.fillStyle = '#5a3c26'; g.beginPath(); g.moveTo(-110, -40); g.lineTo(110, -40); g.lineTo(80, 0); g.lineTo(-80, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#3a2a1c'; for (let i = -3; i <= 3; i++) { g.beginPath(); g.arc(i * 26, -22, 5, 0, 7); g.fill(); }
+    g.fillStyle = '#4a3020'; g.fillRect(-4, -190, 8, 150); g.fillRect(-64, -150, 6, 110); g.fillRect(58, -150, 6, 110);
+    for (const [x, y, w, h] of [[-50, -180, 100, 50], [-46, -125, 92, 50], [-96, -140, 60, 70], [36, -140, 60, 70]]) { g.fillStyle = '#f2ead6'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y + 12, x + w, y); g.lineTo(x + w, y + h); g.quadraticCurveTo(x + w / 2, y + h - 10, x, y + h); g.closePath(); g.fill(); g.stroke(); }
+    g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(4, -190); g.lineTo(34, -182); g.lineTo(4, -174); g.fill();
+  } else if (kind === 'ferry') {
+    g.scale(s, s); g.fillStyle = '#6b4a2e'; g.beginPath(); g.moveTo(-40, -16); g.lineTo(40, -16); g.lineTo(30, 0); g.lineTo(-30, 0); g.closePath(); g.fill(); g.stroke();
+    box(-14, -34, 28, 18, '#e8dcc0', 2); g.fillStyle = '#7fa3b6'; g.fillRect(-9, -30, 7, 7); g.fillRect(2, -30, 7, 7); g.fillStyle = '#3a2a1c'; g.fillRect(-2, -48, 4, 14);
+  }
+  g.restore();
+}
+
 function wire() {
   window.addEventListener('keydown', (e) => {
     ac();
@@ -2850,6 +3165,8 @@ window.__LR = {
   face(sp) { const d = $('#dlg'); d.classList.add('open'); drawFace(sp); },
   pages(t) { return pagesOf(t); }, say(id) { startDialog(id); }, allNodes() { return NODES; }, line(id) { return fillName(resolve(NODES[id].t)); },
   hintMark() { return hintMark; },
+  /* v0.7.2 Strawman Theatre (tests only): the scene, phase, prop sizes and progress */
+  theatre() { return TH ? { n: TH.n, id: TH.sc.id, stage: TH.sc.stage, phase: TH.phase, big: TH.bigT, real: TH.realT, filled: TH.filled || 0, sorted: TH.sorted || 0, found: TH.found || 0, progress: thProgress() } : { progress: thProgress() }; },
   /* v0.7.0 Academy (tests only): the open workshop step, its puzzle, and how the page grades each option */
   ws() { return WS ? Object.assign({}, WS) : null; },
   acStep() { if (!WS || WS.bench == null) return null; const b = ACADEMY.WORKSHOPS[WS.wid].benches.find((x) => x.id === WS.bench); return b.steps[WS.step]; },

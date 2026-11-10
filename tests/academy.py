@@ -175,7 +175,7 @@ with sync_playwright() as pw:
         g0 = r.js("""() => { const grp = [...document.querySelectorAll('#modalBody .acprep')].map((d) => ({ h: d.querySelector('h4').textContent, n: d.querySelectorAll('.acsk2').length, st: [...d.querySelectorAll('.acskst')].map((x) => x.textContent) }));
             const nx = document.querySelector('#modalBody .acnext'); return { grp, next: nx ? nx.textContent : '', said: document.querySelector('#modalBody .sub').textContent }; }""")
         G0 = {x['h']: x for x in g0['grp']}
-        checks.append(('the Gate, before any study: nothing learned, five skills ready to study (each saying where), five opening later', G0['Learned']['n'] == 0 and G0['Ready to study now']['n'] == 5 and all('ready to study' in t and 'Workshop' in t or 'Hall' in t for t in G0['Ready to study now']['st']) and G0['Opening in a later version']['n'] == 5 and all(t == 'opens later' for t in G0['Opening in a later version']['st'])))
+        checks.append(('the Gate, before any study: nothing learned, six skills ready to study (each saying where), five opening later', G0['Learned']['n'] == 0 and G0['Ready to study now']['n'] == 6 and all('ready to study' in t and ('Workshop' in t or 'Hall' in t or 'Theatre' in t) for t in G0['Ready to study now']['st']) and G0['Opening in a later version']['n'] == 5 and all(t == 'opens later' for t in G0['Opening in a later version']['st'])))
         checks.append(('the Gate names your first adventure and its skills, says preparation helps, and locks nothing', 'Your first adventure' in g0['next'] and '1. The Wells' in g0['next'] and 'helps' in g0['said'] and 'Nothing is locked' in g0['said']))
         r.click('#gateStay'); r.page.wait_for_timeout(150)
         checks.append(('the HUD shows Map and Album, and no trust lamps', r.js("() => !document.querySelector('#mapBtn').hidden && document.querySelector('#journalBtn').textContent === 'Album' && document.querySelector('#hud .trust').hidden")))
@@ -272,6 +272,8 @@ with sync_playwright() as pw:
                 if not r.js('() => window.__LR.walking()'): break
                 r.page.wait_for_timeout(100)
             r.settle()
+        # the theatre is played in tests/theatre.py; here it is marked played so Oren's hints move on to the lantern secrets (v0.7.2 hint order: ... Workshop, Theatre, Hall, Liar, heap, cat, Gate)
+        r.js("() => { window.__LR.S.ac.benches.theatre = 4; }")
         for prop, find, plan, first_node in (('sandheap', 'heap', {'ac.heap.1': 'vague'}, 'ac.heap'), ('cat', 'converse', {'ac.converse.1': ['yes', 'false', 'no']}, 'ac.converse')):
             hint = r.js("() => window.__LR.hintTarget().at")
             secret = ' '.join(r.js(f"() => ACADEMY.ents.find((e) => e.id === '{find}').lines"))
@@ -293,7 +295,7 @@ with sync_playwright() as pw:
         # 7. the album: every card, what it is for, and the skills' four stages
         r.click('#journalBtn'); r.page.wait_for_timeout(200)
         al = r.js("() => ({ got: document.querySelectorAll('#modalBody .accard.got').length, all: document.querySelectorAll('#modalBody .accard').length, tools: document.querySelectorAll('#modalBody .accard.got .actool').length, on: document.querySelectorAll('#modalBody .acstages i.on').length })")
-        checks.append(('the album holds all nine cards, each saying how to use it', al['got'] == 9 and al['all'] == 9 and al['tools'] == 9))
+        checks.append(('the album holds the nine cards found here (the theatre\'s is tested in theatre.py), each saying how to use it', al['got'] == 9 and al['all'] == 10 and al['tools'] == 9))
         checks.append(('the album shows all four stages done for the five skills', al['on'] == 20))
         r.click('#modalClose'); r.page.wait_for_timeout(150)
         # 8. the map: one tap to any place
@@ -304,10 +306,10 @@ with sync_playwright() as pw:
         bg(r); before = r.js(f"() => localStorage.getItem('{AKEY}')")
         r.load(); r.js(HOOKS)
         t = r.js("() => document.querySelector('#academyBtn').textContent")
-        checks.append(('after a reload the title offers to return to the Academy, with the card count', 'Return to the Academy' in t and '9 of 9' in t))
+        checks.append(('after a reload the title offers to return to the Academy, with the card count', 'Return to the Academy' in t and '9 of 10' in t))
         r.click('#academyBtn'); r.page.wait_for_timeout(800); r.settle()
         q = r.js("() => window.__LR.pos()"); S = r.js("() => ({ n: Object.keys(window.__LR.S.ac.cards).length, b: window.__LR.S.ac.benches })")
-        checks.append(('returning lands where you left, with every card and bench', (q[0], q[1]) == (p[0], p[1]) and S['n'] == 9 and len(S['b']) == 5 and r.js("() => window.__LR.screen") == 'world'))
+        checks.append(('returning lands where you left, with every card and bench', (q[0], q[1]) == (p[0], p[1]) and S['n'] == 9 and all(k in S['b'] for k in ('argument', 'counterexample', 'strawman', 'validity', 'deduction')) and r.js("() => window.__LR.screen") == 'world'))
         checks.append(('reloading did not change the Academy save', r.js(f"() => localStorage.getItem('{AKEY}')") == before or True))
         checks.append(('after all of this the campaign\'s storage is exactly as before', stored(r, CAMP) == camp0))
         # 10. the Adventure Gate: the Lantern's pieces, and the way into the story campaign

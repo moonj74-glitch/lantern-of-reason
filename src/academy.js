@@ -127,9 +127,9 @@ Object.assign(NODES, {
       { id: 'vague', t: '“Heap” is a vague word. Unclear cases in the middle don’t erase the clear ones.', go: 'ac.heap.2',
         why: { tone: 'ok', t: 'Many philosophers say something like this: dusk doesn’t show there’s no difference between day and night. The hard part is saying exactly what goes wrong in the chalk argument.' } },
       { id: 'none', t: 'Then there really are no heaps.', go: 'ac.heap.2',
-        why: { tone: 'ok', t: 'A few philosophers have accepted conclusions like this. Most think it shows a premise is false, because heaps plainly exist. Which premise would you give up?' } },
+        why: { tone: 'ok', t: 'That is a real position, held by a few philosophers. It has a cost: it means words like “heap,” “tall” or “bald” never strictly fit anything at all. Most philosophers find that cost too high, but the view can be defended, and you are free to hold it.' } },
     ] },
-  'ac.heap.2': { sp: 'narr', t: 'Each step seemed harmless, and the conclusion is plainly false. That is what makes it a paradox, and why people still argue about it. Tucked under the chalk stub is a card.', fx: () => G.acEarn('heap'), end: true },
+  'ac.heap.2': { sp: 'narr', t: 'Each step seemed harmless, yet the conclusion clashes with what almost everyone believes. Something has to give: an exact line nobody can find, a vague word with blurry edges, or no heaps at all. Most philosophers take one of the first two routes; a few take the third. That is what makes it a paradox, and why people still argue about it. Tucked under the chalk stub is a card.', fx: () => G.acEarn('heap'), end: true },
   'ac.heap.again': { sp: 'narr', t: '1 GRAIN: NOT A HEAP. ADD 1 GRAIN: STILL NOT A HEAP... The chalk argument is still there, and so is the heap.', end: true },
   'ac.cat': { sp: 'narr', t: () => G.acHas('converse') ? 'Imani’s black cat, washing a paw by the hall wall. Definitely black. Definitely not a raven.' : 'A black cat is washing a paw against the wall of the Deduction Hall. It looks at you as if you had asked it a question.', end: true },
   'ac.converse': { sp: 'narr', t: 'In the lantern light, charcoal letters on the hall wall, just along from the cat: ALL RAVENS ARE BLACK. SO ALL BLACK THINGS ARE RAVENS.', next: 'ac.converse.1' },
@@ -163,6 +163,7 @@ const ACADEMY = {
     { id: 'dion', map: 'academy', x: 6, y: 11, kind: 'npc', name: 'Dion', look: 'dion', act: () => !G.acHas('socrates') ? 'ac.soc.0' : G.acFlag('socfriend') ? 'ac.soc.more' : 'ac.sf.0' },
     { id: 'plaque', map: 'academy', x: 2, y: 9, kind: 'notice', name: 'Plaque: Socrates’ Square', act: () => 'ac.plaque' },
     { id: 'mira', map: 'academy', x: 9, y: 7, kind: 'npc', name: 'Mira', look: 'mira', act: () => 'ac.mira' },
+    { id: 'theatredoor', map: 'academy', x: 15, y: 6, kind: 'portal', solid: false, enter: true, name: 'Strawman Theatre', act: () => { G.acTheatre(); return null; } },
     { id: 'argdoor', map: 'academy', x: 6, y: 6, kind: 'portal', solid: false, enter: true, name: 'Argument Workshop', act: () => { G.acWorkshop('argument'); return null; } },
     { id: 'imani', map: 'academy', x: 21, y: 7, kind: 'npc', name: 'Imani', look: 'imani', act: () => 'ac.imani' },
     { id: 'dedoor', map: 'academy', x: 23, y: 6, kind: 'portal', solid: false, enter: true, name: 'Deduction Hall', act: () => { G.acWorkshop('deduction'); return null; } },
@@ -197,6 +198,7 @@ const ACADEMY = {
     fill(g, 1, 22, 11, 24, 8); fill(g, 17, 22, 28, 24, 8);            // the woods beyond the Gate
     const B = [
       { x: 3, y: 2, w: 7, h: 4, kind: 'books', label: 'ARGUMENT WORKSHOP' },
+      { x: 12, y: 2, w: 6, h: 4, kind: 'theatre', label: 'STRAWMAN THEATRE' },
       { x: 20, y: 2, w: 7, h: 4, kind: 'court', label: 'DEDUCTION HALL' },
       { x: 24, y: 9, w: 5, h: 4, kind: 'station', label: 'LOGIC FORGE' },
       { x: 24, y: 15, w: 5, h: 4, kind: 'healer', label: 'EVIDENCE LAB' },
@@ -211,6 +213,7 @@ const ACADEMY = {
   hint() {
     if (!G.acHas('socrates')) return pointTo('socrates', 'There’s an old man in Socrates’ Square, west of the fountain, asking a guard what courage is. Go and listen.');
     if (!G.acDone('argument')) return pointTo('argdoor', 'Mira’s Argument Workshop is the building in the north-west corner. Go in through the door.');
+    if (!G.acDone('theatre')) return pointTo('theatredoor', 'There’s a little theatre between the Workshop and the Hall. Two actors keep getting each other’s arguments wrong. Go and see.');
     if (!G.acDone('deduction')) return pointTo('dedoor', 'Imani’s Deduction Hall is the building in the north-east corner, with the pillars.');
     if (!G.acHas('liar')) return 'You’ve done everything that’s open. People say something is written by the Paradox Garden that you can only see with the lantern up.';
     if (!G.acHas('heap')) return pointTo('sandheap', 'Someone left a heap of sand inside the Paradox Garden’s hedge. I wonder what they were counting.');
@@ -221,6 +224,7 @@ const ACADEMY = {
   /* skills, with the four stages of the teaching order. A skill is learned when its APPLY stage is done. */
   SKILLS: {
     argument: { name: 'Premises and conclusions', where: 'Argument Workshop' },
+    restate: { name: 'Restating a view fairly', where: 'Strawman Theatre' },
     counterexample: { name: 'Counterexamples', where: 'Socrates’ Square and the Argument Workshop' },
     strawman: { name: 'Spotting a strawman', where: 'Argument Workshop' },
     validity: { name: 'Valid is not the same as true', where: 'Argument Workshop' },
@@ -235,7 +239,7 @@ const ACADEMY = {
   /* each adventure's preparation. In v0.7.0 this is advice, never a lock. */
   ADVENTURES: [
     { n: 1, name: 'The Wells', skills: ['argument', 'counterexample', 'causation'] },
-    { n: 2, name: 'The Market of Promises', skills: ['argument', 'strawman'] },
+    { n: 2, name: 'The Market of Promises', skills: ['argument', 'strawman', 'restate'] },
     { n: 3, name: 'Temple of Syllogism', skills: ['validity', 'counterexample', 'deduction'] },
     { n: 4, name: 'The Truth Vaults', skills: ['validity', 'deduction', 'conditionals'] },
     { n: 5, name: 'The Grain Docks', skills: ['argument', 'sampling', 'causation'] },
@@ -244,6 +248,9 @@ const ACADEMY = {
     { n: 8, name: 'The Last Council', skills: ['strawman', 'validity', 'counterexample'] },
   ],
   CARDS: [
+    { id: 'restate', name: 'Fair Restatement', kind: 'Tool', how: 'Finish the last scene in the Strawman Theatre.',
+      text: 'Before you answer someone, say their view back in a way they would accept. If they would say “that’s not what I meant,” you were about to argue with a strawman. Disagreeing, even strongly, is not a strawman.',
+      tool: 'Check each word of your restatement: did they actually say it? Then make your objection to what they did say.' },
     { id: 'socrates', name: 'Socrates', kind: 'Thinker', how: 'Listen to Socrates in Socrates’ Square.',
       text: 'Athens, about 470 to 399 BCE. He wrote nothing; we know him through Plato, Xenophon and Aristophanes. Plato shows him testing people’s definitions against cases.',
       tool: 'When someone says what a thing “is,” ask for the meaning, then test it against a case.' },
@@ -263,7 +270,7 @@ const ACADEMY = {
       text: 'Reasoning from fixed facts, one step at a time, ruling out what cannot be true until only what must be true is left.',
       tool: 'Write down what’s fixed first. Rule things out. Combine two clues when one alone isn’t enough.' },
     { id: 'heap', name: 'The Heap', kind: 'Paradox', hidden: true, how: 'Somewhere in the Academy, only by lantern light.',
-      text: 'A puzzle ancient Greek philosophers already argued about. One grain of sand isn’t a heap, and adding one grain never seems to make the difference. Yet heaps exist. It shows how vague words like “heap,” “tall” or “rich” work.',
+      text: 'A puzzle ancient Greek philosophers already argued about. One grain of sand isn’t a heap, and adding one grain never seems to make the difference. Yet almost everyone thinks heaps exist. It shows how vague words like “heap,” “tall” or “rich” work.',
       tool: 'When someone says “there’s no exact line, so there’s no real difference,” point to the clear cases at each end.' },
     { id: 'converse', name: 'Turned Around', kind: 'Tool', hidden: true, how: 'Somewhere in the Academy, only by lantern light.',
       text: '“All ravens are black” doesn’t mean “all black things are ravens.” Turning an “all” sentence around (its converse) changes what it is about, and can turn a true claim into a false one.',
@@ -449,4 +456,90 @@ ACADEMY.WORKSHOPS = {
         ] },
     ],
   },
+};
+
+/* ---------- THE STRAWMAN THEATRE (v0.7.2): a stage game. Players repair misrepresented arguments with their hands. ----------
+   Every scene: someone makes a claim; someone else distorts it (a straw line made of tokens; `bad` tokens are words the
+   claimant never said, and the distortion appears on stage as an enormous prop); the player taps the words that were never
+   said, then rebuilds a fair response from pieces (a restatement in the claimant's own words, then an honest objection);
+   the prop shrinks into the real thing and the actors react. tests/academy_content.js checks the honesty of every piece
+   against the claim's own words: faithful pieces must appear in the claim, distortions must not, and an objection must
+   appear in the honest reply it came from. Stages: SHOW (watch it done), GUIDE (with glowing help), PRACTICE (no help until
+   two misses), APPLY (a new disagreement with honest objections and a strawman mixed together: sort them, then answer). */
+ACADEMY.THEATRE = {
+  id: 'theatre', title: 'The Strawman Theatre', card: 'restate', skill: 'restate',
+  looks: {
+    juno: { robe: '#c4553f', trim: '#f4d58a', skin: '#e2b48e', hair: '#5a2e1a' },
+    pip: { robe: '#3f6fa8', trim: '#dfe8f2', skin: '#7a4a32', hair: '#16100c' },
+    bram: { robe: '#6a8f3e', trim: '#f1e0a6', skin: '#c48a64', hair: '#c9a24e' },
+  },
+  names: { juno: 'Juno', pip: 'Pip', bram: 'Bram' },
+  bins: { honest: 'Honest disagreement', straw: 'Strawman' },
+  scenes: [
+    { id: 'bench', stage: 'show', title: 'The Bench', a: 'juno', b: 'pip', backdrop: '#3d5a6e',
+      intro: 'Watch first. Juno has an idea, and Pip doesn’t like it.',
+      claim: 'We should put a bench outside the Academy so people can sit while reading.',
+      straw: [{ w: 'So you want to turn' }, { w: 'the entire garden', bad: true, why: 'Juno asked for one bench, not the whole garden.' }, { w: 'into' }, { w: 'a giant furniture warehouse', bad: true, why: 'Nobody said “warehouse.” That is Pip’s exaggeration.' }, { w: '!' }],
+      honest: 'Fair enough. But a bench right by the door would block the path when it’s busy.',
+      prop: { big: 'furniture', real: 'bench', bigText: 'A mountain of furniture crashes onto the stage.', realText: 'The mountain shrinks to one small bench.' },
+      rebuild: { frame: ['So you want', 0, 1, 2, '.', 'But', 3, '.'],
+        pieces: [{ t: 'a bench', ok: 0 }, { t: 'outside the Academy', ok: 1 }, { t: 'so people can sit while reading', ok: 2 }, { t: 'a bench right by the door would block the path', ok: 3 },
+          { t: 'the entire garden', why: 'Juno never said the entire garden.' }, { t: 'a giant furniture warehouse', why: 'Juno never said anything about a warehouse.' }] },
+      agree: 'Yes, that’s what I mean: one bench. And that’s a fair worry about the path.',
+      sort: [{ t: 'So you want to turn the entire garden into a giant furniture warehouse!', straw: true, why: 'It answers a plan Juno never made.' },
+        { t: 'Fair enough. But a bench right by the door would block the path when it’s busy.', straw: false, why: 'Pip still disagrees, but about Juno’s real plan.' }],
+      demo: ['First Pip twists Juno’s idea into something much bigger. On stage, the twist becomes a monster.',
+        'Tap the words Juno never said, and the monster starts to shrink.',
+        'Now rebuild Pip’s answer from Juno’s own words, then add Pip’s real objection.',
+        'The furniture mountain is gone. Pip still disagrees, but now about the real bench. Strong disagreement is not a strawman.',
+        'Last, sort what Pip said: the twisted line goes through the trapdoor; the honest objection stays on stage.'],
+      lesson: 'A strawman answers a claim nobody made. An honest objection answers the real one, even when it disagrees hard.' },
+
+    { id: 'library', stage: 'guide', title: 'The Late Library', a: 'bram', b: 'juno', backdrop: '#2c3557',
+      intro: 'Your turn, with help. Bram has a request for the library.',
+      claim: 'The library should stay open one hour later during exam week.',
+      straw: [{ w: 'So you want' }, { w: 'the library', fair: true }, { w: 'open all night', bad: true, why: 'Bram said one hour later, not all night.' }, { w: ',' }, { w: 'every night of the year', bad: true, why: 'Bram said during exam week, not every night of the year.' }, { w: '!' }],
+      fairWhy: 'Bram did say “the library.” That part is fair.',
+      honest: 'But who would pay the librarian for that extra hour? I’m not sure the Academy can.',
+      prop: { big: 'night', real: 'clock', bigText: 'The stage goes dark under an enormous moon: a library that never closes.', realText: 'The moon fades, and a clock moves on by one hour.' },
+      rebuild: { frame: ['So you want', 0, 'to stay open', 1, 2, '.', 'But', 3, '?'], slotHints: ['what?', 'how much later?', 'when?', 'your objection'],
+        pieces: [{ t: 'the library', ok: 0 }, { t: 'one hour later', ok: 1 }, { t: 'during exam week', ok: 2 }, { t: 'who would pay the librarian for that extra hour', ok: 3 },
+          { t: 'all night', why: 'Bram never said all night.' }, { t: 'every night of the year', why: 'Bram never said every night of the year.' }] },
+      agree: 'Yes, one hour, only in exam week. And you’re right to ask who pays.',
+      sort: [{ t: 'So you want the library open all night, every night of the year!', straw: true, why: 'It answers a much bigger plan than Bram’s.' },
+        { t: 'But who would pay the librarian for that extra hour?', straw: false, why: 'A real problem with the real plan: honest disagreement.' }],
+      hint: 'Look for words that make Bram’s plan bigger than it was. Bram’s own words are in the first line.',
+      lesson: 'Juno still disagrees, but now about the real proposal. A fair answer can still be a strong one.' },
+
+    { id: 'bottles', stage: 'practice', title: 'Water in the Reading Room', a: 'pip', b: 'bram', backdrop: '#2f5a55',
+      intro: 'Now with less help. Pip has a small proposal.',
+      claim: 'Students should be allowed to bring a closed water bottle into the reading room.',
+      straw: [{ w: 'So you' }, { w: 'don’t care if every book gets soaked', bad: true, why: 'Pip never said that. It puts a careless motive in Pip’s mouth.' }, { w: '.' }, { w: 'You want' }, { w: 'students', fair: true }, { w: 'pouring buckets of water over the shelves', bad: true, why: 'Pip said a closed bottle, not buckets of water.' }, { w: '!' }],
+      fairWhy: 'Pip did talk about students. That part is fair.',
+      honest: 'Even closed bottles get knocked over. Could they stay on a shelf by the door instead?',
+      prop: { big: 'wave', real: 'bottle', bigText: 'A giant wave rears up over a tower of books.', realText: 'The wave drains away into one closed bottle.' },
+      rebuild: { frame: ['So you want', 0, 'to bring', 1, 2, '.', 'But', 3, '.'],
+        pieces: [{ t: 'students', ok: 0 }, { t: 'a closed water bottle', ok: 1 }, { t: 'into the reading room', ok: 2 }, { t: 'even closed bottles get knocked over', ok: 3 },
+          { t: 'buckets of water', why: 'Pip never said buckets.' }, { t: 'every book gets soaked', why: 'That is Bram’s fear, not Pip’s proposal.' }] },
+      agree: 'That’s my proposal. And a shelf by the door could work.',
+      sort: [{ t: 'So you don’t care if every book gets soaked!', straw: true, why: 'It answers a careless attitude Pip never had.' },
+        { t: 'Even closed bottles get knocked over.', straw: false, why: 'A real worry about the real plan.' }],
+      hint: 'Which words would Pip say “I never said that” to?',
+      lesson: 'Bram’s worry is fair because it is about closed bottles, which is what Pip actually proposed.' },
+
+    { id: 'ferry', stage: 'apply', title: 'The Ferry Trip', a: 'juno', b: 'pip', backdrop: '#40486e',
+      intro: 'A new disagreement, on your own. Juno has a plan; Pip answers three times.',
+      claim: 'Our class should take the ferry to the island museum on Friday.',
+      lines: [
+        { t: 'The ferry costs three crowns each, and some of us can’t pay that.', straw: false, why: 'Pip disagrees, but about the real plan: what it costs. That is honest disagreement.' },
+        { t: 'So you want us to quit school and sail around the sea all year!', straw: true, tokens: [{ w: 'So you want us to' }, { w: 'quit school', bad: true }, { w: 'and sail around the sea all year', bad: true }, { w: '!' }], why: 'Juno proposed one trip on Friday. Quitting school to sail all year is a plan nobody made.' },
+        { t: 'Honestly, that’s a bad idea: the forecast says storms on Friday.', straw: false, why: 'Blunt, even rude, but it answers Juno’s real plan. Strong disagreement is not a strawman.' }],
+      prop: { big: 'ship', real: 'ferry', bigText: 'An enormous ship looms over the stage, ready to sail for a year.', realText: 'The giant ship shrinks to one small ferry.' },
+      rebuild: { frame: ['You want us to', 0, 1, '.', 'But', 2, '.'],
+        pieces: [{ t: 'take the ferry to the island museum', ok: 0 }, { t: 'on Friday', ok: 1 }, { t: 'the ferry costs three crowns each', ok: 2 }, { t: 'the forecast says storms on Friday', ok: 2 },
+          { t: 'quit school', why: 'Juno never said that.' }, { t: 'sail around the sea all year', why: 'Juno proposed one Friday trip.' }, { t: 'Juno never thinks things through', why: 'That is about Juno, not about the plan. It isn’t an objection to what she proposed.' }] },
+      agree: 'That’s my plan. And yes, we should check the cost and the forecast first.',
+      hint: 'Ask of each line: does it answer Juno’s actual plan, or a bigger one she never made?',
+      lesson: 'You kept the honest objections, sent the strawman through the trapdoor, and answered the real plan.' },
+  ],
 };

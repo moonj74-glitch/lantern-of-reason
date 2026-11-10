@@ -399,3 +399,57 @@ body.reduced .accard.big { animation: none; }
 .acsk2.later { opacity: .72; border-style: dashed; }
 .acall { margin: 8px 0 4px; } .acall summary { cursor: pointer; font-weight: 700; color: var(--gold); padding: 8px 0; min-height: 44px; display: list-item; }
 @supports not (inset: 0) { .acsk2 > * + * { margin-left: 10px; } }
+
+/* ---------- v0.7.2: the Strawman Theatre ---------- */
+#modal.theatre .mpanel { width: min(780px, 100%); height: 100%; padding: 10px 10px 14px; background: #17110d; }
+#modal.theatre #modalClose { top: 6px; right: 6px; z-index: 3; }
+.thwrap { display: flex; flex-direction: column; min-height: 100%; }
+.thtop { display: flex; flex-direction: column; margin: 0 46px 6px 2px; }
+.thtop b { font-family: var(--serif); color: var(--gold); font-size: 18px; }
+.thtop span { font-size: 13px; color: var(--ink2); }
+.thsay { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; min-height: 64px; }
+.thbub { position: relative; flex: 1 1 0; min-width: 0; overflow-wrap: break-word; visibility: hidden; background: #fbf4e2; color: #2a2018; border-radius: 14px; padding: 7px 10px 8px; font-family: var(--serif); font-size: calc(var(--fs) * .9); line-height: 1.35; box-shadow: 0 3px 10px rgba(0,0,0,.4); margin-bottom: 8px; }
+.thbub.on { visibility: visible; animation: thpop .25s ease-out; }
+.thbub::after { content: ''; position: absolute; bottom: -8px; width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 9px solid #fbf4e2; }
+.thA::after { left: 24%; } .thB::after { right: 24%; }
+.thwho { display: block; font-family: var(--sans); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #8a5d14; }
+.thaside { display: block; font-style: italic; color: #a33a2a; }
+@keyframes thpop { from { transform: scale(.9); opacity: .2; } to { transform: none; opacity: 1; } }
+.thtok { font: inherit; color: inherit; background: #f3e4bd; border: 2px solid #d7bf86; border-radius: 8px; padding: 2px 6px; margin: 2px 0; min-height: 36px; }
+span.thtok { display: inline; border: 0; background: none; padding: 0; min-height: 0; }
+span.thtok.bad { background: rgba(192,57,43,.14); border-bottom: 2px wavy #c0392b; }
+button.thtok.glow { box-shadow: 0 0 0 3px rgba(224,180,90,.7); }
+button.thtok.struck { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: #c0392b; background: #e8d9d6; border-color: #c0392b; color: #6b5a52; }
+.thstage { position: relative; height: 260px; height: clamp(190px, 34vh, 330px); border-radius: 12px; overflow: hidden; border: 2px solid #4a2e1c; flex: none; }
+.thstage canvas { width: 100%; height: 100%; display: block; }
+.thtask { font-family: var(--serif); margin: 8px 2px 6px !important; color: var(--ink); }
+.thwork { display: flex; flex-direction: column; gap: 10px; }
+.thframe { background: #e9dcbc; color: #2a2018; border-radius: 10px; padding: 8px 10px; font-family: var(--serif); line-height: 2.1; }
+.thglue { white-space: normal; }
+.thslot { display: inline-block; min-width: 76px; min-height: 40px; vertical-align: middle; border: 2px dashed #9c7a46; border-radius: 9px; background: #f8f0dc; color: #2a2018; font: inherit; padding: 2px 8px; }
+.thslot small { font-family: var(--sans); font-size: 12px; color: #7a6a4a; }
+.thslot.ready { border-color: var(--gold2); background: #fff7e2; }
+.thslot.glow, .thslot.over { border-style: solid; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(111,199,184,.45); }
+.thslot.ok { border-style: solid; border-color: #4f9a5f; background: #def0d9; font-weight: 600; }
+.thtray { display: flex; flex-wrap: wrap; gap: 8px; }
+.thcard { touch-action: none; user-select: none; -webkit-user-select: none; background: #3a2d1f; color: var(--ink); border: 2px solid #8a6a3a; border-radius: 10px; padding: 8px 12px; min-height: 44px; font-size: calc(var(--fs) * .9); box-shadow: 0 3px 0 #1d1510; text-align: left; }
+.thcard.sel { border-color: var(--gold); background: #5a4222; transform: translateY(-2px); box-shadow: 0 5px 0 #1d1510, 0 0 10px rgba(224,180,90,.5); }
+.thcard.lifting { opacity: .35; }
+.thcard.demohl, .thtok.demohl { box-shadow: 0 0 0 4px rgba(111,199,184,.8); }
+.thline { background: #2f2419; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-family: var(--serif); display: block; }
+.thghost { position: fixed; z-index: 100; pointer-events: none; transform: translate(-50%, -60%) rotate(-3deg); opacity: .95; }
+.shakeit { animation: thshake .4s; }
+@keyframes thshake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.thbins { display: flex; gap: 10px; }
+.thbin { flex: 1 1 50%; min-height: 92px; border-radius: 12px; padding: 10px; text-align: left; color: var(--ink); font-size: 15px; display: flex; flex-direction: column; gap: 4px; }
+.thbin b { font-size: 16px; } .thbin small { color: var(--ink2); font-size: 13px; }
+.thbin.honest { background: linear-gradient(180deg, #3d4f3a, #283326); border: 2px solid #6f9a5f; }
+.thbin.straw { background: repeating-linear-gradient(135deg, #2a1a10 0 10px, #3a2416 10px 20px); border: 2px solid #a5532a; }
+.thbin.ready { box-shadow: 0 0 0 3px rgba(224,180,90,.5); } .thbin.over { box-shadow: 0 0 0 4px rgba(111,199,184,.8); }
+.thkept span { display: block; font-family: var(--serif); font-size: 13px; color: #dfe9d6; border-top: 1px solid rgba(255,255,255,.12); padding-top: 4px; margin-top: 4px; }
+.thlesson { font-family: var(--serif); font-size: calc(var(--fs) * 1.02) !important; background: #2c231a; border-left: 3px solid var(--gold2); border-radius: 6px; padding: 10px 12px; }
+body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
+@media (prefers-reduced-motion: reduce) { .thbub.on, .shakeit { animation: none; } }
+@media (max-width: 420px) { .thbins { flex-direction: column; } .thbin { min-height: 72px; } }
+@supports not (inset: 0) { .thsay > * + *, .thbins > * + * { margin-left: 8px; } .thtray > * { margin: 0 8px 8px 0; } .thwork > * + * { margin-top: 10px; } }
+.thnw { white-space: nowrap; } .thnw > * { white-space: normal; }
