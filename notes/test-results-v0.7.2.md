@@ -125,3 +125,39 @@ See the review prompt in the v0.7.2 hand-off. In short: play `claude/lantern-v07
 3. whether wrong moves are explained well;
 4. whether touch, drag and keyboard all work;
 5. whether the Heap correction is fair to all three views.
+
+## Independent review (Vibe, 2026-11-10)
+
+Vibe (Mistral AI) reviewed `f995083`.
+- **What it reran:** the build (same sha256), `academy_content.js` and `--mutate` (21 of 21), `theatre.py` (37), `theatre.py K` (36) and `academy.py` (68). It also probed layout and frame rate and rechecked the sorites sources.
+- **Verdict:** no must-fix. Ready for a separate playtest. Vibe judged the theatre "substantially more playful" than the menu workshops, with the caveat that the pieces are still text.
+
+**Should-fix 1, small screens: confirmed, and wider than reported.** Measured on the frozen build (Chromium, emulated):
+
+| Device (viewport) | Phase | Panel height | Where the stage, gaps and pieces are |
+|---|---|---|---|
+| iPhone SE (320×568) | twisted-word | 642 | the buttons sit just below the screen |
+| iPhone SE (320×568) | rebuild | 1036 | stage 91–284, gaps 365–506, pieces 516–782 |
+| iPhone 13 (390×664) | rebuild | 1001 | gaps 545–686, pieces 696–910 |
+
+- Vibe found the iPhone 13 fits; that holds for the twisted-word step but not the rebuild step.
+- So on both phones the player scrolls during the rebuild, and can't watch the prop change while placing pieces.
+- Gaps and pieces can still be scrolled into view together, and every test passes. It is a play-feel problem, not a broken step.
+- **Not fixed:** it changes the build, so it would be v0.7.3 and needs GPT's or Jason's go-ahead.
+- **Proposed fix:**
+  - a shorter stage while the gaps or bins are showing, and on short screens;
+  - a compact tray;
+  - the action buttons fixed at the bottom of the panel;
+  - `theatre.py` run at iPhone SE and iPhone 13, with a check that the stage, the gaps and at least the first row of pieces are on screen together.
+
+**Should-fix 2, frame rate: agreed, low priority.**
+- The stage redraws every frame even when nothing moves.
+- Proposed: draw only while something is animating.
+- Real-phone frame rate is still not measured.
+
+**Ideas, not done (each needs a go-ahead):**
+- a subtle strawman scene that answers a weaker part of a claim;
+- more scenes;
+- tying the Fair Restatement card into a campaign debate (protected campaign content, so Jason's decision).
+
+**Correction to the review text:** Vibe quotes the Heap answer as "'cheap,' 'tall' or 'bald'". The game says "heap" (`src/academy.js:130`). That is a typo in the review, not in the game.

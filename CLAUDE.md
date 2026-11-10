@@ -274,7 +274,7 @@ Nothing here is built until v0.6.0 has been built, tested and played on Jason's 
 
 ## Next steps
 
-1. Vibe's independent review of v0.7.2, then GPT's (instructions in `notes/test-results-v0.7.2.md`). The decisive test is Jason playing the theatre: is he playing with arguments, or reading and answering? Nothing further is started until GPT or Jason asks.
+1. GPT's review of v0.7.2. Vibe's independent review is done: no must-fix; its small-screen should-fix is confirmed (the rebuild step overflows on iPhone SE and iPhone 13) and proposed as v0.7.3, waiting for a go-ahead (details in `notes/test-results-v0.7.2.md`). The decisive test is Jason playing the theatre: is he playing with arguments, or reading and answering? Nothing further is started until GPT or Jason asks.
 2. Jason plays the Academy on his iPhone (it is on branch `claude/lantern-v070-academy`, not deployed): is it fun to explore, are the benches clear, does the grid work by touch.
 3. Then, with Jason's go-ahead, the next Academy areas: the Symbolic Logic Forge (conditionals, truth tables), the Evidence Laboratory (cause and correlation, fair samples, weighing sources), the Paradox Garden, more thinkers from other traditions, Academy progress in backups, and whether adventures should ever ask for preparation (they don't lock now).
 4. Still open from v0.6.6: GPT's review of v0.6.6; whether `claude/lantern-v065-complete` replaces `main` (Jason's decision); Jason publishes to Netlify himself.
