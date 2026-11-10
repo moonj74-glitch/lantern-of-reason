@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.7.2';
+const VERSION = '0.7.3';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2755,13 +2755,16 @@ function openTheatre(n) {
   openModal('<div class="thwrap"><h2 class="sr-only">The Strawman Theatre</h2><div class="thtop" id="thTop"></div>' +
     '<div class="thsay"><div class="thbub thA" id="thA" aria-live="off"></div><div class="thbub thB" id="thB" aria-live="off"></div></div>' +
     '<div class="thstage"><canvas id="thCv" aria-hidden="true"></canvas></div>' +
-    '<p class="thtask" id="thTask"></p><div class="thwork" id="thWork"></div><p class="pmsg" id="thMsg" role="status" hidden></p><div class="row btns" id="thBtns"></div></div>', 'theatre');
+    '<div class="thcoach" id="thCoach"><p class="thtask" id="thTask"></p><p class="pmsg" id="thMsg" role="status" hidden></p></div><div class="thwork" id="thWork"></div><div class="row btns" id="thBtns"></div></div>', 'theatre');
   const sc = ACADEMY.THEATRE.scenes[n];
   TH = { n, sc, phase: null, big: 0, bigT: 0, real: 0, realT: 0, curtain: 0, curtainT: 1, cheer: -9, puffs: [], act: {}, tries: 0, token: {}, found: 0, t0: performance.now(), raf: 0, sel: null };
   TH.act[sc.a] = { x: 0.2, re: null, t: 0 }; TH.act[sc.b] = { x: 0.8, re: null, t: 0 };
   $('#thTop').innerHTML = '<b>' + esc(ACADEMY.THEATRE.title) + '</b><span>Scene ' + (n + 1) + ' of ' + N + ' · ' + esc(sc.title) + ' · ' + TH_STAGE[sc.stage] + '</span>';
-  modalOnClose = () => { if (TH) cancelAnimationFrame(TH.raf); TH = null; thDropGhost(); };
+  $('#modalClose').setAttribute('aria-label', 'Leave the theatre');
+  modalOnClose = () => { if (TH) cancelAnimationFrame(TH.raf); TH = null; thDropGhost(); $('#modalClose').setAttribute('aria-label', 'Close'); };
   thSize(); TH.raf = requestAnimationFrame(thLoop);
+  $('#thMsg').onclick = () => thMsg(null);   // a tap on the caption puts it away
+  if (!thSize.wired) { thSize.wired = true; window.addEventListener('resize', () => { if (TH) thSize(); }); }
   announce('The Strawman Theatre. Scene ' + (n + 1) + ' of ' + N + ': ' + sc.title + '. ' + sc.intro);
   thPhase('claim');
 }
@@ -2778,12 +2781,14 @@ function thSay(who, html, text) {
   if (html) { thReact(who, 'talk'); announce(thName(who) + ' says: ' + (text || el.textContent.replace(thName(who), ''))); }
 }
 function thReact(who, kind) { const a = TH && TH.act[who]; if (a) { a.re = kind; a.t = performance.now(); } }
-function thMsg(ok, t) { const m = $('#thMsg'); if (!m) return; if (t == null) { m.hidden = true; return; } m.hidden = false; m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong(); }
+/* feedback takes the instruction's place, just under the stage, so it never covers the actors or the prop */
+function thMsg(ok, t) { const m = $('#thMsg'); if (!m) return; const c = $('#thCoach'); if (t == null) { m.hidden = true; if (c) c.classList.remove('msg'); return; } m.hidden = false; if (c) c.classList.add('msg'); m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong(); }
 function thTask(t) { $('#thTask').textContent = t; }
 function thButtons(list) {
   const box = $('#thBtns'); box.innerHTML = '';
   for (const [label, fn, primary, id] of list) { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; if (id) b.id = id; b.onclick = fn; box.appendChild(b); }
-  const out = document.createElement('button'); out.className = 'btn'; out.id = 'thLeave'; out.textContent = 'Leave the theatre'; out.onclick = () => { modalOnClose && modalOnClose(); modalOnClose = null; closeModal(); }; box.appendChild(out);
+  const out = document.createElement('button'); out.className = 'btn'; out.id = 'thLeave'; out.textContent = 'Leave'; out.setAttribute('aria-label', 'Leave the theatre'); out.onclick = () => { modalOnClose && modalOnClose(); modalOnClose = null; closeModal(); }; box.appendChild(out);
+  box.classList.toggle('only-leave', !list.length);   // while you work, the × in the corner leaves; the row comes back with Next
   const p = box.querySelector('.primary'); if (p && !isTouch) p.focus({ preventScroll: true });
 }
 /* words and gaps in one line, with no space before punctuation */
@@ -2796,9 +2801,16 @@ const thStrawText = (toks) => toks.map((t) => t.w).join(' ').replace(/ ([,.!?])/
 function thStrawLine() { return TH.sc.lines ? TH.sc.lines.find((l) => l.straw) : { tokens: TH.sc.straw }; }
 function thPropSay(which) { const p = TH.sc.prop; announce(which === 'big' ? p.bigText : p.realText); }
 /* the scene, one phase at a time */
+/* v0.7.3: while the player is working (spotting, rebuilding, sorting) the stage is shorter and the panel does not scroll, so
+   the stage, the gaps or bins and the first row of pieces fit on a phone screen together; only the piece area scrolls */
+function thLayout(compact, solo) {
+  const w = $('#modalBody .thwrap'); if (!w) return;
+  w.classList.toggle('thc', !!compact); w.classList.toggle('thsolo', !!solo); thSize();
+}
 function thPhase(ph) {
   if (!TH) return; TH.phase = ph; TH.tries = 0; thMsg(null); const sc = TH.sc, show = sc.stage === 'show';
-  $('#thWork').innerHTML = '';
+  $('#thWork').innerHTML = ''; $('#thWork').scrollTop = 0;
+  thLayout(['spot', 'rebuild', 'sort', 'lines'].includes(ph), ph === 'rebuild' || ph === 'sort');
   if (ph === 'claim') {
     TH.curtainT = 1; thSay(sc.a, esc(sc.claim), sc.claim); thSay(sc.b, '');
     thTask(sc.intro); thButtons([['Next', () => thPhase(sc.lines ? 'lines' : 'straw'), true, 'thNext']]);
@@ -2857,12 +2869,12 @@ function thRebuild() {
   const frame = thJoin(R.frame.map((x) => [typeof x === 'number' ? '<button class="thslot" data-s="' + x + '" aria-label="Gap ' + (x + 1) + (guide && R.slotHints ? ': ' + R.slotHints[x] : '') + ', empty">' + (guide && R.slotHints ? '<small>' + esc(R.slotHints[x]) + '</small>' : '…') + '</button>' : '<span class="thglue">' + esc(x) + '</span>', typeof x === 'number' ? 'x' : x]));
   const order = R.pieces.map((p, i) => i).sort((a, b) => (hash(a, TH.n, S.seed % 997) - hash(b, TH.n, S.seed % 997)));
   $('#thWork').innerHTML = '<div class="thframe" id="thFrame">' + frame + '</div><div class="thtray" id="thTray">' + order.map((i) => '<button class="thcard" data-i="' + i + '" aria-pressed="false">' + esc(R.pieces[i].t) + '</button>').join('') + '</div>';
-  thTask(show ? sc.demo[2] : 'Build a fair answer: ' + thName(sc.a) + '’s own words first, then an honest objection. Drag a piece into a gap, or tap a piece and then a gap.');
+  thTask(show ? sc.demo[2] : 'Build a fair answer: ' + thName(sc.a) + '’s own words first, then an honest objection. Drag or tap a piece, then a gap.');
   const place = (card, slot) => {
     const p = R.pieces[+card.dataset.i], s = +slot.dataset.s; if (slot.classList.contains('ok')) return;
     if (p.ok === s) {
       slot.classList.add('ok'); slot.textContent = p.t; slot.disabled = true; slot.setAttribute('aria-label', 'Gap ' + (s + 1) + ': ' + p.t);
-      card.remove(); TH.filled++; thSelect(null); SFX.good(); thReact(sc.a, 'nod'); thPuff();
+      card.remove(); TH.filled++; thSelect(null); SFX.good(); thReact(sc.a, 'nod'); thPuff(); $('#thWork').scrollTop = 0;   // the remaining pieces come back up under the gaps
       if (s < nSlots - 1) TH.bigT = Math.max(0.12, TH.bigT - 0.18);
       if (TH.filled === nSlots) { thMsg(null); thRebuilt(); } else thMsg(null);
     } else {
@@ -2879,7 +2891,7 @@ function thRebuild() {
 }
 function thRebuilt() {
   const sc = TH.sc, R = sc.rebuild, filled = thJoin([...document.querySelectorAll('#thFrame > *')].map((e) => [e.textContent, e.textContent]));
-  TH.bigT = 0; TH.realT = 1; thPuff(true); TH.cheer = performance.now(); thPropSay('real');
+  TH.bigT = 0; TH.realT = 1; thPuff(true); TH.cheer = performance.now(); thPropSay('real'); thLayout(true, false);
   thSay(sc.b, esc(filled), filled); setTimeout(() => { if (TH && TH.phase === 'rebuild') { thSay(sc.a, esc(sc.agree), sc.agree); thReact(sc.a, 'jump'); } }, SET.reduced ? 0 : 900);
   thTask(sc.stage === 'show' ? sc.demo[3] : 'A fair answer: ' + thName(sc.a) + '’s real view, and a real objection to it.');
   thButtons([[sc.lines ? 'Take a bow' : 'Next', () => thPhase(sc.lines ? 'end' : 'sort'), true, 'thNext']]);
@@ -2887,15 +2899,15 @@ function thRebuilt() {
 /* sort lines into honest disagreement (stays on stage) and strawman (through the trapdoor) */
 function thSort() {
   const sc = TH.sc, show = sc.stage === 'show', L = sc.lines || sc.sort, B = ACADEMY.THEATRE.bins; TH.sorted = 0;
-  $('#thWork').innerHTML = '<div class="thtray" id="thTray">' + L.map((l, i) => '<button class="thcard thline" data-i="' + i + '" aria-pressed="false">' + esc(l.t) + '</button>').join('') + '</div>' +
-    '<div class="thbins"><button class="thbin honest" data-b="honest"><b>' + esc(B.honest) + '</b><small>stays on stage</small><span class="thkept"></span></button><button class="thbin straw" data-b="straw"><b>' + esc(B.straw) + '</b><small>through the trapdoor</small></button></div>';
+  $('#thWork').innerHTML = '<div class="thbins"><button class="thbin honest" data-b="honest"><b>' + esc(B.honest) + '</b><small>stays on stage</small><span class="thkept"></span><span class="thkeptn"></span></button><button class="thbin straw" data-b="straw"><b>' + esc(B.straw) + '</b><small>through the trapdoor</small></button></div>' +
+    '<div class="thtray" id="thTray">' + L.map((l, i) => '<button class="thcard thline" data-i="' + i + '" aria-pressed="false">' + esc(l.t) + '</button>').join('') + '</div>';
   thTask(show ? sc.demo[4] : sc.lines ? sc.hint : 'Sort what ' + thName(sc.b) + ' said. Disagreeing, even strongly, is not a strawman.');
   const place = (card, bin) => {
     const l = L[+card.dataset.i], toStraw = bin.dataset.b === 'straw';
     if (toStraw === !!l.straw) {
-      card.remove(); TH.sorted++; thSelect(null);
+      card.remove(); TH.sorted++; thSelect(null); $('#thWork').scrollTop = 0;
       if (toStraw) { TH.trap = performance.now(); TH.bigT = Math.min(TH.bigT, 0.3); thPuff(); thMsg(true, 'Through the trapdoor. ' + l.why); }
-      else { bin.querySelector('.thkept').insertAdjacentHTML('beforeend', '<span>' + esc(l.t) + '</span>'); thReact(sc.b, 'nod'); thMsg(true, l.why); }
+      else { const k = bin.querySelector('.thkept'); k.insertAdjacentHTML('beforeend', '<span>' + esc(l.t) + '</span>'); bin.querySelector('.thkeptn').textContent = 'Kept on stage: ' + k.children.length; thReact(sc.b, 'nod'); thMsg(true, l.why); }
       if (TH.sorted === L.length) { thTask(sc.lines ? 'Sorted. Now answer the real plan.' : 'Sorted.'); thButtons([[sc.lines ? 'Answer fairly' : 'Finish the scene', () => thPhase(sc.lines ? 'rebuild' : 'end'), true, 'thNext']]); }
     } else {
       TH.tries++; card.classList.remove('shakeit'); void card.offsetWidth; card.classList.add('shakeit'); thSelect(null);
