@@ -5,12 +5,12 @@ Usage: python3 tests/backup_browser.py"""
 import sys, json, pathlib, tempfile; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
-KEYS = ['lantern.save.v1', 'lantern.save.backup.v1', 'lantern.replay.v1', 'lantern.starts.v1', 'lantern.settings.v1']
+KEYS = ['lantern.save.v1', 'lantern.save.backup.v1', 'lantern.replay.v1', 'lantern.starts.v1', 'lantern.settings.v1', 'lantern.academy.v1']
 def bg(r): r.js("() => window.dispatchEvent(new Event('pagehide'))"); r.page.wait_for_timeout(600)
 def new_game(r):
     r.click('#newBtn'); r.page.fill('#nameIn', 'Tester'); r.click('#nameGo'); r.click('#introSkip'); r.page.wait_for_timeout(600)
     r.plan = {'intro.3': 'a'}; r.dialog(); r.page.wait_for_timeout(300)
-SLOT = {'lantern.save.v1': 'campaign', 'lantern.save.backup.v1': 'previous', 'lantern.replay.v1': 'replay', 'lantern.starts.v1': 'starts', 'lantern.settings.v1': 'settings'}
+SLOT = {'lantern.save.v1': 'campaign', 'lantern.save.backup.v1': 'previous', 'lantern.replay.v1': 'replay', 'lantern.starts.v1': 'starts', 'lantern.settings.v1': 'settings', 'lantern.academy.v1': 'academy'}
 def same_as_file(after, bundle): return all(after[k] == bundle[SLOT[k]] for k in KEYS)
 def stored(r): return r.js("(ks) => Object.fromEntries(ks.map((k) => [k, JSON.parse(localStorage.getItem(k))]))", KEYS)
 def download(r):
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         r.js("() => { window.__LR.S.flags.backupProbe = true; }"); bg(r)
         data = download(r)
         before = stored(r); b = json.loads(data)
-        checks.append(('the download is a Lantern backup with this campaign', b.get('app') == 'lantern-of-reason' and b['campaign']['name'] == 'Tester'))
+        checks.append(('the download is a Lantern backup (format 2) with this campaign and no Academy', b.get('app') == 'lantern-of-reason' and b.get('format') == 2 and b['campaign']['name'] == 'Tester' and b.get('academy', 'missing') is None))
         (tmp / 'save.json').write_text(data, encoding='utf-8')
         r.click('#menuBtn'); r.page.wait_for_timeout(200); r.click('#toTitle'); r.page.wait_for_timeout(500)
         wipe(r)
@@ -81,7 +81,7 @@ with sync_playwright() as pw:
         r.click('#menuBtn'); r.page.wait_for_timeout(200); r.click('#toTitle'); r.page.wait_for_timeout(400)
         wipe(r); restore(r, tmp / 'replay.json'); after3 = stored(r)
         b3 = json.loads(data3)
-        checks.append(('campaign, its backup copy, replay, mission starts and settings all come back from the file', same_as_file(after3, b3) and b3['replay'] and b3['replay']['replay'] == 3))
+        checks.append(('campaign, its backup copy, replay, mission starts, settings and (no) Academy all come back from the file', same_as_file(after3, b3) and b3['replay'] and b3['replay']['replay'] == 3))
         checks.append(('after restoring, the title offers both Continue and Replay', r.js("() => !document.querySelector('#continueBtn').hidden && !document.querySelector('#replayBtn').hidden")))
         checks.append(('no page errors', not r.errors))
         ok = report(r, checks)

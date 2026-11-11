@@ -5,7 +5,7 @@ is tried wrong first: a fair word tapped as twisted, a twisted piece dropped in 
 honest objection sent through the trapdoor, a personal attack offered as an objection. Then: the card is given once, a replay
 gives nothing new, leaving resumes at the next scene, a reload keeps progress, and the campaign's storage never changes.
 Usage: python3 tests/theatre.py [K]"""
-import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import sys, json, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'A'
@@ -172,6 +172,9 @@ with sync_playwright() as pw:
         checks.append(('the stage is described for screen readers (who says what, what the props do)', 'Juno says:' in sr and 'enormous ship' in sr and 'small ferry' in sr))
         r.js("() => window.dispatchEvent(new Event('pagehide'))"); r.page.wait_for_timeout(300)
         checks.append(('the campaign\'s storage never changed', stored(r, CAMP) == camp0))
+        bk = r.js("() => window.__LR.backup()"); saved = json.loads(r.js("() => localStorage.getItem('lantern.academy.v1')"))
+        notm = lambda d: {k: v for k, v in (d or {}).items() if k != 'tm'}   # play time keeps counting
+        checks.append(('a backup made now holds this played Academy, theatre progress included (it passes the backup check)', bk['ok'] and bk['format'] == 2 and notm(bk['academy']) == notm(saved) and bk['academy']['ac']['benches'].get('theatre') == 4))
         if MODE != 'K': checks.append((f'mouse drags were real drags with both ends on screen ({len(DRAGS)} drags)', len(DRAGS) >= 8 and all(DRAGS)))
         checks.append(('no page errors', not r.errors))
         if r.errors: print('\n'.join(r.errors[:10]))

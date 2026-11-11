@@ -331,6 +331,9 @@ with sync_playwright() as pw:
         if ac_after != ac_before:
             A, B = json.loads(ac_before), json.loads(ac_after); print('ACADEMY SAVE CHANGED:', {k: (A.get(k), B.get(k)) for k in set(A) | set(B) if A.get(k) != B.get(k)})
         checks.append(('starting the campaign kept the Academy save untouched', ac_after == ac_before))
+        # v0.7.4: the played Academy (stored) and this new campaign (live) both go into a backup; checked before section 11 writes a partial test-only campaign record
+        bk = r.js("() => window.__LR.backup()"); saved = json.loads(r.js(f"() => localStorage.getItem('{AKEY}')"))
+        checks.append(('a backup made now holds this played Academy exactly as saved, with the campaign (it passes the backup check)', bk['ok'] and bk['format'] == 2 and bk['campaign'] and bk['academy'] == saved))
         camp1 = stored(r, CAMP)
         # 11. a campaign with a finished mission lights a piece in the Academy; the Academy still never writes it
         r.js("() => { const S = window.__LR.S; S.history = { m1: { flags: {}, clues: [], ending: 'clear' } }; S.mission = 2; }"); bg(r)
@@ -345,7 +348,7 @@ with sync_playwright() as pw:
         checks.append(('playing the Academy again left the campaign\'s storage exactly as it was', stored(r, CAMP) == camp2))
         r.click('#menuBtn'); r.page.wait_for_timeout(200)
         sett = r.js("() => document.querySelector('#modalBody').textContent")
-        checks.append(('Settings in the Academy says its progress is separate and not in backups yet', 'saved separately' in sett and 'not yet included' in sett))
+        checks.append(('Settings in the Academy says its progress is separate and included in save backups', 'saved separately' in sett and 'included in save backups' in sett))
         r.click('#toTitle'); r.page.wait_for_timeout(300)
         r.click('#continueBtn'); r.page.wait_for_timeout(800); r.settle()
         checks.append(('Continue still resumes the campaign after the Academy', r.js("() => window.__LR.S.mission === 2 && !window.__LR.S.academy")))
