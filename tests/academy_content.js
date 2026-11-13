@@ -8,7 +8,7 @@ const read = (f) => fs.readFileSync('src/' + f, 'utf8');
 const MFILES = fs.readdirSync('src').filter((f) => /^mission\d+\.js$/.test(f)).sort((a, b) => parseInt(a.slice(7)) - parseInt(b.slice(7)));
 
 function load() {
-  const G = { acHas: () => false, acFlag: () => false, acSet: () => {}, acDone: () => false, acEarn: () => {}, acWorkshop: () => {}, acMap: () => {}, acGate: () => {}, acTheatre: () => {} };
+  const G = { acHas: () => false, acFlag: () => false, acSet: () => {}, acDone: () => false, acEarn: () => {}, acWorkshop: () => {}, acMap: () => {}, acGate: () => {}, acTheatre: () => {}, acBridge: () => {} };
   const ctx = vm.createContext({ console, window: {}, G, pointTo: () => {} });
   vm.runInContext(['content.js'].concat(MFILES, ['academy.js']).map(read).join('\n') + '\n;globalThis.__A = { ACADEMY, ACL, LOGIC, NODES, SPEAKERS };', ctx);
   return ctx.__A;
@@ -27,6 +27,11 @@ function check(A) {
   }
   const first = String(NODES['ac.soc.0'] && NODES['ac.soc.0'].t || '');
   if (!/imagined/i.test(first) || !/not Plato/i.test(first)) fail('the Socrates scene must say at its start that it is imagined, not Plato’s words');
+  // v0.8.0: the player is asked something by Socrates' second line; one option moves on, the others are explained and asked again
+  { const q = NODES[NODES['ac.soc.0'] && NODES['ac.soc.0'].next];
+    if (!q || !q.ch) fail('Socrates must ask the player something by his second line');
+    else { const on = q.ch.filter((c) => { let n = NODES[c.go], k = 0; while (n && !n.ch && n.next && k++ < 6) n = NODES[n.next]; return n !== q; });
+      if (on.length !== 1) fail('Socrates’ first question: exactly one option moves on (found ' + on.length + '); the others must come back to the question'); } }
   const key = NODES['ac.soc.7'];
   if (!key || !key.key || (key.ch || []).filter((c) => c.why && c.why.tone === 'good').length !== 1) fail('the Socrates key moment needs exactly one rewarded answer');
   // entities: every action leads to a node that exists; ids unique; the hidden card is hidden
@@ -70,7 +75,7 @@ function check(A) {
     const at = (i) => wid + '/' + b.id + ' step ' + (i + 1);
     if (!ACADEMY.SKILLS[b.skill]) fail('bench ' + b.id + ' unknown skill');
     if (!cardIds.includes(b.card)) fail('bench ' + b.id + ' unknown card');
-    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo') fail(at(0) + ' must show (SHOW comes first)');
+    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !(k0 === 'bridge' && b.steps[0].demo)) fail(at(0) + ' must show (SHOW comes first)');
     if (!b.steps[b.steps.length - 1].apply) fail(wid + '/' + b.id + ': last step must be applied on your own');
     if (!b.steps.some((s) => s.guided)) fail(wid + '/' + b.id + ': needs a guided step');
     if (b.steps.some((s, i) => s.apply && i !== b.steps.length - 1)) fail(wid + '/' + b.id + ': only the last step is "on your own"');
@@ -83,6 +88,8 @@ function check(A) {
       if (st.kind === 'show') return st.shows || [];
       if (st.kind === 'counter') return st.options.map((o) => ACL.isCounter(st.claim, o.v) ? 'counter' : st.claim.if(o.v) ? 'fits' : 'outside');
       if (st.kind === 'pick') return st.options.map((o) => (o.ok ? 'fair' : 'unfair'));
+      // a bridge: the three things a traveller can do, saying what it will do first, and the three ways to rebuild
+      if (st.kind === 'bridge') return st.cases.map((c) => ACL.fate(st.claim, c.v)).concat(['predict'], st.repairs.map((r) => 'rebuild-' + r.q));
       if (st.kind === 'valid') return st.items.map((it) => (LOGIC.valid(it.terms, it.f.p, it.f.c) ? 'valid' : 'invalid'));
       if (st.kind === 'world') return ['invalid'].concat(st.options.map((o) => ACL.breaksArgument(st.terms, st.f.p, st.f.c, o.people) ? 'breaks' : !st.f.p.every((q) => LOGIC.holds(q, ACL.world(st.terms, o.people), st.terms)) ? 'premise-false' : 'conclusion-true'));
       if (st.kind === 'demo' || st.kind === 'grid') { const pz = st.puzzle === 'same' ? prevPz : st.puzzle; return pz ? [...new Set(pz.clues.map((c) => Object.keys(c).find((k) => k !== 't')))] : []; }
@@ -119,6 +126,37 @@ function check(A) {
         }
       }
       if (s.kind === 'pick') { if (s.options.filter((o) => o.ok).length !== 1) fail(at(i) + ': exactly one rewarded option'); }
+      if (s.kind === 'bridge') {
+        // every outcome on the bridge is computed; the words written for it must say the same thing
+        const fates = s.cases.map((c) => ACL.fate(s.claim, c.v));
+        if (fates.filter((f) => f === 'counter').length !== 1) fail(at(i) + ': exactly one traveller brings the bridge down (found ' + fates.filter((f) => f === 'counter').length + ')');
+        if (!fates.includes('fits')) fail(at(i) + ': needs a traveller that fits the claim'); if (!fates.includes('outside')) fail(at(i) + ': needs a traveller the claim is not about');
+        if (new Set(s.cases.map((c) => c.id)).size !== s.cases.length) fail(at(i) + ': duplicate traveller ids');
+        s.cases.forEach((c, j) => {
+          if (!c.t || !c.why || !c.draw || !['sparrow', 'bat', 'penguin', 'num', 'shape', 'person'].includes(c.draw.kind)) fail(at(i) + ': traveller ' + c.id + ' needs a name, a why and a drawing');
+          if (fates[j] === 'counter' && !/breaks|shows|wrong|false/i.test(c.why)) fail(at(i) + ': the counterexample’s feedback should say it breaks the claim: ' + c.t);
+          if (fates[j] === 'fits' && !/fits/i.test(c.why)) fail(at(i) + ': a traveller that fits the claim should say so: ' + c.t);
+          if (fates[j] === 'outside' && !/isn’t about|says nothing/i.test(c.why)) fail(at(i) + ': a traveller outside the condition should say the claim isn’t about it: ' + c.t);
+          if (fates[j] !== 'outside' && /gate turns/i.test(c.why)) fail(at(i) + ': only a traveller the claim is not about is turned back at the gate: ' + c.t);
+        });
+        if (!s.claim.t || !s.claim.word || !s.claim.gate || !s.claim.about || !s.brag || !s.lesson || !(s.ask && s.ask.length === 2)) fail(at(i) + ': a bridge needs its claim, gate, two questions and a lesson');
+        const qs = s.repairs.map((r) => r.q).sort().join(',');
+        if (qs !== 'honest,opposite,same') fail(at(i) + ': the three ways to rebuild are the same claim, the opposite and the honest one (found ' + qs + ')');
+        for (const r of s.repairs) {
+          const stands = ACL.stands(s.claim, r.q, s.cases);
+          if (stands !== (r.q === 'honest')) fail(at(i) + ': only the honest claim may stand: ' + r.t);
+          if (!r.t || !r.word || !r.why) fail(at(i) + ': a rebuilt claim needs its text, its first word and a why');
+        }
+        const R = Object.fromEntries(s.repairs.map((r) => [r.q, r]));
+        if (R.same && R.same.t !== s.claim.t) fail(at(i) + ': "the same claim" must be the claim, word for word');
+        if (R.opposite && R.honest && (R.opposite.t === s.claim.t || R.honest.t === s.claim.t || R.honest.t === R.opposite.t)) fail(at(i) + ': the rebuilt claims must differ');
+        if (R.same && fates[ACL.breaker(s.claim, 'same', s.cases)] !== 'counter') fail(at(i) + ': the same claim must fall to the counterexample');
+        if (R.opposite && fates[ACL.breaker(s.claim, 'opposite', s.cases)] !== 'fits') fail(at(i) + ': the opposite claim must fall to a case that fitted the old one');
+        if (R.opposite && !/too far/i.test(R.opposite.why)) fail(at(i) + ': the opposite claim’s feedback should say it goes too far');
+        if (R.honest && !/^At least one /.test(R.honest.t)) fail(at(i) + ': the honest claim says only that at least one case goes against the old claim');
+        if (s.demo) { const d = s.cases.find((c) => c.id === s.demo.send); if (!d || ACL.fate(s.claim, d.v) !== 'fits') fail(at(i) + ': the demonstrated traveller must be one that fits (the demonstration must not give the counterexample away)'); if (s.demo.repair !== 'same' || !s.demo.say || !s.demo.resay) fail(at(i) + ': the demonstration rebuilds on the same claim, and says what it is doing'); }
+        else if (i === 0) fail(at(i) + ': the first bridge demonstrates one move of each kind');
+      }
       if (s.kind === 'valid') for (const it of s.items) {
         const v = LOGIC.valid(it.terms, it.f.p, it.f.c);
         const says = /\bInvalid\b/.test(it.why) ? false : /\bValid\b/.test(it.why) ? true : null;
@@ -218,7 +256,12 @@ if (process.argv.includes('--mutate')) {
   if (problems.length) { console.log('base content already fails:\n' + problems.join('\n')); process.exit(1); }
   const W = (A) => A.ACADEMY.WORKSHOPS;
   const muts = [
-    ['a counterexample option that fits the claim', (A) => { W(A).argument.benches[1].steps[1].options[1].v = 8; }],
+    ['a bridge with no traveller that can bring it down', (A) => { W(A).argument.benches[1].steps[1].cases[3].v = 8; }],
+    ['a traveller whose feedback says it fits when it breaks the claim', (A) => { const c = W(A).argument.benches[1].steps[2].cases; c[3].why = c[0].why; }],
+    ['a rebuilt claim offered as honest that can still fall', (A) => { W(A).argument.benches[1].steps[3].repairs[2].q = 'opposite'; }],
+    ['an "opposite" claim that is really the same claim', (A) => { const st = W(A).argument.benches[1].steps[0]; st.repairs[1].t = st.claim.t; }],
+    ['a demonstration that gives the counterexample away', (A) => { W(A).argument.benches[1].steps[0].demo.send = 'penguin'; }],
+    ['a traveller outside the claim that is let onto the bridge', (A) => { W(A).argument.benches[1].steps[3].cases[0].v = { docks: true, reads: true }; }],
     ['validity feedback that says Valid about an invalid argument', (A) => { const it = W(A).argument.benches[3].steps[1].items[1]; it.why = it.why.replace('Invalid', 'Valid'); }],
     ['a valid argument offered as the invalid one', (A) => { const s = W(A).argument.benches[3].steps[3]; s.f.c = { some: ['dreamer', 'sailor'] }; }],
     ['a puzzle with a clue removed (two solutions)', (A) => { W(A).deduction.benches[0].steps[3].puzzle.clues.pop(); }],
@@ -226,7 +269,9 @@ if (process.argv.includes('--mutate')) {
     ['two rewarded strawman replies', (A) => { W(A).argument.benches[2].steps[1].options.forEach((o) => { o.ok = true; }); }],
     ['a bench that skips SHOW', (A) => { W(A).argument.benches[0].steps.shift(); }],
     ['two conclusions in one argument', (A) => { W(A).argument.benches[0].steps[2].sentences.forEach((x) => { x.role = 'conclusion'; }); }],
-    ['a broken dialogue link', (A) => { A.NODES['ac.soc.3'].next = 'ac.soc.missing'; }],
+    ['Socrates talking for three lines before he asks anything', (A) => { A.NODES['ac.soc.0'].next = 'ac.soc.6'; }],
+    ['a wrong first answer to Socrates that is let through', (A) => { A.NODES['ac.soc.1b'].next = 'ac.soc.6'; }],
+    ['a broken dialogue link', (A) => { A.NODES['ac.soc.6'].next = 'ac.soc.missing'; }],
     ['a remark that first appears in the final step (the v0.7.0 gap)', (A) => { const st = W(A).argument.benches[0].steps; st[0].sentences.pop(); st[0].reveal = st[0].reveal.map((r) => r.filter((x) => x !== 'neither')); st[1].sentences = st[1].sentences.filter((x) => x.role !== 'neither'); st[2].sentences = st[2].sentences.filter((x) => x.role !== 'neither'); }],
     ['a remark shown but never practised with help', (A) => { const st = W(A).argument.benches[0].steps; st[1].sentences = st[1].sentences.filter((x) => x.role !== 'neither'); }],
     ['a clue type first used in the final puzzle', (A) => { W(A).deduction.benches[0].steps[0].puzzle.clues = W(A).deduction.benches[0].steps[0].puzzle.clues.filter((c) => !c.notNextTo); }],

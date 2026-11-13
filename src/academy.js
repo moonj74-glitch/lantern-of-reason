@@ -8,6 +8,15 @@
 const ACL = {
   /* a case is a counterexample to "every X is Y" exactly when it is an X and is not a Y */
   isCounter(claim, v) { return !!claim.if(v) && !claim.then(v); },
+  /* the Bridge of Always (v0.8.0). What a case does at a bridge built on "every X is Y": the gate turns it back (it is not an X,
+     so the claim is not about it), it crosses (an X that is Y), or it brings the bridge down (an X that is not Y) */
+  fate(claim, v) { return !claim.if(v) ? 'outside' : claim.then(v) ? 'fits' : 'counter'; },
+  /* a rebuilt claim. 'same' is the claim again and 'opposite' says no X is Y: each is again a claim about every X, so one
+     counterexample to it brings it down. 'honest' says only that at least one X is not Y: no single case can break that,
+     and one counterexample to the old claim is exactly what makes it true. */
+  rebuilt(claim, q) { return q === 'opposite' ? { if: claim.if, then: (v) => !claim.then(v) } : claim; },
+  breaker(claim, q, cases) { if (q === 'honest') return -1; const r = ACL.rebuilt(claim, q); return cases.findIndex((c) => ACL.isCounter(r, c.v)); },
+  stands(claim, q, cases) { return q === 'honest' ? cases.some((c) => ACL.isCounter(claim, c.v)) : ACL.breaker(claim, q, cases) < 0; },
   /* a world of named individuals, each with the terms that are true of them, as LOGIC's {occ, at} */
   world(terms, people) {
     let occ = 0; const at = {};
@@ -56,6 +65,7 @@ Object.assign(SPEAKERS, {
   dion: { n: 'Dion', c: '#9fc3d9' },
   mira: { n: 'Mira', c: '#e0a3c8' },
   imani: { n: 'Imani', c: '#a6d98f' },
+  hob: { n: 'Hob', c: '#e0b070' },
 });
 
 /* the imagined Socrates scene and the Academy's people. The scene's words are ours; the plaque says what is documented. */
@@ -63,13 +73,16 @@ Object.assign(NODES, {
   'ac.start': { sp: 'oren', t: 'So this is the Academy, or what we’re making of it. Students used to come here just to argue for the fun of it. Look around: there’s an old man in Socrates’ Square who won’t stop asking people questions.', next: 'ac.start.2' },
   'ac.start.2': { sp: 'oren', t: 'The Argument Workshop and the Deduction Hall are open. The rest is still being built. If you ever want the story of Lowmarket and the wells, the Adventure Gate is south of the fountain.', end: true },
 
-  'ac.soc.0': { sp: 'narr', t: 'An imagined conversation, in the spirit of Plato’s dialogues. The words here are ours, not Plato’s. A barefoot old man in a plain cloak is talking with a young guard by the steps.', next: 'ac.soc.1' },
-  'ac.soc.1': { sp: 'socrates', t: 'Ah, a student. Dion was just telling me what courage is. Tell our friend, Dion.', next: 'ac.soc.2' },
-  'ac.soc.2': { sp: 'dion', t: 'Easy. Courage is never retreating. A brave guard holds the line. Always.', next: 'ac.soc.3' },
-  'ac.soc.3': { sp: 'socrates', t: 'Then help me with something. A small troop is caught on open ground. Their captain calls them back to the hill, and there they turn and hold. Did they retreat?', next: 'ac.soc.4' },
-  'ac.soc.4': { sp: 'dion', t: 'Well, yes. They fell back.', next: 'ac.soc.5' },
-  'ac.soc.5': { sp: 'socrates', t: 'And was it cowardly, to follow that order and then stand firm on the hill?', next: 'ac.soc.6' },
-  'ac.soc.6': { sp: 'dion', t: 'No... It was the brave thing. Charging into the spears below would have been foolish, not brave.', next: 'ac.soc.7' },
+  'ac.soc.0': { sp: 'narr', t: 'An imagined conversation, in the spirit of Plato’s dialogues. The words here are ours, not Plato’s. A barefoot old man is questioning a young guard, who has just declared: “Courage is never retreating. A brave guard holds the line. Always.”', next: 'ac.soc.1' },
+  'ac.soc.1': { sp: 'socrates', t: 'Ah, a student. Help us test Dion’s claim. Which of these would trouble it?',
+    ch: [
+      { id: 'hill', t: 'A troop caught on open ground falls back to the hill on its captain’s order. There it turns and holds.', go: 'ac.soc.6' },
+      { id: 'holds', t: 'A guard who holds the line all night and never takes a step back.', go: 'ac.soc.1b' },
+      { id: 'hides', t: 'A guard who drops his spear, runs away and hides.', go: 'ac.soc.1c' },
+    ] },
+  'ac.soc.1b': { sp: 'socrates', t: 'A fine guard. But he does just what Dion says the brave do: no retreat. A case that agrees with a claim can’t trouble it. Try another.', next: 'ac.soc.1' },
+  'ac.soc.1c': { sp: 'socrates', t: 'That is a retreat, certainly. But nobody would call it courage, and Dion’s claim is about courage. It says nothing about this man. Try another.', next: 'ac.soc.1' },
+  'ac.soc.6': { sp: 'dion', t: 'Well... yes, they fell back. And it was the brave thing. Charging into the spears below would have been foolish, not brave.', next: 'ac.soc.7' },
   'ac.soc.7': { key: true, sp: 'socrates', t: 'So here is one case: a retreat, and yet courage. What does it do to “courage is never retreating”?',
     ch: [
       { id: 'breaks', t: 'One real case breaks a “never.” The rule can’t be right as it stands.', go: 'ac.soc.8',
@@ -81,7 +94,7 @@ Object.assign(NODES, {
     ] },
   'ac.soc.8': { sp: 'socrates', t: 'Notice what we did. Nobody called Dion foolish. We found one case that meets the condition, a retreat, and breaks the claim, because it was brave. That is a counterexample.', next: 'ac.soc.9' },
   'ac.soc.9': { sp: 'dion', t: 'Then what is courage?', next: 'ac.soc.10' },
-  'ac.soc.10': { sp: 'socrates', t: 'I don’t know. But now we know one thing it isn’t, which is more than we knew before. Shall we keep looking? Mira, in the Argument Workshop, can show you how arguments are built.', fx: () => G.acEarn('socrates', 'counterexample', 'show'), end: true },
+  'ac.soc.10': { sp: 'socrates', t: 'I don’t know. But now we know one thing it isn’t, which is more than we knew before. Shall we keep looking? Hob, down by the pond, has built a bridge on a claim like Dion’s. See if you can bring it down.', fx: () => G.acEarn('socrates', 'counterexample', 'show'), end: true },
   'ac.sf.0': { sp: 'narr', t: 'Another imagined conversation. Again, the words are ours, not Plato’s. Dion is back, looking pleased with himself.', next: 'ac.sf.1' },
   'ac.sf.1': { sp: 'socrates', t: 'Dion has given up on courage for today. He has a new claim for us. Go on, Dion.', next: 'ac.sf.2' },
   'ac.sf.2': { sp: 'dion', t: 'A true friend always agrees with you. That’s what friends are for.', next: 'ac.sf.3' },
@@ -157,6 +170,7 @@ const ACADEMY = {
     imani: { robe: '#4f8a5c', trim: '#e8d39a', skin: '#6e4630', hair: '#151018' },
     studentA: { robe: '#d7a440', trim: '#f6e2a6', skin: '#e0b090', hair: '#a3542a' },
     studentB: { robe: '#6b4a8f', trim: '#d0b4ee', skin: '#9c6a4c', hair: '#3b2a1c' },
+    hob: { robe: '#8a5a2c', trim: '#e6c27a', skin: '#d6a47e', hair: '#7a4a22', apron: '#5b6b3a' },
   },
   ents: [
     { id: 'socrates', map: 'academy', x: 4, y: 11, kind: 'npc', name: 'Socrates', look: 'socrates', act: () => !G.acHas('socrates') ? 'ac.soc.0' : G.acFlag('socfriend') ? 'ac.soc.more' : 'ac.sf.0' },
@@ -180,6 +194,8 @@ const ACADEMY = {
     { id: 'planterB', map: 'academy', x: 19, y: 9, kind: 'planter', nointer: true, name: 'Planter' },
     { id: 'studentA', map: 'academy', x: 16, y: 9, kind: 'npc', name: 'A student', look: 'studentA', act: () => 'ac.studentA' },
     { id: 'studentB', map: 'academy', x: 12, y: 16, kind: 'npc', name: 'A student', look: 'studentB', act: () => 'ac.studentB' },
+    { id: 'hob', map: 'academy', x: 11, y: 17, kind: 'npc', name: 'Hob, the bridge-keeper', look: 'hob', act: () => { G.acBridge(); return null; } },
+    { id: 'footbridge', map: 'academy', x: 10, y: 19, kind: 'footbridge', nointer: true, solid: false, name: 'Hob’s bridge' },
     { id: 'sandheap', map: 'academy', x: 4, y: 17, kind: 'sandheap', name: 'A little heap of sand', act: () => 'ac.heapprop' },
     { id: 'heap', map: 'academy', x: 5, y: 18, kind: 'chalk', hidden: true, solid: false, found: () => G.acHas('heap'), name: 'Chalk marks by the hedge', lines: ['1 GRAIN: NO', '+1: NO', '+1: ...?'], act: () => G.acHas('heap') ? 'ac.heap.again' : 'ac.heap' },
     { id: 'cat', map: 'academy', x: 27, y: 6, kind: 'cat', name: 'A black cat', act: () => 'ac.cat' },
@@ -212,6 +228,7 @@ const ACADEMY = {
   logic: {}, workbench: {},
   hint() {
     if (!G.acHas('socrates')) return pointTo('socrates', 'There’s an old man in Socrates’ Square, west of the fountain, asking a guard what courage is. Go and listen.');
+    if (!G.acDone('counterexample')) return pointTo('hob', 'Hob keeps a little bridge over the pond, south-west of the fountain. He says nothing can bring it down. Go and test it.');
     if (!G.acDone('argument')) return pointTo('argdoor', 'Mira’s Argument Workshop is the building in the north-west corner. Go in through the door.');
     if (!G.acDone('theatre')) return pointTo('theatredoor', 'There’s a little theatre between the Workshop and the Hall. Two actors keep getting each other’s arguments wrong. Go and see.');
     if (!G.acDone('deduction')) return pointTo('dedoor', 'Imani’s Deduction Hall is the building in the north-east corner, with the pillars.');
@@ -225,7 +242,7 @@ const ACADEMY = {
   SKILLS: {
     argument: { name: 'Premises and conclusions', where: 'Argument Workshop' },
     restate: { name: 'Restating a view fairly', where: 'Strawman Theatre' },
-    counterexample: { name: 'Counterexamples', where: 'Socrates’ Square and the Argument Workshop' },
+    counterexample: { name: 'Counterexamples', where: 'Socrates’ Square and Hob’s bridge by the pond' },
     strawman: { name: 'Spotting a strawman', where: 'Argument Workshop' },
     validity: { name: 'Valid is not the same as true', where: 'Argument Workshop' },
     deduction: { name: 'Step-by-step deduction', where: 'Deduction Hall' },
@@ -257,7 +274,7 @@ const ACADEMY = {
     { id: 'argument', name: 'Premise and Conclusion', kind: 'Tool', how: 'Finish the first bench in the Argument Workshop.',
       text: 'An argument gives reasons (premises) for a claim (the conclusion). Words like “so” and “therefore” often come before the conclusion; “because” and “since” before a premise.',
       tool: 'Before you agree or disagree, find the conclusion, then ask what is offered for it.' },
-    { id: 'counterexample', name: 'Counterexample', kind: 'Tool', how: 'Finish the counterexample bench in the Argument Workshop.',
+    { id: 'counterexample', name: 'Counterexample', kind: 'Tool', how: 'Bring down all four of Hob’s bridges, by the pond.',
       text: 'A single case that meets a claim’s condition and goes against it. It refutes claims about every case (all, never, always), not claims about most cases.',
       tool: 'Hear “all,” “every” or “never”? Look for one case that fits the condition and breaks the claim.' },
     { id: 'strawman', name: 'Strawman', kind: 'Tool', how: 'Finish the strawman bench in the Argument Workshop.',
@@ -325,35 +342,71 @@ ACADEMY.WORKSHOPS = {
               { t: 'and the flags are red.', role: 'premise', why: 'With the rule about flags, this gives the reason: a premise.' }],
             hint: 'A remark can sit next to an argument without being part of it. “Since” often comes before a premise.' },
         ] },
-      { id: 'counterexample', skill: 'counterexample', card: 'counterexample', title: 'Counterexamples',
+      /* v0.8.0: this bench is played outdoors, at the Bridge of Always. Each step is a bridge built on a claim about every case.
+         The player sends cases to it and watches what each one does (ACL.fate), then picks the claim to rebuild on (ACL.stands).
+         The bench keeps its id and its four steps, so saved progress means what it meant before. */
+      { id: 'counterexample', skill: 'counterexample', card: 'counterexample', title: 'Counterexamples', place: 'Played at Hob’s bridge, by the pond. You can start it from here too.',
         steps: [
-          { kind: 'show', shows: ['counter', 'fits', 'outside'], t: 'You heard Socrates do this with courage. Here’s the shape of it, slowly.',
-            frames: [
-              'Claim: “Every bird can fly.” It talks about every bird, so one bird that can’t fly would be enough to show it’s false.',
-              'A sparrow doesn’t help: it’s a bird, and it flies. It fits the claim.',
-              'A bat doesn’t help either: it flies, but it isn’t a bird, so the claim isn’t about it.',
-              'A penguin does it: it is a bird, and it can’t fly. One case that meets the condition and breaks the claim. That’s a counterexample.'] },
-          { kind: 'counter', guided: true, t: 'Your turn, with help. Claim: “Every number that can be divided by 2 can also be divided by 4.” Which number is a counterexample?',
-            hint: 'It has to meet the condition (divisible by 2) and break the claim (not divisible by 4).',
-            claim: { if: (v) => v % 2 === 0, then: (v) => v % 4 === 0 },
-            options: [
-              { v: 8, t: '8', why: '8 is divisible by 2 and also by 4. It fits the claim, so it can’t refute it.' },
-              { v: 6, t: '6', why: '6 is divisible by 2 but not by 4. It meets the condition and breaks the claim.' },
-              { v: 3, t: '3', why: '3 isn’t divisible by 2, so the claim says nothing about it.' }] },
-          { kind: 'counter', t: 'On your own. Claim: “Every shape with four equal sides is a square.” Which shape is a counterexample?',
-            hint: 'Meets the condition, breaks the claim.',
-            claim: { if: (v) => v.sides === 4 && v.equal, then: (v) => v.square },
-            options: [
-              { v: { sides: 4, equal: true, square: true }, t: 'A square', why: 'A square has four equal sides and is a square. It fits the claim.' },
-              { v: { sides: 4, equal: false, square: false }, t: 'A long rectangle', why: 'A long rectangle’s sides aren’t all equal, so the claim isn’t about it.' },
-              { v: { sides: 4, equal: true, square: false }, t: 'A diamond (a rhombus with no right angles)', why: 'It has four equal sides and is not a square. It meets the condition and breaks the claim.' }] },
-          { kind: 'counter', apply: true, t: 'A new one, no help. Pell says: “Nobody who works at the docks can read.” Which case would show he’s wrong?',
-            hint: 'What would one case have to be, to break a “nobody”?',
-            claim: { if: (v) => v.docks, then: (v) => !v.reads },
-            options: [
-              { v: { docks: false, reads: true }, t: 'Sabine, the healer, who reads every day', why: 'Sabine reads, but she doesn’t work at the docks, so Pell’s claim isn’t about her.' },
-              { v: { docks: true, reads: true }, t: 'Tobin, a net-mender on the pier, who keeps the dock ledger', why: 'Tobin works at the docks and reads. One such person shows “nobody” is false.' },
-              { v: { docks: true, reads: false }, t: 'A docker who never learned to read', why: 'This fits Pell’s claim, so it can’t refute it, however many like him there are.' }] },
+          { kind: 'bridge', title: 'Every Bird', sky: '#bfe0ee',
+            t: 'Hob builds bridges on claims. The gate lets through only what the claim is about. Watch him send the sparrow, then it’s your turn.',
+            brag: 'I built this bridge on a sure thing:',
+            claim: { t: 'Every bird can fly.', word: 'EVERY', gate: 'BIRDS', about: 'birds', if: (v) => v.bird, then: (v) => v.flies },
+            ask: ['Is it a bird?', 'Can it fly?'],
+            cases: [
+              { id: 'sparrow', v: { bird: true, flies: true }, t: 'A sparrow', draw: { kind: 'sparrow' }, why: 'A sparrow is a bird, and it can fly. It fits the claim, so it crosses and the bridge holds. A case that fits can’t bring a bridge down.' },
+              { id: 'bat', v: { bird: false, flies: true }, t: 'A bat', draw: { kind: 'bat' }, why: 'A bat can fly, but it isn’t a bird. The claim isn’t about bats, so the gate turns it back. It can’t test this bridge.' },
+              { id: 'penguin', v: { bird: true, flies: false }, t: 'A penguin', draw: { kind: 'penguin' }, why: 'A penguin is a bird, and it can’t fly. It meets the condition and breaks the claim: a counterexample. One is enough to bring down an “every.”' }],
+            demo: { send: 'sparrow', say: 'Hob sends the sparrow. Is it a bird? Yes. Can it fly? Yes. So he says it will cross.', repair: 'same', resay: 'Hob rebuilds it just as it was, on the very same claim.' },
+            repairs: [
+              { q: 'same', t: 'Every bird can fly.', word: 'EVERY', why: 'The same claim falls the same way. The penguin is still a bird that can’t fly.' },
+              { q: 'opposite', t: 'No bird can fly.', word: 'NO', why: 'That goes too far. The penguin shows “every” is false. It doesn’t show the opposite: the sparrow is a bird, and it can fly.' },
+              { q: 'honest', t: 'At least one bird can’t fly.', word: 'AT LEAST ONE', why: 'That is exactly what the penguin shows, and no more. No single case can break this claim. One case is what holds it up.' }],
+            lesson: 'One counterexample brings down a claim about every case. Afterwards you can honestly say only what that case showed.' },
+          { kind: 'bridge', guided: true, title: 'Twos and Fours', sky: '#c9e2d2',
+            t: 'Your turn, with help. For each traveller, ask the two questions, then say what it will do.',
+            brag: 'Numbers never let you down:',
+            claim: { t: 'Every whole number that divides exactly by 2 also divides exactly by 4.', word: 'EVERY', gate: 'DIVIDES BY 2', about: 'whole numbers that divide exactly by 2', if: (v) => v % 2 === 0, then: (v) => v % 4 === 0 },
+            ask: ['Does it divide exactly by 2?', 'Does it divide exactly by 4?'],
+            cases: [
+              { id: 'n8', v: 8, t: '8', draw: { kind: 'num', n: 8 }, why: '8 divides exactly by 2, and by 4 as well. It fits the claim, so it crosses and the bridge holds.' },
+              { id: 'n3', v: 3, t: '3', draw: { kind: 'num', n: 3 }, why: '3 doesn’t divide exactly by 2, so the claim says nothing about it. The gate turns it back.' },
+              { id: 'n5', v: 5, t: '5', draw: { kind: 'num', n: 5 }, why: '5 doesn’t divide by 4, which sounds promising. But it doesn’t divide exactly by 2, so the claim isn’t about it. The gate turns it back.' },
+              { id: 'n6', v: 6, t: '6', draw: { kind: 'num', n: 6 }, why: '6 divides exactly by 2, but not by 4. It meets the condition and breaks the claim: a counterexample.' }],
+            repairs: [
+              { q: 'same', t: 'Every whole number that divides exactly by 2 also divides exactly by 4.', word: 'EVERY', why: 'The same claim falls the same way. 6 still divides by 2 and not by 4.' },
+              { q: 'opposite', t: 'No whole number that divides exactly by 2 divides exactly by 4.', word: 'NO', why: 'That goes too far. 6 shows “every” is false. It doesn’t show the opposite: 8 divides exactly by 2 and by 4.' },
+              { q: 'honest', t: 'At least one whole number divides exactly by 2 but not by 4.', word: 'AT LEAST ONE', why: 'Exactly what 6 shows, and no more. One case holds this claim up.' }],
+            lesson: 'Two questions sort every case. Is the claim about it? Does it go against the claim? Two yeses make a counterexample.' },
+          { kind: 'bridge', title: 'Four Equal Sides', sky: '#d8dcea',
+            t: 'Now with less help. Say what each traveller will do before it sets off.',
+            brag: 'Anyone can see this one is solid:',
+            claim: { t: 'Every shape with four equal sides is a square.', word: 'EVERY', gate: '4 EQUAL SIDES', about: 'shapes with four equal sides', if: (v) => v.sides === 4 && v.equal, then: (v) => v.square },
+            ask: ['Does it have four equal sides?', 'Is it a square?'],
+            cases: [
+              { id: 'square', v: { sides: 4, equal: true, square: true }, t: 'A square', draw: { kind: 'shape', shape: 'square' }, why: 'A square has four equal sides and is a square. It fits the claim, so it crosses and the bridge holds.' },
+              { id: 'rect', v: { sides: 4, equal: false, square: false }, t: 'A long rectangle', draw: { kind: 'shape', shape: 'rect' }, why: 'A long rectangle has four sides, but they aren’t all equal, so the claim isn’t about it. The gate turns it back.' },
+              { id: 'tri', v: { sides: 3, equal: true, square: false }, t: 'A triangle', d: 'A triangle with three equal sides', draw: { kind: 'shape', shape: 'tri' }, why: 'Its sides are equal, but there are only three. The claim is about shapes with four equal sides, so it says nothing about this one. The gate turns it back.' },
+              { id: 'rhombus', v: { sides: 4, equal: true, square: false }, t: 'A leaning diamond', d: 'A leaning diamond: four equal sides, but no square corners (a rhombus)', draw: { kind: 'shape', shape: 'rhombus' }, why: 'It has four equal sides and is not a square, because its corners aren’t square corners. It meets the condition and breaks the claim: a counterexample.' }],
+            repairs: [
+              { q: 'same', t: 'Every shape with four equal sides is a square.', word: 'EVERY', why: 'The same claim falls the same way. The leaning diamond still has four equal sides and still isn’t a square.' },
+              { q: 'opposite', t: 'No shape with four equal sides is a square.', word: 'NO', why: 'That goes too far. The diamond shows “every” is false. It doesn’t show the opposite: a square has four equal sides, and it is a square.' },
+              { q: 'honest', t: 'At least one shape with four equal sides is not a square.', word: 'AT LEAST ONE', why: 'Exactly what the leaning diamond shows, and no more.' }],
+            lesson: 'A case can look right and still be outside the claim. Check the condition first.' },
+          { kind: 'bridge', apply: true, title: 'The Docks', sky: '#e8d8c0',
+            t: 'A new one, on your own. Notice that this claim says “nobody.”',
+            brag: 'Pell told me this, and Pell is never wrong:',
+            claim: { t: 'Nobody who works at the docks can read.', word: 'NOBODY', gate: 'DOCK WORKERS', about: 'people who work at the docks', if: (v) => v.docks, then: (v) => !v.reads },
+            ask: ['Do they work at the docks?', 'Can they read?'],
+            cases: [
+              { id: 'sabine', v: { docks: false, reads: true }, t: 'Sabine', d: 'Sabine, the healer, who reads every day', draw: { kind: 'person', look: { robe: '#4f8a5c', trim: '#cfe8c8', skin: '#8d5b3e', hair: '#1d1410', apron: '#f2efe4' } }, why: 'Sabine reads, but she doesn’t work at the docks, so Pell’s claim isn’t about her. The gate turns her back.' },
+              { id: 'tobin', v: { docks: true, reads: true }, t: 'Tobin', d: 'Tobin, a net-mender on the pier, who keeps the dock ledger', draw: { kind: 'person', look: { robe: '#7d6a4a', trim: '#c7b48e', skin: '#b98262', hair: '#cfcfcf', hat: '#5b4a32' } }, why: 'Tobin works at the docks, and he reads. One such person shows “nobody” is false: a counterexample.' },
+              { id: 'docker', v: { docks: true, reads: false }, t: 'A docker', d: 'A docker who never learned to read', draw: { kind: 'person', look: { robe: '#5a6a7a', trim: '#b8c4cc', skin: '#c99a73', hair: '#3b2a1c' } }, why: 'He works at the docks and can’t read. That fits Pell’s claim, so he crosses and the bridge holds, however many like him there are.' },
+              { id: 'baker', v: { docks: false, reads: false }, t: 'A baker', d: 'A baker in the square who can’t read', draw: { kind: 'person', look: { robe: '#c9a25a', trim: '#f3e6c0', skin: '#e0b090', hair: '#8a4a2a', apron: '#f2efe4' } }, why: 'She can’t read, which sounds like Pell’s point. But she doesn’t work at the docks, so his claim isn’t about her. The gate turns her back.' }],
+            repairs: [
+              { q: 'same', t: 'Nobody who works at the docks can read.', word: 'NOBODY', why: 'The same claim falls the same way. Tobin still works at the docks, and he still reads.' },
+              { q: 'opposite', t: 'Everyone who works at the docks can read.', word: 'EVERYONE', why: 'That goes too far. Tobin shows “nobody” is false. He doesn’t show the opposite: one docker here never learned to read.' },
+              { q: 'honest', t: 'At least one person who works at the docks can read.', word: 'AT LEAST ONE', why: 'Exactly what Tobin shows, and no more.' }],
+            lesson: '“Nobody,” “never,” “always,” “every”: each claims every case, so one counterexample is enough. It shows the claim is false as stated, not that the opposite is true.' },
         ] },
       { id: 'strawman', skill: 'strawman', card: 'strawman', title: 'Strawmen',
         steps: [
@@ -477,22 +530,22 @@ ACADEMY.THEATRE = {
   bins: { honest: 'Honest disagreement', straw: 'Strawman' },
   scenes: [
     { id: 'bench', stage: 'show', title: 'The Bench', a: 'juno', b: 'pip', backdrop: '#3d5a6e',
-      intro: 'Watch first. Juno has an idea, and Pip doesn’t like it.',
+      intro: 'Juno has an idea, and Pip doesn’t like it. Your turn comes in a moment.',
       claim: 'We should put a bench outside the Academy so people can sit while reading.',
       straw: [{ w: 'So you want to turn' }, { w: 'the entire garden', bad: true, why: 'Juno asked for one bench, not the whole garden.' }, { w: 'into' }, { w: 'a giant furniture warehouse', bad: true, why: 'Nobody said “warehouse.” That is Pip’s exaggeration.' }, { w: '!' }],
       honest: 'Fair enough. But a bench right by the door would block the path when it’s busy.',
       prop: { big: 'furniture', real: 'bench', bigText: 'A mountain of furniture crashes onto the stage.', realText: 'The mountain shrinks to one small bench.' },
-      rebuild: { frame: ['So you want', 0, 1, 2, '.', 'But', 3, '.'],
+      rebuild: { frame: ['So you want', 0, 1, 2, '.', 'But', 3, '.'], slotHints: ['what?', 'where?', 'what for?', 'Pip’s real worry'],
         pieces: [{ t: 'a bench', ok: 0 }, { t: 'outside the Academy', ok: 1 }, { t: 'so people can sit while reading', ok: 2 }, { t: 'a bench right by the door would block the path', ok: 3 },
           { t: 'the entire garden', why: 'Juno never said the entire garden.' }, { t: 'a giant furniture warehouse', why: 'Juno never said anything about a warehouse.' }] },
       agree: 'Yes, that’s what I mean: one bench. And that’s a fair worry about the path.',
       sort: [{ t: 'So you want to turn the entire garden into a giant furniture warehouse!', straw: true, why: 'It answers a plan Juno never made.' },
         { t: 'Fair enough. But a bench right by the door would block the path when it’s busy.', straw: false, why: 'Pip still disagrees, but about Juno’s real plan.' }],
       demo: ['First Pip twists Juno’s idea into something much bigger. On stage, the twist becomes a monster.',
-        'Tap the words Juno never said, and the monster starts to shrink.',
-        'Now rebuild Pip’s answer from Juno’s own words, then add Pip’s real objection.',
+        'Watch one phrase Juno never said get struck out. The monster shrinks. Then strike out the other yourself.',
+        'Now Pip’s answer is rebuilt from Juno’s own words. Watch the first piece go in, then place the rest.',
         'The furniture mountain is gone. Pip still disagrees, but now about the real bench. Strong disagreement is not a strawman.',
-        'Last, sort what Pip said: the twisted line goes through the trapdoor; the honest objection stays on stage.'],
+        'Last, sort what Pip said. Watch the twisted line go through the trapdoor, then sort the other one.'],
       lesson: 'A strawman answers a claim nobody made. An honest objection answers the real one, even when it disagrees hard.' },
 
     { id: 'library', stage: 'guide', title: 'The Late Library', a: 'bram', b: 'juno', backdrop: '#2c3557',

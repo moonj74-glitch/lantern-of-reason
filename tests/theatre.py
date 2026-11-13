@@ -1,5 +1,5 @@
 """The Strawman Theatre (v0.7.2) in a real browser.
-Plays all four scenes the way a player would: SHOW (watch the game do it), GUIDE, PRACTICE, APPLY. Uses the three input
+Plays all four scenes the way a player would: SHOW (the game shows one move of each kind, then it is your turn), GUIDE, PRACTICE, APPLY. Uses the three input
 styles: taps (touch, iPhone 13), mouse drags of pieces onto gaps and bins, and keyboard only (K, desktop). Each graded move
 is tried wrong first: a fair word tapped as twisted, a twisted piece dropped in a gap, a fair piece in the wrong gap, an
 honest objection sent through the trapdoor, a personal attack offered as an objection. Then: the card is given once, a replay
@@ -57,23 +57,32 @@ with sync_playwright() as pw:
     try:
         camp0 = stored(r, CAMP)
         r.click('#academyBtn'); r.page.fill('#nameIn', 'Tess'); r.click('#nameGo'); r.click('#introSkip'); r.page.wait_for_timeout(900); r.dialog(); r.settle()
-        # ---------- 1. SHOW: the game does it, slowly ----------
+        # ---------- 1. SHOW (v0.8.0): one demonstrated move of each kind, then the player's turn ----------
         ok = enter_theatre(r)
         t = th(r)
-        checks.append(('the theatre opens from its door' + (' (a tap on the door)' if MODE != 'K' else '') + ', on scene 1, Watch', ok and t['n'] == 0 and t['stage'] == 'show' and t['phase'] == 'claim' and 'bench outside the Academy' in bubble(r, 'A')))
+        checks.append(('the theatre opens from its door' + (' (a tap on the door)' if MODE != 'K' else '') + ', on scene 1, Watch and try', ok and t['n'] == 0 and t['stage'] == 'show' and t['phase'] == 'claim' and 'bench outside the Academy' in bubble(r, 'A')))
         nxt(r)
         checks.append(('SHOW: the distortion appears and grows into a prop on stage', th(r)['big'] == 1 and 'furniture warehouse' in bubble(r, 'B')))
-        nxt(r); wait(r, lambda: th(r)['found'] == 2, 60)
+        nxt(r); wait(r, lambda: th(r)['found'] == 1, 60); r.page.wait_for_timeout(1100)
         t = th(r)
-        checks.append(('SHOW: the game itself strikes out the two twisted phrases, and the prop shrinks', t['found'] == 2 and t['big'] < 1 and r.js("() => document.querySelectorAll('#thB .thtok.struck').length") == 2))
-        nxt(r); wait(r, lambda: th(r)['real'] == 1, 80)
+        checks.append(('SHOW: the game strikes out one twisted phrase itself, then stops for you', t['found'] == 1 and t['big'] < 1 and r.js("() => document.querySelectorAll('#thB .thtok.struck').length") == 1 and 'Your turn' in r.js("() => document.querySelector('#thTask').textContent")))
+        tap(r, '#thB .thtok:not(.struck)'); wait(r, lambda: th(r)['found'] == 2, 30)
+        checks.append(('SHOW: you strike out the other one, and the prop shrinks again', th(r)['found'] == 2 and r.js("() => document.querySelectorAll('#thB .thtok.struck').length") == 2))
+        nxt(r); wait(r, lambda: th(r)['filled'] == 1, 60); r.page.wait_for_timeout(1100)
+        checks.append(('SHOW: the game places the first piece itself, then stops for you (gaps are labelled)', th(r)['filled'] == 1 and 'Your turn' in r.js("() => document.querySelector('#thTask').textContent") and 'where?' in r.js("() => document.querySelector('#thFrame').textContent")))
+        put(r, 'a giant furniture warehouse', '#thFrame .thslot[data-s="1"]', 'tap'); m = msg(r)
+        checks.append(('SHOW: a piece Juno never said is refused and explained', th(r)['filled'] == 1 and bool(m) and 'bad' in m[0] and 'warehouse' in m[1]))
+        put(r, 'outside the Academy', '#thFrame .thslot[data-s="1"]', 'tap'); put(r, 'so people can sit while reading', '#thFrame .thslot[data-s="2"]', 'drag'); put(r, 'a bench right by the door would block the path', '#thFrame .thslot[data-s="3"]', 'tap')
+        wait(r, lambda: th(r)['real'] == 1, 80)
         t = th(r)
-        checks.append(('SHOW: the game rebuilds the fair answer piece by piece; the furniture mountain becomes one bench', t['filled'] == 4 and t['big'] == 0 and t['real'] == 1))
+        checks.append(('SHOW: you finish the fair answer; the furniture mountain becomes one bench', t['filled'] == 4 and t['big'] == 0 and t['real'] == 1))
         wait(r, lambda: 'one bench' in bubble(r, 'A'), 30)
         checks.append(('SHOW: Juno agrees with the fair version, and Pip\'s honest objection stands', 'one bench' in bubble(r, 'A') and 'block the path' in bubble(r, 'B')))
-        nxt(r); wait(r, lambda: th(r)['sorted'] == 2, 60)
+        nxt(r); wait(r, lambda: th(r)['sorted'] == 1, 60); r.page.wait_for_timeout(1100)
+        checks.append(('SHOW: the game sends the strawman through the trapdoor itself, then stops for you', th(r)['sorted'] == 1 and 'Your turn' in r.js("() => document.querySelector('#thTask').textContent")))
+        put(r, 'Fair enough', '.thbin.honest', 'tap'); wait(r, lambda: th(r)['sorted'] == 2, 30)
         kept = r.js("() => document.querySelector('.thbin.honest .thkept').textContent")
-        checks.append(('SHOW: the strawman goes through the trapdoor and the honest objection stays on stage', th(r)['sorted'] == 2 and 'block the path' in kept))
+        checks.append(('SHOW: you keep the honest objection on stage', th(r)['sorted'] == 2 and 'block the path' in kept))
         nxt(r)
         a = r.js("() => window.__LR.S.ac")
         checks.append(('SHOW: finishing the scene records it (scene 1 done, the skill shown)', th(r)['phase'] == 'end' and th(r)['progress'] == 1 and a['skills']['restate']['show']))

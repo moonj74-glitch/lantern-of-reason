@@ -85,10 +85,20 @@ for key in pick:
             def play():
                 r.click('#academyBtn'); r.page.fill('#nameIn', 'Tess'); r.click('#nameGo'); r.click('#introSkip'); r.page.wait_for_timeout(900); r.dialog(); r.settle()
                 r.js("() => window.__LR.walkTo('theatredoor')"); wait(lambda: th(r).get('phase') is not None, 120)
-                # SHOW: the game plays; measure what the watcher sees
-                nxt(); nxt(); r.page.wait_for_timeout(400); measure('show spot', 'spot'); wait(lambda: th(r)['found'] == 2)
-                nxt(); r.page.wait_for_timeout(300); measure('show rebuild', 'rebuild'); wait(lambda: th(r)['real'] == 1)
-                nxt(); r.page.wait_for_timeout(300); measure('show sort', 'sort'); wait(lambda: th(r)['sorted'] == 2)
+                # SHOW (v0.8.0): the game shows one move of each kind, then the player finishes; measure what the player sees on their turn
+                sc0 = data(r)
+                nxt(); nxt(); wait(lambda: th(r)['found'] == 1); r.page.wait_for_timeout(1100); measure('show spot, your turn', 'spot')
+                for i, t in enumerate(sc0['straw']):
+                    if t.get('bad') and r.page.locator(f'#thB button.thtok[data-i="{i}"]:not(.struck)').count(): tap_el(f'#thB button.thtok[data-i="{i}"]')
+                nxt(); wait(lambda: th(r)['filled'] == 1); r.page.wait_for_timeout(1100); measure('show rebuild, your turn', 'rebuild')
+                for sl in range(1, len([x for x in sc0['rebuild']['frame'] if isinstance(x, int)])):
+                    i = next(k for k, p in enumerate(sc0['rebuild']['pieces']) if p.get('ok') == sl)
+                    tap_el(f'#thTray .thcard[data-i="{i}"]', True); tap_el(f'#thFrame .thslot[data-s="{sl}"]')
+                wait(lambda: th(r)['real'] == 1)
+                nxt(); wait(lambda: th(r)['sorted'] == 1); r.page.wait_for_timeout(1100); measure('show sort, your turn', 'sort')
+                for i, l in enumerate(sc0['sort']):
+                    if r.page.locator(f'#thTray .thcard[data-i="{i}"]').count(): tap_el(f'#thTray .thcard[data-i="{i}"]', True); tap_el('.thbin.' + ('straw' if l['straw'] else 'honest'))
+                checks.append(('scene 1: after one shown move of each kind, the player finished it by tapping', th(r)['sorted'] == 2 and th(r)['real'] == 1))
                 nxt(); nxt(); r.page.wait_for_timeout(500)
                 for scene in (1, 2):
                     sc = data(r)

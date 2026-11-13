@@ -7,6 +7,7 @@ Answers are computed in the page from the Academy's own evaluators (ACL, LOGIC),
 Usage: python3 tests/academy.py [K]     K: desktop, keyboard only for the workshop and the grid"""
 import sys, json, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from harness import *
+from bridge_play import *
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else 'A'
 ARROWS = []
@@ -128,6 +129,14 @@ HOOKS = """() => { window.__acStep = () => window.__LR.acStep(); window.__acPuzz
 def run_bench(r, wid, bi, checks):
     press(r, f'#modalBody .acbench[data-b="{bi}"]')
     bench = r.js(f"() => ACADEMY.WORKSHOPS.{wid}.benches[{bi}]")
+    if bench['steps'][0]['kind'] == 'bridge':   # v0.8.0: played at Hob's bridge (thoroughly in tests/bridge.py); here the short way, started from the Workshop
+        r.page.wait_for_timeout(300); opened = bool(br(r))
+        ok = br_quick(r, lambda sel: press(r, sel))
+        checks.append((f'{bench["id"]}: the bench opens Hob\'s bridge from the Workshop, and all four bridges can be brought down and honestly rebuilt', opened and ok))
+        card = r.js("() => { const c = document.querySelector('#modalBody .accard.big b'); return c && c.textContent; }")
+        checks.append((f'{bench["id"]}: finishing the bench shows its card', bool(card)))
+        press(r, '#wsBack'); r.page.wait_for_timeout(150)
+        return
     stages = []; start = r.js("() => window.__LR.ws().step")
     if start: stages.append('x \u00b7 Watch')   # its first step was done before the resume check
     for i, s in enumerate(bench['steps']):
@@ -175,7 +184,7 @@ with sync_playwright() as pw:
         g0 = r.js("""() => { const grp = [...document.querySelectorAll('#modalBody .acprep')].map((d) => ({ h: d.querySelector('h4').textContent, n: d.querySelectorAll('.acsk2').length, st: [...d.querySelectorAll('.acskst')].map((x) => x.textContent) }));
             const nx = document.querySelector('#modalBody .acnext'); return { grp, next: nx ? nx.textContent : '', said: document.querySelector('#modalBody .sub').textContent }; }""")
         G0 = {x['h']: x for x in g0['grp']}
-        checks.append(('the Gate, before any study: nothing learned, six skills ready to study (each saying where), five opening later', G0['Learned']['n'] == 0 and G0['Ready to study now']['n'] == 6 and all('ready to study' in t and ('Workshop' in t or 'Hall' in t or 'Theatre' in t) for t in G0['Ready to study now']['st']) and G0['Opening in a later version']['n'] == 5 and all(t == 'opens later' for t in G0['Opening in a later version']['st'])))
+        checks.append(('the Gate, before any study: nothing learned, six skills ready to study (each saying where), five opening later', G0['Learned']['n'] == 0 and G0['Ready to study now']['n'] == 6 and all('ready to study' in t and ('Workshop' in t or 'Hall' in t or 'Theatre' in t or 'bridge' in t) for t in G0['Ready to study now']['st']) and G0['Opening in a later version']['n'] == 5 and all(t == 'opens later' for t in G0['Opening in a later version']['st'])))
         checks.append(('the Gate names your first adventure and its skills, says preparation helps, and locks nothing', 'Your first adventure' in g0['next'] and '1. The Wells' in g0['next'] and 'helps' in g0['said'] and 'Nothing is locked' in g0['said']))
         r.click('#gateStay'); r.page.wait_for_timeout(150)
         checks.append(('the HUD shows Map and Album, and no trust lamps', r.js("() => !document.querySelector('#mapBtn').hidden && document.querySelector('#journalBtn').textContent === 'Album' && document.querySelector('#hud .trust').hidden")))
@@ -183,8 +192,11 @@ with sync_playwright() as pw:
         checks.append(('the Academy saves in its own slot', bool(r.js(f"() => localStorage.getItem('{AKEY}')"))))
         checks.append(('entering the Academy writes nothing to the campaign\'s storage', stored(r, CAMP) == camp0))
         # 3. Socrates: an imagined dialogue, labelled as such; the key moment; his card
-        r.plan = {'ac.soc.7': 'breaks'}
+        r.plan = {'ac.soc.1': ['holds', 'hides', 'hill'], 'ac.soc.7': 'breaks'}
         seen = r.visit('socrates', 'ac.soc.10')
+        checks.append(('Socrates asks you something by his second line; two cases that can\'t trouble the claim are explained and asked again', seen[:2] == ['ac.soc.0', 'ac.soc.1'] and 'ac.soc.1b' in seen and 'ac.soc.1c' in seen and seen.count('ac.soc.1') == 3 and 'ac.soc.6' in seen))
+        hm2 = r.js("() => window.__LR.hintTarget().at")
+        checks.append(('after Socrates, Oren points to Hob\'s bridge', hm2 == 'hob'))
         first = r.js("() => window.__LR.line('ac.soc.0')")
         checks.append(('the Socrates scene says it is imagined, not Plato\'s words', 'imagined' in first.lower() and 'not plato' in first.lower()))
         checks.append(('Socrates gives his card and shows the counterexample', r.js("() => !!window.__LR.S.ac.cards.socrates && !!window.__LR.S.ac.skills.counterexample.show")))

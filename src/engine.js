@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.7.4';
+const VERSION = '0.8.0';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2423,6 +2423,8 @@ Object.assign(G, {
   acSet: (id) => { const a = acState(); if (!a || !AC_MILESTONES.includes(id)) return; a.done = isObj(a.done) ? a.done : {}; a.done[id] = true; save(); },
   acDone: (id) => (id === 'theatre' ? theatreDone() : ACADEMY.WORKSHOPS[id] ? acWorkshopDone(id) : acBenchDone(id)),
   acTheatre: () => { setTimeout(() => openTheatre(), 0); },
+  /* v0.8.0: Hob's bridge is the counterexample bench, played outdoors; it resumes at the bench's next step */
+  acBridge: () => { brFrom = 'world'; setTimeout(() => { const b = bridgeBench(), a = acState(); if (a) openBridge('argument', b, acBenchDone(b.id) ? 0 : (a.benches[b.id] || 0)); }, 0); },
   acEarn: (card, skill, stage) => acEarn(card, skill, stage),
   acWorkshop: (id) => { pendingAfter = null; setTimeout(() => openWorkshop(id), 0); },
   acMap: () => { pendingAfter = () => openAcademyMap(); },
@@ -2486,6 +2488,7 @@ function lanternHtml() {
 const AC_PLACES = [
   { id: 'fountain', name: 'The square and fountain', at: [14, 13] },
   { id: 'socrates', name: 'Socrates’ Square', at: [5, 12], note: 'Socrates and Dion' },
+  { id: 'hob', name: 'Hob’s bridge', at: [12, 17], note: 'the Bridge of Always, by the pond' },
   { id: 'argdoor', name: 'The Argument Workshop', at: [6, 7], note: 'Mira’s four benches' },
   { id: 'theatre', name: 'The Strawman Theatre', at: [15, 7], note: 'Juno, Pip and Bram on stage' },
   { id: 'dedoor', name: 'The Deduction Hall', at: [23, 7], note: 'Imani’s seating puzzles' },
@@ -2551,30 +2554,36 @@ function openWorkshop(wid) {
   const a = acState();
   const list = W.benches.map((b, i) => {
     const done = acBenchDone(b.id), at = a.benches[b.id] || 0;
-    return '<button class="choice acbench' + (done ? ' done' : '') + '" data-b="' + i + '"><b>' + esc(b.title) + '</b><small>' + (done ? 'Done. Card: ' + esc((ACADEMY.CARDS.find((c) => c.id === b.card) || {}).name || '') + '. Do it again any time.' : at ? 'Step ' + (at + 1) + ' of ' + b.steps.length + ': carry on where you left off' : b.steps.length + ' steps') + '</small></button>';
+    return '<button class="choice acbench' + (done ? ' done' : '') + '" data-b="' + i + '"><b>' + esc(b.title) + '</b><small>' + (done ? 'Done. Card: ' + esc((ACADEMY.CARDS.find((c) => c.id === b.card) || {}).name || '') + '. Do it again any time.' : at ? 'Step ' + (at + 1) + ' of ' + b.steps.length + ': carry on where you left off' : b.steps.length + ' steps') + (b.place ? ' ' + esc(b.place) : '') + '</small></button>';
   }).join('');
   openModal('<div class="achead"></div><h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.welcome) + '</p><div class="opts">' + list + '</div><div class="row btns"><button class="btn" id="wsLeave">Leave the ' + (wid === 'argument' ? 'Workshop' : 'Hall') + '</button></div>', 'workshop');
   $('#modalBody .achead').appendChild(hostFace(W.host));
-  document.querySelectorAll('#modalBody .acbench').forEach((b) => b.onclick = () => { const bench = W.benches[+b.dataset.b]; const at = acBenchDone(bench.id) ? 0 : (a.benches[bench.id] || 0); runStep(wid, bench, at); });
+  document.querySelectorAll('#modalBody .acbench').forEach((b) => b.onclick = () => { brFrom = 'workshop'; const bench = W.benches[+b.dataset.b]; const at = acBenchDone(bench.id) ? 0 : (a.benches[bench.id] || 0); runStep(wid, bench, at); });
   $('#wsLeave').onclick = () => { WS = null; modalOnClose = null; closeModal(); };
   modalOnClose = () => { WS = null; };
 }
 function stageOf(st, i) { return i === 0 ? 'show' : st.apply ? 'apply' : st.guided ? 'guide' : 'practice'; }
-function stepDone(wid, bench, i) {
+/* a step is finished: its stage is earned and the bench remembers where you are (saved at once) */
+function stepMark(bench, i) {
   const a = acState(), st = bench.steps[i];
   acEarn(null, bench.skill, stageOf(st, i));
   if ((a.benches[bench.id] || 0) < i + 1) a.benches[bench.id] = i + 1;
-  if (i + 1 >= bench.steps.length) { a.benches[bench.id] = bench.steps.length; save(); return finishBench(wid, bench); }
-  save(); runStep(wid, bench, i + 1);
+  if (i + 1 >= bench.steps.length) a.benches[bench.id] = bench.steps.length;
+  save();
+}
+function stepDone(wid, bench, i) {
+  stepMark(bench, i);
+  if (i + 1 >= bench.steps.length) return finishBench(wid, bench);
+  runStep(wid, bench, i + 1);
 }
 function finishBench(wid, bench) {
-  const W = ACADEMY.WORKSHOPS[wid], c = ACADEMY.CARDS.find((k) => k.id === bench.card);
+  const W = ACADEMY.WORKSHOPS[wid], c = ACADEMY.CARDS.find((k) => k.id === bench.card), outdoors = !!bench.place && brFrom === 'world';
   openModal('<div class="achead"></div><h2>' + esc(bench.title) + ': done</h2><p class="sub">You saw it shown, did it with help, practised it, and then used it on a new problem on your own.</p>' +
     (c ? '<div class="accard got big"><div class="ack">' + esc(c.kind) + '</div><b>' + esc(c.name) + '</b><p>' + esc(c.text) + '</p><p class="actool"><span>Use it:</span> ' + esc(c.tool) + '</p></div>' : '') +
-    '<div class="row btns"><button class="btn primary" id="wsBack">Back to the ' + esc(W.title.replace(/^The /, '')) + '</button></div>', 'workshop');
-  $('#modalBody .achead').appendChild(hostFace(W.host));
+    '<div class="row btns"><button class="btn primary" id="wsBack">' + (outdoors ? 'Back to the Academy' : 'Back to the ' + esc(W.title.replace(/^The /, ''))) + '</button></div>', 'workshop');
+  $('#modalBody .achead').appendChild(hostFace(outdoors ? 'hob' : W.host));
   if (c) acEarn(c.id);
-  $('#wsBack').onclick = () => openWorkshop(wid);
+  $('#wsBack').onclick = () => { if (outdoors) { WS = null; modalOnClose = null; closeModal(); } else openWorkshop(wid); };
 }
 function stepShell(wid, bench, i, body) {
   const W = ACADEMY.WORKSHOPS[wid], st = bench.steps[i], stage = stageOf(st, i);
@@ -2591,7 +2600,7 @@ function primaryBtn(btns, label, fn, id) { const b = document.createElement('but
 function runStep(wid, bench, i) {
   WS = { wid, bench: bench.id, step: i };
   const st = bench.steps[i];
-  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid })[st.kind](wid, bench, i, st);
+  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge })[st.kind](wid, bench, i, st);
 }
 const ROLE_NAMES = { premise: 'Premise', conclusion: 'Conclusion', neither: 'Neither' };
 function sentenceHtml(sents, roles, opts) {
@@ -2797,6 +2806,13 @@ function drawAcademyEnt(g, e, px, py, t) {
     L.forEach((ln, k) => g.fillText(ln, px + 16, py + 12 + (k - (L.length - 2) / 2) * 8)); g.globalAlpha = 1;
     return true;
   }
+  if (e.kind === 'footbridge') {   // Hob's little bridge over the pond (three tiles wide)
+    for (const bx of [px - 3, px + 95]) rr(g, bx, py + 2, 5, 26, 1.6, '#6e4a2c');
+    for (let j = 0; j < 8; j++) rr(g, px + 1 + j * 12, py + 9, 11, 13, 1.6, j % 2 ? '#a8743f' : '#b98248');
+    g.strokeStyle = '#6e4a2c'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(px - 1, py + 5); g.quadraticCurveTo(px + 48, py + 11, px + 97, py + 5); g.stroke();
+    rr(g, px + 33, py - 6, 30, 11, 2.5, '#f6e7bf'); g.fillStyle = '#3a2a18'; g.font = 'bold 6px sans-serif'; g.textAlign = 'center'; g.fillText('EVERY', px + 48, py + 2);
+    return true;
+  }
   if (e.kind === 'sandheap') {
     shadowAt(g, px + 16, py + 27, 13, 3.5);
     g.fillStyle = '#d9c18f'; g.strokeStyle = PROP_OL; g.lineWidth = 1; g.beginPath(); g.moveTo(px + 3, py + 26); g.quadraticCurveTo(px + 16, py + 6, px + 29, py + 26); g.closePath(); g.fill(); g.stroke();
@@ -2824,7 +2840,7 @@ function drawAcademyEnt(g, e, px, py, t) {
    that grows with a distortion and shrinks back into the real thing, an audience) above speech bubbles and a workspace of
    pieces. Every action is a real button, so touch, mouse and keyboard all work: tap a piece then tap where it goes, or drag
    it there. Progress: S.ac.benches.theatre = scenes finished; the card is given once, on finishing the last scene. */
-const TH_STAGE = { show: 'Watch', guide: 'With help', practice: 'Practise', apply: 'On your own' };
+const TH_STAGE = { show: 'Watch and try', guide: 'With help', practice: 'Practise', apply: 'On your own' };
 let TH = null;
 function thProgress() { const a = acState(); return a ? Math.min(a.benches.theatre || 0, ACADEMY.THEATRE.scenes.length) : 0; }
 function theatreDone() { return thProgress() >= ACADEMY.THEATRE.scenes.length; }
@@ -2934,9 +2950,11 @@ function thSpot() {
       if (sc.stage === 'guide') document.querySelectorAll('#thB .thtok').forEach((x) => { if (toks[+x.dataset.i].bad) x.classList.add('glow'); });
     }
   };
-  document.querySelectorAll('#thB .thtok').forEach((b) => { b.onclick = () => { if (!show) hit(b); }; });
+  document.querySelectorAll('#thB .thtok').forEach((b) => { b.onclick = () => { if (!show || TH.turn) hit(b); }; });
   thButtons([]);
-  if (show) setTimeout(() => thDemo([...document.querySelectorAll('#thB .thtok')].filter((b) => toks[+b.dataset.i].bad).map((b) => () => { b.classList.add('demohl'); hit(b); }), () => {}), SET.reduced ? 100 : 700);
+  // SHOW (v0.8.0): one demonstrated move, then the player's turn
+  if (show) { TH.turn = false; const first = [...document.querySelectorAll('#thB .thtok')].find((b) => toks[+b.dataset.i].bad);
+    setTimeout(() => thDemo([() => { first.classList.add('demohl'); hit(first); }], () => { TH.turn = true; if (TH.found < nBad) thTask('Your turn. Tap the other words ' + thName(sc.a) + ' never said.'); }), SET.reduced ? 100 : 700); }
 }
 /* SHOW: the game does each move itself, slowly, highlighting what it touches */
 function thDemo(steps, then) {
@@ -2946,7 +2964,7 @@ function thDemo(steps, then) {
 }
 /* rebuild the fair answer from pieces: drag a piece to a gap, or tap a piece and then a gap */
 function thRebuild() {
-  const sc = TH.sc, R = sc.rebuild, show = sc.stage === 'show', guide = sc.stage === 'guide';
+  const sc = TH.sc, R = sc.rebuild, show = sc.stage === 'show', guide = sc.stage === 'guide' || show;
   const nSlots = R.frame.filter((x) => typeof x === 'number').length; TH.filled = 0;
   const frame = thJoin(R.frame.map((x) => [typeof x === 'number' ? '<button class="thslot" data-s="' + x + '" aria-label="Gap ' + (x + 1) + (guide && R.slotHints ? ': ' + R.slotHints[x] : '') + ', empty">' + (guide && R.slotHints ? '<small>' + esc(R.slotHints[x]) + '</small>' : '…') + '</button>' : '<span class="thglue">' + esc(x) + '</span>', typeof x === 'number' ? 'x' : x]));
   const order = R.pieces.map((p, i) => i).sort((a, b) => (hash(a, TH.n, S.seed % 997) - hash(b, TH.n, S.seed % 997)));
@@ -2966,9 +2984,9 @@ function thRebuild() {
     }
   };
   thWire('#thTray .thcard', '#thFrame .thslot', place, guide ? (card) => { const p = card ? R.pieces[+card.dataset.i] : {}; document.querySelectorAll('#thFrame .thslot').forEach((sl) => sl.classList.toggle('glow', p.ok != null && +sl.dataset.s === p.ok && !sl.classList.contains('ok'))); } : null);
-  if (show) {
-    const steps = []; for (let s = 0; s < nSlots; s++) steps.push(() => { const i = R.pieces.findIndex((p) => p.ok === s); const card = document.querySelector('#thTray .thcard[data-i="' + i + '"]'), slot = document.querySelector('#thFrame .thslot[data-s="' + s + '"]'); if (card && slot) { card.classList.add('demohl'); place(card, slot); } });
-    thButtons([]); setTimeout(() => thDemo(steps, () => {}), SET.reduced ? 100 : 700);
+  if (show) {   // the first piece is placed for you; the rest are yours, with the gaps labelled
+    const step = () => { const i = R.pieces.findIndex((p) => p.ok === 0); const card = document.querySelector('#thTray .thcard[data-i="' + i + '"]'), slot = document.querySelector('#thFrame .thslot[data-s="0"]'); if (card && slot && !slot.classList.contains('ok')) { card.classList.add('demohl'); place(card, slot); } };
+    thButtons([]); setTimeout(() => thDemo([step], () => { if (TH.filled < nSlots) thTask('Your turn. Tap a piece, then the gap it belongs in.'); }), SET.reduced ? 100 : 700);
   } else thButtons([]);
 }
 function thRebuilt() {
@@ -2998,7 +3016,7 @@ function thSort() {
   };
   thWire('#thTray .thcard', '.thbins .thbin', place, null);
   thButtons([]);
-  if (show) setTimeout(() => thDemo(L.map((l, i) => () => { const c = document.querySelector('#thTray .thcard[data-i="' + i + '"]'), b = document.querySelector('.thbin.' + (l.straw ? 'straw' : 'honest')); if (c && b) { c.classList.add('demohl'); place(c, b); } }), () => {}), SET.reduced ? 100 : 700);
+  if (show) setTimeout(() => thDemo([() => { const l = L[0], c = document.querySelector('#thTray .thcard[data-i="0"]'), b = document.querySelector('.thbin.' + (l.straw ? 'straw' : 'honest')); if (c && b) { c.classList.add('demohl'); place(c, b); } }], () => { if (TH.sorted < L.length) thTask('Your turn. Sort the other line.'); }), SET.reduced ? 100 : 700);
 }
 function thEnd() {
   const sc = TH.sc, N = ACADEMY.THEATRE.scenes.length, n = TH.n, a = acState(), first = (a.benches.theatre || 0) <= n;
@@ -3222,6 +3240,286 @@ function wire() {
   $('#introSkip').onclick = introDone;
 }
 
+/* ---------------- The Bridge of Always (v0.8.0) ----------------
+   The counterexample bench, played as a toy. Hob builds a bridge on a claim about every case. The gate lets through only
+   what the claim is about; whatever crosses either fits the claim (the bridge holds) or goes against it (the bridge falls).
+   The player picks a traveller, says what it will do, and watches. Then the bridge is rebuilt on a new claim and the same
+   travellers test it. Every outcome is computed (ACL.fate, ACL.breaker, ACL.stands); nothing is looked up.
+   It is the bench `counterexample` of the Argument Workshop: same id, same four steps, same card and skill. */
+const BR_STAGE = { show: 'Watch and try', guide: 'With help', practice: 'Practise', apply: 'On your own' };
+const BR_FATE = { outside: 'Turned back at the gate', fits: 'Crosses safely', counter: 'Breaks the bridge' };
+const BR_DID = { outside: 'turned back', fits: 'crossed', counter: 'broke the bridge' };
+const BR_X = { l: 0.33, r: 0.72, gate: 0.30, mid: 0.525, hob: 0.93, ground: 0.60, water: 0.82 };
+let BR = null, brFrom = 'workshop';
+function bridgeBench() { return ACADEMY.WORKSHOPS.argument.benches.find((b) => b.id === 'counterexample'); }
+function brStop() { if (BR) { cancelAnimationFrame(BR.raf); BR.token = null; } BR = null; }
+function openBridge(wid, bench, i) {
+  if (!acState()) return;
+  brStop();
+  const st = bench.steps[i], stage = stageOf(st, i), N = bench.steps.length, n = st.cases.length;
+  WS = { wid, bench: bench.id, step: i }; SFX.door();
+  openModal('<div class="thwrap thc thsolo brwrap"><h2 class="sr-only">The Bridge of Always</h2><div class="thtop"><span id="brTop"></span></div>' +
+    '<div class="thsay"><div class="thbub thA on" id="brSay" aria-live="off"></div></div>' +
+    '<div class="thstage brstage"><canvas id="brCv" aria-hidden="true"></canvas></div>' +
+    '<div class="thcoach" id="brCoach"><p class="thtask" id="brTask"></p><p class="pmsg" id="brMsg" role="status" hidden></p></div>' +
+    '<div class="thwork brwork" id="brWork"></div><div class="row btns" id="brBtns"></div></div>', 'bridge');
+  const order = st.cases.map((c, k) => k).sort((a, b) => hash(a, i + 11, S.seed % 997) - hash(b, i + 11, S.seed % 997));
+  BR = { wid, bench, i, st, stage, phase: 'send', busy: false, sel: null, miss: 0, tried: {}, token: {}, raf: 0, across: 0, dpr: 1,
+    deck: { state: 'whole', t: 0, word: st.claim.word }, gate: { ok: true, t: -9e9 }, hob: { re: null, t: 0 }, drops: [],
+    who: st.cases.map((c, k) => { const pos = order.indexOf(k), home = 0.065 + pos * (0.175 / Math.max(1, n - 1)); return { c, k, home, x: home, fx: null, tx: 0, t0: 0, dur: 1, state: 'wait', face: 'r', st: 0 }; }),
+    order };
+  $('#brTop').textContent = (i + 1) + ' of ' + N + ' · ' + st.title + ' · ' + BR_STAGE[stage];
+  $('#modalClose').setAttribute('aria-label', 'Leave the bridge');
+  modalOnClose = () => { brStop(); WS = null; $('#modalClose').setAttribute('aria-label', 'Close'); };
+  brSize(); BR.raf = requestAnimationFrame(brLoop);
+  $('#brMsg').onclick = () => brMsg(null);
+  if (!brSize.wired) { brSize.wired = true; window.addEventListener('resize', () => { if (BR) brSize(); }); }
+  brSay(esc(st.brag) + ' <b>' + esc(st.claim.t) + '</b>');
+  announce('The Bridge of Always. Bridge ' + (i + 1) + ' of ' + N + ': ' + st.title + '. Hob says: ' + st.brag + ' ' + st.claim.t + ' The gate lets through only ' + st.claim.about + '.');
+  brTray();
+  if (stage === 'show' && st.demo) {
+    // SHOW: one demonstrated move, then the player's turn
+    const w = BR.who.find((x) => x.c.id === st.demo.send);
+    BR.phase = 'demo'; BR.busy = true; brLock(true); brTask(st.t);
+    brSeq([brWait(1100), (next) => { const b = brBtn(w.k); if (b) b.classList.add('demohl'); w.st = performance.now(); brTask(st.demo.say); announce(st.demo.say); next(); }, brWait(1500), () => brSend(w.k, ACL.fate(st.claim, w.c.v), true)]);
+  } else { brTask(st.t); brButtons([]); }
+}
+function brSize() { const c = $('#brCv'); if (!c || !BR) return; const r = c.parentNode.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5); c.width = Math.max(10, Math.round(r.width * d)); c.height = Math.max(10, Math.round(r.height * d)); BR.dpr = d; }
+/* on a small screen the stage gives up some height when the words and buttons below it would not otherwise fit */
+function brFit() {
+  const wk = $('#brWork'), wrap = wk && wk.closest('.brwrap'); if (!wrap || !BR) return;
+  wrap.classList.remove('tight'); if (wk.scrollHeight > wk.clientHeight + 2) wrap.classList.add('tight');
+  brSize();
+}
+function brSay(html) { const el = $('#brSay'); if (el) el.innerHTML = '<span class="thwho">Hob</span>' + html; brFit(); }
+function brTask(t) { const el = $('#brTask'); if (el) el.textContent = t; brFit(); }
+function brMsg(ok, t) { const m = $('#brMsg'); if (!m) return; const c = $('#brCoach'), wk = $('#brWork'); if (wk) wk.classList.toggle('hasmsg', t != null); if (t == null) { m.hidden = true; c.classList.remove('msg'); brFit(); return; } m.hidden = false; c.classList.add('msg'); m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; brFit(); announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong(); }
+function brButtons(list) {
+  const box = $('#brBtns'); if (!box) return; box.innerHTML = '';
+  for (const [label, fn, primary, id] of list) { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; if (id) b.id = id; b.onclick = fn; box.appendChild(b); }
+  const out = document.createElement('button'); out.className = 'btn'; out.id = 'brLeave'; out.textContent = 'Leave'; out.setAttribute('aria-label', 'Leave the bridge'); out.onclick = () => { modalOnClose && modalOnClose(); modalOnClose = null; closeModal(); }; box.appendChild(out);
+  box.classList.toggle('only-leave', !list.length); brFit();
+  const p = box.querySelector('.primary'); if (p && !isTouch) p.focus({ preventScroll: true });
+}
+function brBtn(k) { return document.querySelector('#brTray .brwho[data-k="' + k + '"]'); }
+function brLock(on) { document.querySelectorAll('#brWork button').forEach((b) => { if (on) { if (!b.disabled) { b.disabled = true; b.dataset.lock = '1'; } } else if (b.dataset.lock) { b.disabled = false; delete b.dataset.lock; } }); }
+/* a tiny sequencer: each step calls next() when it is done; leaving the bridge drops whatever is still queued */
+function brSeq(steps) { if (!BR) return; const tok = BR.token = {}; let j = 0; const next = () => { if (!BR || BR.token !== tok) return; const f = steps[j++]; if (f) f(next); }; next(); }
+const brWait = (ms) => (next) => setTimeout(next, SET.reduced ? Math.min(ms, 80) : ms);
+const brMove = (w, x, ms) => (next) => { const d = SET.reduced ? 0 : ms; w.fx = w.x; w.tx = x; w.t0 = performance.now(); w.dur = Math.max(1, d); w.face = x >= w.x ? 'r' : 'l'; setTimeout(() => { w.x = x; w.fx = null; next(); }, d + 30); };
+/* the travellers waiting on the bank, as buttons: pick one, then say what it will do */
+function brTray() {
+  const st = BR.st;
+  $('#brWork').innerHTML = '<p class="brgate">The gate lets through only <b>' + esc(st.claim.about) + '</b>.</p><div class="brtray" id="brTray">' +
+    BR.order.map((k) => { const c = st.cases[k]; return '<button class="brwho" data-k="' + k + '" aria-pressed="false"><canvas class="bricon" width="72" height="72" aria-hidden="true"></canvas><span class="brlab"><span class="brname">' + esc(c.t) + '</span><small class="brdid" hidden></small></span></button>'; }).join('') +
+    '</div><div class="brpred" id="brPred" hidden></div>';
+  document.querySelectorAll('#brTray .brwho').forEach((b) => {
+    const k = +b.dataset.k, c = st.cases[k], g = b.querySelector('canvas').getContext('2d'), s = c.draw.kind === 'person' ? 1.2 : 2.3;
+    brDrawWho(g, c.draw, 36, 66, s, 0, { still: true });
+    b.onclick = () => brPick(k);
+  });
+}
+function brPick(k) {
+  if (!BR || BR.busy || BR.phase !== 'send') return; const w = BR.who[k]; if (w.state !== 'wait') return;
+  const st = BR.st, c = w.c, help = BR.stage === 'show' || BR.stage === 'guide' || (BR.stage === 'practice' && BR.miss >= 1) || BR.miss >= 2;
+  BR.sel = k; w.st = performance.now(); brMsg(null);
+  document.querySelectorAll('#brTray .brwho').forEach((b) => { const on = +b.dataset.k === k; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const pr = $('#brPred'); pr.hidden = false;
+  pr.innerHTML = '<p class="brq"><b>' + esc(c.d || c.t) + '.</b> What will happen at the bridge?</p>' + (help ? '<p class="brask">Ask: ' + esc(st.ask[0]) + ' ' + esc(st.ask[1]) + '</p>' : '') +
+    '<div class="brpreds">' + ['outside', 'fits', 'counter'].map((f) => '<button class="brp" data-p="' + f + '">' + BR_FATE[f] + '</button>').join('') + '</div>';
+  pr.insertAdjacentHTML('beforeend', '<button class="brback" id="brBack">Pick a different traveller</button>');
+  pr.querySelectorAll('.brp').forEach((b) => { b.onclick = () => brSend(k, b.dataset.p, false); });
+  const wk = $('#brWork'); wk.classList.remove('solo'); wk.scrollTop = 0; brFit();
+  if (wk.scrollHeight > wk.clientHeight + 2) { wk.classList.add('solo'); brFit(); }   // a small screen: the choices take the travellers' place
+  $('#brBack').onclick = () => brUnpick();
+  announce((c.d || c.t) + '. What will happen at the bridge? ' + (help ? st.ask.join(' ') : ''));
+  if (!isTouch) pr.querySelector('.brp').focus({ preventScroll: true });
+}
+function brUnpick() { if (!BR || BR.busy) return; BR.sel = null; const wk = $('#brWork'); wk.classList.remove('solo'); const pr = $('#brPred'); if (pr) pr.hidden = true; document.querySelectorAll('#brTray .brwho').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); }); brFit(); }
+/* one traveller sets off. The gate decides whether the claim is about it; the bridge decides whether it goes against the claim. */
+function brSend(k, pred, auto) {
+  if (!BR) return; const st = BR.st, w = BR.who[k], fate = ACL.fate(st.claim, w.c.v);
+  BR.busy = true; BR.sel = null; brLock(true); const pr = $('#brPred'); if (pr) pr.hidden = true; $('#brWork').classList.remove('solo');
+  const steps = [brMove(w, BR_X.gate - 0.035, 650), (next) => { BR.gate = { ok: fate !== 'outside', t: performance.now() }; if (fate !== 'outside') SFX.blip(); next(); }, brWait(520)];
+  if (fate === 'outside') steps.push(brMove(w, w.home, 600), (next) => { w.state = 'turned'; w.face = 'r'; next(); });
+  else if (fate === 'fits') steps.push(brMove(w, 0.785 + BR.across * 0.045, 1250), (next) => { w.state = 'across'; w.st = performance.now(); BR.across++; next(); });
+  else steps.push(brMove(w, BR_X.mid, 720), (next) => { brBreak(w); next(); }, brWait(950));
+  steps.push(() => brSent(k, pred, fate, auto));
+  brSeq(steps);
+}
+function brBreak(w) {
+  const now = performance.now(); BR.deck.state = 'broken'; BR.deck.t = now; w.state = 'splash'; w.st = now; BR.hob = { re: 'shock', t: now }; SFX.bad();
+  if (!SET.reduced) for (let j = 0; j < 14; j++) BR.drops.push({ a: -Math.PI * (0.15 + 0.7 * hash(j, 3, now % 991)), v: 0.5 + hash(j, 7, now % 997), t: now + 380 });
+}
+function brSent(k, pred, fate, auto) {
+  if (!BR) return; const st = BR.st, w = BR.who[k], c = w.c, b = brBtn(k);
+  BR.busy = false; brLock(false);
+  if (b) { b.classList.remove('sel', 'demohl'); b.classList.add('used', 'f-' + fate); b.disabled = true; b.setAttribute('aria-pressed', 'false'); const d = b.querySelector('.brdid'); d.hidden = false; d.textContent = BR_DID[fate]; b.setAttribute('aria-label', c.t + ': ' + BR_DID[fate]); }
+  if (auto) brMsg(null, c.why);
+  else if (pred === fate) brMsg(true, 'As you said. ' + c.why);
+  else { BR.miss++; brMsg(false, 'Not as you said. ' + c.why); }
+  if (fate === 'counter') {
+    BR.phase = 'broken'; brSay(esc(st.brag) + ' <b><s>' + esc(st.claim.t) + '</s></b><em class="thaside">(My bridge!)</em>');
+    brTask('Down it goes. One counterexample was enough.');
+    brButtons([['Rebuild the bridge', () => brRepair(), true, 'brNext']]);
+  } else {
+    BR.phase = 'send';
+    brTask(auto ? 'Your turn. Pick a traveller, then say what it will do. Can you bring the bridge down?' : 'Pick another traveller. Which one can bring the bridge down?');
+    brButtons([]);
+  }
+}
+/* the bridge is down: which claim should the new one stand on? The same travellers test it. */
+function brRepair() {
+  if (!BR) return; const st = BR.st, show = BR.stage === 'show';
+  BR.phase = 'repair'; brMsg(null);
+  const order = st.repairs.map((r, j) => j).sort((a, b) => hash(a, BR.i + 5, S.seed % 991) - hash(b, BR.i + 5, S.seed % 991));
+  $('#brWork').innerHTML = '<div class="brsigns" id="brSigns">' + order.map((j) => '<button class="brsign" data-q="' + st.repairs[j].q + '"><span>' + esc(st.repairs[j].t) + '</span><small hidden></small></button>').join('') + '</div>';
+  document.querySelectorAll('#brSigns .brsign').forEach((b) => { b.onclick = () => brTry(b.dataset.q, false); });
+  $('#brWork').scrollTop = 0;
+  brTask('Hob wants to rebuild. Which claim should the new bridge stand on?' + (BR.stage === 'guide' || show ? ' Ask what the counterexample really showed.' : ''));
+  brButtons([]);
+  if (show && st.demo && st.demo.repair) {
+    BR.busy = true; brLock(true);
+    brSeq([brWait(900), (next) => { const b = document.querySelector('#brSigns .brsign[data-q="' + st.demo.repair + '"]'); if (b) b.classList.add('demohl'); brTask(st.demo.resay); announce(st.demo.resay); next(); }, brWait(1300), () => brTry(st.demo.repair, true)]);
+  }
+}
+function brTry(q, auto) {
+  if (!BR || (BR.busy && !auto) || BR.tried[q]) return; const st = BR.st, r = st.repairs.find((x) => x.q === q), now = performance.now();
+  BR.busy = true; brLock(true); brMsg(null);
+  for (const w of BR.who) { w.state = 'wait'; w.x = w.home; w.fx = null; w.face = 'r'; } BR.across = 0;
+  BR.deck = { state: 'rising', t: now, word: r.word }; BR.hob = { re: 'build', t: now };
+  brSay((q === 'same' ? 'I’ll build it again, just the same:' : 'Then I’ll build it on this:') + ' <b>' + esc(r.t) + '</b>');
+  brTask('The new bridge goes up. The same travellers will test it.'); announce('Hob rebuilds the bridge on: ' + r.t);
+  const bk = ACL.breaker(st.claim, q, st.cases), steps = [brWait(850), (next) => { BR.deck.state = 'whole'; next(); }];
+  const gate = (ok) => (next) => { BR.gate = { ok, t: performance.now() }; if (ok) SFX.blip(); next(); };
+  if (!ACL.stands(st.claim, q, st.cases)) {
+    const w = BR.who[bk];
+    steps.push(brMove(w, BR_X.gate - 0.035, 600), gate(true), brWait(380), brMove(w, BR_X.mid, 700), (next) => { brBreak(w); next(); }, brWait(950), () => {
+      if (!BR) return; BR.busy = false; brLock(false); BR.tried[q] = true;
+      const b = document.querySelector('#brSigns .brsign[data-q="' + q + '"]'); if (b) { b.classList.remove('demohl'); b.classList.add('fell'); b.disabled = true; const sm = b.querySelector('small'); sm.hidden = false; sm.textContent = 'fell'; b.setAttribute('aria-label', r.t + ' (this bridge fell)'); b.parentNode.appendChild(b); $('#brWork').scrollTop = 0; }
+      brSay('<b><s>' + esc(r.t) + '</s></b><em class="thaside">(Not again!)</em>');
+      if (auto) brMsg(null, r.why); else brMsg(false, r.why);
+      brTask(auto ? 'Your turn. Which of the other two claims can stand?' : 'Choose another claim.');
+    });
+  } else {
+    // an honest claim stands on its counterexample: that traveller becomes the pier, and everyone else crosses or is turned back
+    const ci = st.cases.findIndex((c) => ACL.isCounter(st.claim, c.v)), pier = BR.who[ci];
+    steps.push(brMove(pier, BR_X.gate - 0.035, 600), gate(true), brWait(300), brMove(pier, BR_X.mid, 650), (next) => { pier.state = 'pier'; pier.st = performance.now(); BR.deck.pier = true; SFX.blip(); next(); }, brWait(500));
+    for (const w of BR.who) if (w !== pier && ACL.fate(st.claim, w.c.v) === 'fits') steps.push(brMove(w, BR_X.gate - 0.035, 500), gate(true), brWait(250), brMove(w, 0.785 + BR.across * 0.045, 1100), (next) => { w.state = 'across'; w.st = performance.now(); BR.across++; next(); });
+    steps.push(() => {
+      if (!BR) return; BR.busy = false; BR.phase = 'done'; BR.hob = { re: 'cheer', t: performance.now() }; SFX.clue();
+      brSay('<b>' + esc(r.t) + '</b><em class="thaside">(It holds!)</em>');
+      brMsg(null); SFX.good();
+      const N = BR.bench.steps.length, i = BR.i, wid = BR.wid, bench = BR.bench;
+      $('#brWork').innerHTML = '<p class="thlesson">' + esc(st.lesson) + '</p>'; $('#brWork').scrollTop = 0; brTask(r.why); announce(r.why + ' ' + st.lesson);
+      stepMark(bench, i);
+      brButtons([[i + 1 < N ? 'Next bridge' : 'Finish', () => { modalOnClose = null; brStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openBridge(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'brNext']]);
+    });
+  }
+  brSeq(steps);
+}
+/* travellers, drawn in the Academy's rounded, outlined style. (x, y) is where the feet stand; u is the unit size. */
+function brDrawWho(g, d, x, y, u, t, o) {
+  o = o || {}; const still = o.still || SET.reduced, hop = o.walking && !still ? Math.abs(Math.sin(t * 11)) * 2.4 * u : 0;
+  g.save(); g.translate(x, y - hop - (o.lift || 0));
+  if (d.kind === 'person') { personDraw(g, 0, 0, d.look, o.dir || 'r', still ? { key: 's', step: 0, bob: 0, blink: false } : poseOf(d.look, t, !!o.walking), (o.ps || 1.14) * u); g.restore(); return; }
+  if (o.dir === 'l' && d.kind !== 'num' && d.kind !== 'shape') g.scale(-1, 1);
+  g.scale(u, u); g.lineWidth = 1.3; g.strokeStyle = PROP_OL; g.lineJoin = 'round';
+  const ell = (cx, cy, rx, ry, c, rot, line) => { g.beginPath(); g.ellipse(cx, cy, rx, ry, rot || 0, 0, 7); g.fillStyle = c; g.fill(); if (line !== false) g.stroke(); };
+  const poly = (pts, c) => { g.beginPath(); pts.forEach(([px, py], j) => (j ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); g.fillStyle = c; g.fill(); g.stroke(); };
+  const eye = (ex, ey, r) => { ell(ex, ey, r, r, '#fff', 0, false); ell(ex + r * 0.3, ey, r * 0.55, r * 0.55, '#1d1410', 0, false); };
+  const feet = (c, w, y0) => { ell(-w, y0 || -1.5, 3.2, 1.8, c); ell(w, y0 || -1.5, 3.2, 1.8, c); };
+  if (d.kind === 'sparrow') {
+    g.strokeStyle = '#8a5a2a'; g.beginPath(); g.moveTo(-2, -5); g.lineTo(-2, 0); g.moveTo(3, -5); g.lineTo(3, 0); g.stroke(); g.strokeStyle = PROP_OL;
+    poly([[-8, -12], [-17, -17], [-15, -8]], '#6a4e33'); ell(0, -11, 9.5, 7.5, '#8f6f4d'); ell(2.5, -9, 5.5, 4.2, '#dcc7a3', 0, false);
+    ell(-2, -12.5, 6, 3.6, '#6a4e33', -0.35); ell(8, -18.5, 5.6, 5.4, '#7f5f40'); poly([[13, -20], [18.5, -18], [13, -16.2]], '#e4a531'); eye(9.4, -19.6, 1.7);
+  } else if (d.kind === 'bat') {
+    const fl = still ? 0 : Math.sin(t * 9) * 2.5;
+    poly([[-4, -15], [-19, -22 + fl], [-15.5, -13], [-18, -7 + fl], [-4, -8]], '#3d384b'); poly([[4, -15], [19, -22 + fl], [15.5, -13], [18, -7 + fl], [4, -8]], '#3d384b');
+    poly([[-5, -18], [-4, -25], [-1, -19]], '#4d475c'); poly([[1, -19], [4, -25], [5, -18]], '#4d475c');
+    ell(0, -11.5, 6.4, 8.6, '#4d475c'); eye(-2.4, -14, 1.6); eye(2.4, -14, 1.6); feet('#3d384b', 2.6, -2);
+  } else if (d.kind === 'penguin') {
+    feet('#f0a030', 4.2); ell(0, -13.5, 9.2, 13, '#24242c'); ell(1.6, -11.5, 6.2, 9.6, '#f5f1e6', 0, false); ell(-8.2, -12, 2.6, 7.2, '#24242c', 0.22);
+    poly([[6.5, -20], [12.5, -18.3], [6.5, -16.6]], '#f0a030'); eye(3.8, -21, 1.7);
+  } else if (d.kind === 'num') {
+    feet('#7a5a34', 4.5); ell(0, -13.5, 11.5, 11.5, '#f6e7bf'); g.strokeStyle = 'rgba(138,93,20,.55)'; g.beginPath(); g.arc(0, -13.5, 9, 0, 7); g.stroke(); g.strokeStyle = PROP_OL;
+    g.fillStyle = '#3a2a18'; g.font = 'bold 16px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(d.n), 0, -12.8);
+  } else if (d.kind === 'shape') {
+    const S2 = { square: ['#5b8fd0', [[-9.5, -21], [9.5, -21], [9.5, -2], [-9.5, -2]], [-3.6, 3.6, -12.5], 6], rect: ['#d07a5b', [[-15.5, -15], [15.5, -15], [15.5, -2], [-15.5, -2]], [-4.2, 4.2, -9], 9],
+      tri: ['#7fb069', [[-12, -2], [12, -2], [0, -22.8]], [-3.2, 3.2, -8.5], 6], rhombus: ['#b07fd0', [[-12, -2], [4, -2], [12, -15.9], [-4, -15.9]], [-2.6, 4, -9.4], 5] }[d.shape];
+    feet('#4a3a2a', S2[3]); poly(S2[1], S2[0]); eye(S2[2][0], S2[2][2], 1.8); eye(S2[2][1], S2[2][2], 1.8);
+  }
+  g.restore();
+}
+const BR_TALL = { person: 38, sparrow: 25, bat: 26, penguin: 27, num: 26, shape: 23 };
+function brLoop(now) {
+  if (!BR) return; BR.raf = requestAnimationFrame(brLoop);
+  const c = $('#brCv'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height, u = H / 200, red = SET.reduced, t = now / 1000, st = BR.st;
+  const gy = BR_X.ground * H, wy = BR_X.water * H, x0 = BR_X.l * W, x1 = BR_X.r * W, xm = BR_X.mid * W;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = 'round';
+  // sky, sun, hills, clouds
+  const sky = g.createLinearGradient(0, 0, 0, wy); sky.addColorStop(0, st.sky); sky.addColorStop(1, '#f7efd9'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,236,170,.9)'; g.beginPath(); g.arc(W * 0.8, H * 0.17, 13 * u, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.75)'; for (let j = 0; j < 3; j++) { const cx = ((hash(j, 2, BR.i) * W + (red ? 0 : t * 4 * u * (1 + j * 0.4))) % (W + 80 * u)) - 40 * u, cy = H * (0.1 + 0.11 * j); g.beginPath(); g.ellipse(cx, cy, 20 * u, 6 * u, 0, 0, 7); g.ellipse(cx + 12 * u, cy - 4 * u, 13 * u, 6 * u, 0, 0, 7); g.fill(); }
+  g.fillStyle = '#b9d3a6'; g.beginPath(); g.moveTo(0, gy); g.quadraticCurveTo(W * 0.25, gy - 46 * u, W * 0.5, gy - 8 * u); g.quadraticCurveTo(W * 0.78, gy - 52 * u, W, gy - 14 * u); g.lineTo(W, gy); g.closePath(); g.fill();
+  // a traveller in the water bobs behind the water's surface
+  const drawWho = (w) => {
+    let x = w.x, walking = false; if (w.fx != null) { const p = Math.min(1, (now - w.t0) / w.dur); x = w.fx + (w.tx - w.fx) * p; walking = true; }
+    let y = gy, lift = 0, ps = 1.14; const age = (now - w.st) / 1000;
+    if (w.state === 'splash') { const f = red ? 1 : Math.min(1, age / 0.45); y = gy + (wy + 15 * u - gy) * f * f + (f >= 1 && !red ? Math.sin(t * 2.6) * 1.6 * u : 0); }
+    else if (w.state === 'pier') { y = wy - 1 * u; ps = 0.8; }
+    else if (w.state === 'across' && age < 1.2 && !red) lift = Math.abs(Math.sin(age * 8)) * 6 * u * (1 - age / 1.2);
+    else if (w.state === 'wait' && BR.sel === w.k && !red) lift = Math.abs(Math.sin((now - w.st) / 160)) * 3.5 * u;
+    else if (w.state === 'wait' && age < 0.5 && age >= 0 && !red) lift = Math.sin(age / 0.5 * Math.PI) * 5 * u;
+    if (w.state !== 'splash' && w.state !== 'pier') { g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(x * W, gy + 1.5 * u, 9 * u, 2.4 * u, 0, 0, 7); g.fill(); }
+    brDrawWho(g, w.c.draw, x * W, y, u, t + w.k, { dir: w.face, walking, lift, ps });
+    if (w.state === 'turned') { g.fillStyle = 'rgba(160,50,40,.9)'; g.font = 'bold ' + Math.round(11 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillText('✕', x * W, gy - (BR_TALL[w.c.draw.kind] + 6) * u); }
+  };
+  for (const w of BR.who) if (w.state === 'splash') drawWho(w);
+  // water
+  const wg = g.createLinearGradient(0, wy, 0, H); wg.addColorStop(0, 'rgba(74,144,186,.92)'); wg.addColorStop(1, '#2f6f96'); g.fillStyle = wg; g.fillRect(0, wy, W, H - wy);
+  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.2 * u; for (let j = 0; j < 7; j++) { const wx = ((hash(j, 4, 2) * W + (red ? 0 : t * 9 * u)) % W), wy2 = wy + (4 + (j % 3) * 9) * u; g.beginPath(); g.moveTo(wx, wy2); g.quadraticCurveTo(wx + 5 * u, wy2 - 2.2 * u, wx + 10 * u, wy2); g.stroke(); }
+  // an honest bridge stands on its counterexample: a rock, the traveller, and a stone cap up to the deck
+  const pier = BR.who.find((w) => w.state === 'pier');
+  if (pier) { g.fillStyle = '#8d857a'; g.strokeStyle = PROP_OL; g.lineWidth = 1.2 * u; g.beginPath(); g.ellipse(xm, wy + 3 * u, 17 * u, 5.5 * u, 0, 0, 7); g.fill(); g.stroke(); drawWho(pier);
+    const top = wy - 1 * u - BR_TALL[pier.c.draw.kind] * (pier.c.draw.kind === 'person' ? 0.8 : 1) * u, capH = top - (gy + 5 * u); if (capH > 0) rr(g, xm - 8 * u, gy + 5 * u, 16 * u, capH + 1.5 * u, 2 * u, '#b0a796', 1.2 * u); }
+  // banks
+  for (const [bx, bw] of [[0, x0], [x1, W - x1]]) { g.fillStyle = '#7a5d3e'; g.fillRect(bx, gy + 5 * u, bw, H - gy); g.fillStyle = '#86b36a'; g.strokeStyle = PROP_OL; g.lineWidth = 1.2 * u; rrect(g, bx - 4 * u, gy - 1 * u, bw + 8 * u, 8 * u, 3 * u); g.fill(); g.stroke(); }
+  // the bridge: planks, rope rail and the plaque with the claim's first word
+  const dk = BR.deck, age = now - dk.t, NP = 7, pw = (x1 - x0) / NP;
+  for (let j = 0; j < NP; j++) {
+    let dy = 0, rot = 0, a = 1;
+    if (dk.state === 'broken') { const f = red ? 2 : Math.max(0, age - Math.abs(j - 3) * 55) / 1000; if (j === 0 || j === NP - 1) { rot = (j ? -1 : 1) * Math.min(0.5, f * 2.2); dy = Math.min(6 * u, f * 30 * u); } else { dy = 520 * u * f * f; rot = f * (j % 2 ? 3 : -3); if (gy + dy > H) continue; } }
+    else if (dk.state === 'rising') { const f = red ? 1 : Math.min(1, Math.max(0, (age - j * 45) / 420)); dy = (1 - f) * (wy - gy + 10 * u); a = 0.35 + 0.65 * f; }
+    g.save(); g.globalAlpha = a; g.translate(x0 + (j + 0.5) * pw, gy + 2 * u + dy); g.rotate(rot); rr(g, -pw / 2 + 0.6 * u, -3.5 * u, pw - 1.2 * u, 7 * u, 1.6 * u, j % 2 ? '#a8743f' : '#b98248', 1.1 * u); g.restore();
+  }
+  for (const px of [x0 - 2 * u, x1 + 2 * u]) rr(g, px - 2 * u, gy - 17 * u, 4 * u, 18 * u, 1.2 * u, '#6e4a2c', 1.1 * u);
+  if (dk.state === 'whole') {
+    g.strokeStyle = '#6e4a2c'; g.lineWidth = 1.6 * u; g.beginPath(); g.moveTo(x0 - 2 * u, gy - 15 * u); g.quadraticCurveTo(xm, gy - 7 * u, x1 + 2 * u, gy - 15 * u); g.stroke();
+    g.font = 'bold ' + Math.round(11 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw = g.measureText(dk.word).width;
+    rr(g, xm - tw / 2 - 6 * u, gy - 35 * u, tw + 12 * u, 16 * u, 3 * u, '#f6e7bf', 1.2 * u); g.fillStyle = '#3a2a18'; g.fillText(dk.word, xm, gy - 26.6 * u);
+    g.strokeStyle = '#6e4a2c'; g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(xm - tw / 3, gy - 19 * u); g.lineTo(xm - tw / 3, gy - 9.5 * u); g.moveTo(xm + tw / 3, gy - 19 * u); g.lineTo(xm + tw / 3, gy - 9.5 * u); g.stroke();
+  }
+  // the gate, with what the claim is about on its sign, and a lamp that shows its last decision
+  const gx = BR_X.gate * W, gAge = now - BR.gate.t, lit = gAge < 1300;
+  rr(g, gx - 11 * u, gy - 40 * u, 4 * u, 41 * u, 1.4 * u, '#8d857a', 1.1 * u); rr(g, gx + 7 * u, gy - 40 * u, 4 * u, 41 * u, 1.4 * u, '#8d857a', 1.1 * u);
+  const words = st.claim.gate.length > 8 && st.claim.gate.includes(' ') ? (() => { const ws = st.claim.gate.split(' '); let best = null; for (let h = 1; h < ws.length; h++) { const two = [ws.slice(0, h).join(' '), ws.slice(h).join(' ')], m = Math.max(two[0].length, two[1].length); if (!best || m < best[0]) best = [m, two]; } return best[1]; })() : [st.claim.gate];
+  g.font = 'bold ' + Math.round(9.5 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const sw = Math.max(...words.map((x) => g.measureText(x).width)) + 9 * u, sh = (words.length * 10.5 + 5) * u;
+  rr(g, gx - sw / 2, gy - 43 * u - sh, sw, sh, 2.5 * u, '#2f2620', 1.1 * u); g.fillStyle = '#e8d6a8'; words.forEach((x, j) => g.fillText(x, gx, gy - 43 * u - sh + (j * 10.5 + 8) * u));
+  rr(g, gx - 13 * u, gy - 44 * u, 26 * u, 5 * u, 1.6 * u, '#9a9184', 1.1 * u);
+  if (lit) { g.fillStyle = BR.gate.ok ? '#5fae5f' : '#c0392b'; g.beginPath(); g.arc(gx, gy - 31 * u, 6.5 * u, 0, 7); g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 1.1 * u; g.stroke(); g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.fillText(BR.gate.ok ? '✓' : '✕', gx, gy - 30.5 * u);
+    if (!BR.gate.ok) rr(g, gx - 11 * u, gy - 17 * u, 22 * u, 3.5 * u, 1.2 * u, '#c0392b', 1 * u); }
+  // travellers on the banks and the bridge, then Hob
+  for (const w of BR.who) if (w.state !== 'splash' && w.state !== 'pier') drawWho(w);
+  { const hb = BR.hob, a2 = (now - hb.t) / 1000; let dx = 0, dy = 0;
+    if (!red) { if (hb.re === 'shock' && a2 < 0.9) { dx = Math.sin(a2 * 40) * 3 * u * (1 - a2 / 0.9); dy = -Math.sin(Math.min(1, a2 / 0.35) * Math.PI) * 10 * u; } if (hb.re === 'cheer' && a2 < 2) dy = -Math.abs(Math.sin(a2 * 7)) * 9 * u * (1 - a2 / 2); if (hb.re === 'build' && a2 < 0.8) dy = Math.sin(a2 / 0.8 * Math.PI * 2) * 2 * u; }
+    const hx = BR_X.hob * W; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(hx, gy + 1.5 * u, 10 * u, 2.6 * u, 0, 0, 7); g.fill();
+    brDrawWho(g, { kind: 'person', look: ACADEMY.looks.hob }, hx + dx, gy + dy, u, t, { dir: 'l' }); }
+  // splash
+  BR.drops = BR.drops.filter((d) => now - d.t < 700);
+  g.fillStyle = 'rgba(210,235,250,.9)'; for (const d of BR.drops) { const a2 = (now - d.t) / 700; if (a2 < 0) continue; const r = a2 * d.v * 46 * u; g.globalAlpha = 1 - a2; g.beginPath(); g.arc(xm + Math.cos(d.a) * r, wy + Math.sin(d.a) * r + a2 * a2 * 26 * u, (1.5 + 2 * (1 - a2)) * u, 0, 7); g.fill(); g.globalAlpha = 1; }
+}
+
 /* ---------------- loop ---------------- */
 let nowT = 0;
 function loop(ts) {
@@ -3261,6 +3559,8 @@ window.__LR = {
   hintMark() { return hintMark; },
   /* v0.7.2 Strawman Theatre (tests only): the scene, phase, prop sizes and progress */
   theatre() { return TH ? { n: TH.n, id: TH.sc.id, stage: TH.sc.stage, phase: TH.phase, big: TH.bigT, real: TH.realT, filled: TH.filled || 0, sorted: TH.sorted || 0, found: TH.found || 0, progress: thProgress() } : { progress: thProgress() }; },
+  /* v0.8.0 the Bridge of Always (tests only) */
+  bridge() { return BR ? { i: BR.i, stage: BR.stage, phase: BR.phase, busy: BR.busy, deck: BR.deck.state, pier: !!BR.deck.pier, sel: BR.sel, miss: BR.miss, who: BR.who.map((w) => [w.c.id, w.state, ACL.fate(BR.st.claim, w.c.v)]), tried: Object.keys(BR.tried) } : null; },
   /* v0.7.4 (tests only): what a backup made now would hold, or why none could be made; it never downloads or stores anything */
   backup() { try { const b = backupSnapshot(); return { ok: true, format: b.format, academy: b.academy, campaign: !!b.campaign }; } catch (e) { return { ok: false, code: e.code || null }; } },
   /* v0.7.0 Academy (tests only): the open workshop step, its puzzle, and how the page grades each option */
