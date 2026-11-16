@@ -129,6 +129,14 @@ HOOKS = """() => { window.__acStep = () => window.__LR.acStep(); window.__acPuzz
 def run_bench(r, wid, bi, checks):
     press(r, f'#modalBody .acbench[data-b="{bi}"]')
     bench = r.js(f"() => ACADEMY.WORKSHOPS.{wid}.benches[{bi}]")
+    if bench['steps'][0]['kind'] == 'arch':   # v0.8.1: the Keystone Arch (thoroughly in tests/arch.py); here every remaining arch the right way
+        r.page.wait_for_timeout(300); opened = bool(ar(r))
+        ok = ar_quick(r, lambda sel: press(r, sel))
+        checks.append((f'{bench["id"]}: the bench opens the Keystone Arch, and every remaining arch can be built and tested', opened and ok))
+        card = r.js("() => { const c = document.querySelector('#modalBody .accard.big b'); return c && c.textContent; }")
+        checks.append((f'{bench["id"]}: finishing the bench shows its card', bool(card)))
+        press(r, '#wsBack'); r.page.wait_for_timeout(150)
+        return
     if bench['steps'][0]['kind'] == 'bridge':   # v0.8.0: played at Hob's bridge (thoroughly in tests/bridge.py); here the short way, started from the Workshop
         r.page.wait_for_timeout(300); opened = bool(br(r))
         ok = br_quick(r, lambda sel: press(r, sel))
@@ -230,23 +238,22 @@ with sync_playwright() as pw:
             r.page.wait_for_timeout(100)
         checks.append(('the Argument Workshop opens from its door' + (' (a tap on the door)' if MODE != 'K' else ''), r.js("() => !!document.querySelector('#modalBody .acbench')")))
         nb = r.js("() => ACADEMY.WORKSHOPS.argument.benches.length")
-        # leave mid-bench and come back: it carries on from the same step
-        press(r, '#modalBody .acbench[data-b="0"]')
-        remark_shown = False
-        for _ in range(8):
-            remark_shown = remark_shown or r.js("() => [...document.querySelectorAll('#modalBody .acsent.r-neither .acrole')].some((x) => x.textContent === 'Neither')")
-            lab = r.js("() => { const b = document.querySelector('#wsNext'); return b && b.textContent; }")
-            press(r, '#wsNext')
-            if lab == 'Got it': break
-        checks.append(('the first bench\'s demonstration shows a remark, labelled Neither, before any step asks for one', remark_shown))
-        r.page.wait_for_timeout(100)
-        at = step_now(r)
-        press(r, '#wsBtns .btn:not(.primary)'); r.page.wait_for_timeout(100)
+        # v0.8.1: the first bench is the Keystone Arch. Mira demonstrates one move of each kind; you test the rest, including the remark
+        press(r, '#modalBody .acbench[data-b="0"]'); r.page.wait_for_timeout(300)
+        a = ar_idle(r)
+        checks.append(('the first bench opens the Keystone Arch; Mira sets the keystone and pulls one premise herself, then it is your turn', bool(a) and a['stage'] == 'show' and a['stones'][a['ci']][1] == 'key' and sum(1 for x in a['stones'] if x[1] == 'holds') == 1 and 'Your turn' in ar_task(r)))
+        rem = next(x[0] for x in a['stones'] if x[2] == 'neither')
+        a = ar_pull(r, lambda sel: press(r, sel), rem, 'premise'); m = ar_msg(r)
+        checks.append(('the first arch lets you pull the remark: a wrong guess is played out, nothing moves, and why is explained', a['stones'][rem][1] == 'remark' and bool(m) and 'bad' in m[0] and 'remark' in m[1]))
+        for k, state, role in a['stones']:
+            if state == 'ring': a = ar_pull(r, lambda sel: press(r, sel), k, role)
+        checks.append(('the first arch ends with every premise holding it up and the remark set aside', a['phase'] == 'done' and r.js("() => window.__LR.S.ac.benches.argument") == 1))
+        press(r, '#arLeave'); r.page.wait_for_timeout(200)
         resumes = r.js("() => document.querySelector('#modalBody .acbench[data-b=\"0\"] small').textContent")
-        checks.append(('leaving a bench part-way keeps your place', 'step 2' in at and 'carry on' in resumes))
-        press(r, '#modalBody .acbench[data-b="0"]')
-        checks.append(('coming back resumes at that step', 'step 2' in (step_now(r) or '')))
-        press(r, '#wsBtns .btn:not(.primary)'); r.page.wait_for_timeout(100)
+        checks.append(('leaving between arches keeps your place', 'Step 2' in resumes and 'carry on' in resumes))
+        press(r, '#modalBody .acbench[data-b="0"]'); r.page.wait_for_timeout(300); a = ar_idle(r)
+        checks.append(('coming back resumes at the second arch, with the keystone set for you', bool(a) and a['i'] == 1 and a['stage'] == 'guide' and a['phase'] == 'pull'))
+        press(r, '#arLeave'); r.page.wait_for_timeout(200)
         for bi in range(nb): run_bench(r, 'argument', bi, checks)
         press(r, '#wsLeave'); r.page.wait_for_timeout(200)
         # 5. the Deduction Hall
@@ -258,7 +265,7 @@ with sync_playwright() as pw:
         checks.append(('the Deduction Hall opens from its door', r.js("() => !!document.querySelector('#modalBody .acbench')")))
         run_bench(r, 'deduction', 0, checks)
         press(r, '#wsLeave'); r.page.wait_for_timeout(200)
-        checks.append(('with help, a second wrong mark on the remark explains why it is or isn\'t part of the reasoning', WHY_SHOWN == [True]))
+        # v0.8.1: the old worksheet explained the remark only after a second wrong mark; the arch explains every stone as it is pulled (checked above)
         if MODE == 'K': checks.append(('keyboard: arrow keys move between grid cells on every grid step', len(ARROWS) == 3 and all(ARROWS)))
         sk = r.js("() => window.__LR.S.ac.skills")
         checks.append(('every Academy skill was shown, guided, practised and applied', all(all(sk.get(k, {}).get(g) for g in ('show', 'guide', 'practice', 'apply')) for k in ('argument', 'counterexample', 'strawman', 'validity', 'deduction'))))

@@ -75,13 +75,13 @@ function check(A) {
     const at = (i) => wid + '/' + b.id + ' step ' + (i + 1);
     if (!ACADEMY.SKILLS[b.skill]) fail('bench ' + b.id + ' unknown skill');
     if (!cardIds.includes(b.card)) fail('bench ' + b.id + ' unknown card');
-    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !(k0 === 'bridge' && b.steps[0].demo)) fail(at(0) + ' must show (SHOW comes first)');
+    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !((k0 === 'bridge' || k0 === 'arch') && b.steps[0].demo)) fail(at(0) + ' must show (SHOW comes first)');
     if (!b.steps[b.steps.length - 1].apply) fail(wid + '/' + b.id + ': last step must be applied on your own');
     if (!b.steps.some((s) => s.guided)) fail(wid + '/' + b.id + ': needs a guided step');
     if (b.steps.some((s, i) => s.apply && i !== b.steps.length - 1)) fail(wid + '/' + b.id + ': only the last step is "on your own"');
     // no concept may first appear in the final step: everything the last step asks for must be shown in SHOW and met in an earlier step
     const concepts = (st, prevPz) => {
-      if (st.kind === 'tag' || (st.kind === 'show' && st.sentences)) {
+      if (st.kind === 'tag' || st.kind === 'arch' || (st.kind === 'show' && st.sentences)) {
         if (st.kind === 'show' && st.reveal) return [...new Set(st.reveal.flat())].filter((r) => st.sentences.some((x) => x.role === r));
         return [...new Set(st.sentences.map((x) => x.role))];
       }
@@ -102,14 +102,14 @@ function check(A) {
         else if (!earlier.has(c)) fail(wid + '/' + b.id + ': "' + c + '" first appears in the final step');
       }
       // for sentence roles, the player must also have met each role with help before being tested on it alone
-      if (b.steps.some((st) => st.kind === 'tag')) { const guided = new Set(b.steps.filter((st) => st.guided).flatMap((st) => concepts(st))); for (const c of last) if (!guided.has(c)) fail(wid + '/' + b.id + ': "' + c + '" is never practised with help before the final step'); }
+      if (b.steps.some((st) => st.kind === 'tag' || st.kind === 'arch')) { const guided = new Set(b.steps.filter((st) => st.guided).flatMap((st) => concepts(st))); for (const c of last) if (!guided.has(c)) fail(wid + '/' + b.id + ': "' + c + '" is never practised with help before the final step'); }
       // every tagged sentence explains why it is or isn't part of the reasoning (from v0.7.1)
-      for (const st of b.steps) if (st.kind === 'tag') for (const x of st.sentences) if (!x.given && !x.why) fail(wid + '/' + b.id + ': sentence without a why: ' + x.t);
+      for (const st of b.steps) if (st.kind === 'tag' || st.kind === 'arch') for (const x of st.sentences) if (!x.given && !x.why) fail(wid + '/' + b.id + ': sentence without a why: ' + x.t);
     }
     let lastPz = null;
     b.steps.forEach((s, i) => {
       if (s.kind === 'show' && !(s.frames && s.frames.length)) fail(at(i) + ': show without frames');
-      if (s.kind === 'tag') {
+      if (s.kind === 'tag' || s.kind === 'arch') {
         const conc = s.sentences.filter((x) => x.role === 'conclusion').length;
         if (conc !== 1) fail(at(i) + ': exactly one conclusion');
         if (!s.sentences.some((x) => x.role === 'premise')) fail(at(i) + ': no premise');
@@ -126,6 +126,24 @@ function check(A) {
         }
       }
       if (s.kind === 'pick') { if (s.options.filter((o) => o.ok).length !== 1) fail(at(i) + ': exactly one rewarded option'); }
+      if (s.kind === 'arch') {
+        // v0.8.1 the Keystone Arch: what each stone does follows from its role; every word written for a stone must say the same role
+        const role = { 'a premise': 'premise', 'a remark': 'neither', 'the conclusion': 'conclusion' };
+        for (const x of s.sentences) {
+          if (!['premise', 'neither', 'conclusion'].includes(x.role)) { fail(at(i) + ': unknown role ' + x.role); continue; }
+          if (x.given) continue;
+          // the verdict an explanation ends on (“…: a premise.”, “…: a remark.”, “…: the conclusion.”) must be the stone's own role
+          const v = x.why && [...x.why.matchAll(/:\s*(a premise|a remark|the conclusion)\b/gi)].pop();
+          if (!v) fail(at(i) + ': the explanation should end on its verdict (“: a premise”, “: a remark” or “: the conclusion”): ' + x.t);
+          else if (role[v[1].toLowerCase()] !== x.role) fail(at(i) + ': ' + x.t + ' is a ' + x.role + ' but its explanation ends on “' + v[1] + '”');
+        }
+        if (!s.sentences.some((x) => x.role === 'neither')) fail(at(i) + ': every arch has a remark to pull out');
+        if (s.sentences.filter((x) => x.role === 'premise').length < 2) fail(at(i) + ': an arch needs at least two premises, one for each side');
+        if (!s.say || !s.lesson || !s.title) fail(at(i) + ': an arch needs what Mira says, a title and a lesson');
+        if (s.demo) { const d = s.sentences[s.demo.pull]; if (!d || d.role !== 'premise') fail(at(i) + ': the demonstration pulls a premise (the remark is left for the player)'); if (!s.demo.key || !s.demo.pullSay) fail(at(i) + ': the demonstration says what it is doing'); }
+        else if (i === 0) fail(at(i) + ': the first arch demonstrates one move of each kind');
+        if (s.guided && !s.sentences.some((x) => x.given && x.role === 'conclusion')) fail(at(i) + ': with help, the keystone is set for you');
+      }
       if (s.kind === 'bridge') {
         // every outcome on the bridge is computed; the words written for it must say the same thing
         const fates = s.cases.map((c) => ACL.fate(s.claim, c.v));
@@ -272,8 +290,11 @@ if (process.argv.includes('--mutate')) {
     ['Socrates talking for three lines before he asks anything', (A) => { A.NODES['ac.soc.0'].next = 'ac.soc.6'; }],
     ['a wrong first answer to Socrates that is let through', (A) => { A.NODES['ac.soc.1b'].next = 'ac.soc.6'; }],
     ['a broken dialogue link', (A) => { A.NODES['ac.soc.6'].next = 'ac.soc.missing'; }],
-    ['a remark that first appears in the final step (the v0.7.0 gap)', (A) => { const st = W(A).argument.benches[0].steps; st[0].sentences.pop(); st[0].reveal = st[0].reveal.map((r) => r.filter((x) => x !== 'neither')); st[1].sentences = st[1].sentences.filter((x) => x.role !== 'neither'); st[2].sentences = st[2].sentences.filter((x) => x.role !== 'neither'); }],
+    ['a remark that first appears in the final step (the v0.7.0 gap)', (A) => { const st = W(A).argument.benches[0].steps; for (const j of [0, 1, 2]) { st[j].sentences = st[j].sentences.filter((x) => x.role !== 'neither'); } }],
     ['a remark shown but never practised with help', (A) => { const st = W(A).argument.benches[0].steps; st[1].sentences = st[1].sentences.filter((x) => x.role !== 'neither'); }],
+    ['an arch demonstration that pulls the remark itself', (A) => { const st = W(A).argument.benches[0].steps[0]; st.demo.pull = st.sentences.findIndex((x) => x.role === 'neither'); }],
+    ['a premise whose explanation calls it a remark', (A) => { const x = W(A).argument.benches[0].steps[2].sentences.find((y) => y.role === 'premise'); x.why = 'It looks like a reason, but it holds nothing up: a remark.'; }],
+    ['an arch with only one premise', (A) => { const st = W(A).argument.benches[0].steps[3]; st.sentences = st.sentences.filter((x, j) => x.role !== 'premise' || j === 2); }],
     ['a clue type first used in the final puzzle', (A) => { W(A).deduction.benches[0].steps[0].puzzle.clues = W(A).deduction.benches[0].steps[0].puzzle.clues.filter((c) => !c.notNextTo); }],
     ['a second Socrates scene that rewards the redefinition', (A) => { A.NODES['ac.sf.5'].ch[1].why.tone = 'good'; }],
     ['a hidden find that blocks the path', (A) => { A.ACADEMY.ents.find((e) => e.id === 'heap').solid = true; }],

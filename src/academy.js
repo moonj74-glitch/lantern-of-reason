@@ -304,43 +304,55 @@ ACADEMY.WORKSHOPS = {
     title: 'The Argument Workshop', host: 'mira',
     welcome: 'Four benches, four tools. Take them in order or come back to any of them. You can always leave and return.',
     benches: [
-      { id: 'argument', skill: 'argument', card: 'argument', title: 'Premises and conclusions',
+      /* v0.8.1: this bench is played as the Keystone Arch. Each step is an argument built as an arch: the conclusion is the
+         keystone and the premises hold it up. The player picks the keystone, then pulls the other stones one at a time and
+         says first what will happen: a premise makes the arch sag (it is put back); a remark comes out and nothing moves.
+         Same bench id, four steps, skill and card, so saved progress means what it meant. Every sentence keeps its role and
+         its why; the arch only shows what the role means. */
+      { id: 'argument', skill: 'argument', card: 'argument', title: 'Premises and conclusions', place: 'Built as the Keystone Arch: pull out a stone and see what falls.',
         steps: [
-          { kind: 'show', t: 'Watch me take one apart. Here’s something Tam said at the bakery this morning.',
+          { kind: 'arch', title: 'The Bakery',
+            t: 'An argument is like an arch. The keystone at the top is the conclusion; the stones that hold it up are the premises. Watch Mira set the keystone and test one stone. Then it’s your turn.',
+            say: 'Tam said this at the bakery this morning. Let’s see what holds it up.',
             sentences: [
-              { t: 'The bakery will be closed today.', role: 'conclusion' },
-              { t: 'Every shop on Harbor Row closes on festival days.', role: 'premise' },
-              { t: 'The bakery is on Harbor Row.', role: 'premise' },
-              { t: 'Today is a festival day.', role: 'premise' },
-              { t: 'Their cinnamon buns are the best in Aster.', role: 'neither' }],
-            reveal: [['conclusion'], ['conclusion', 'premise'], ['conclusion', 'premise', 'neither'], ['conclusion', 'premise', 'neither']],
-            frames: [
-              'First I look for the claim Tam wants me to accept. That’s the conclusion: the bakery will be closed today.',
-              'Then I look for the reasons offered for it. Those are the premises: three of them here.',
-              'Tam also said their cinnamon buns are the best in Aster. Maybe so! But it gives no reason to think the bakery is closed. That makes it a remark: neither a premise nor the conclusion. My test: take it out. Does the argument lose any support? No. So it was never part of the reasoning.',
-              'Notice the conclusion came first. Order doesn’t tell you which is which; what supports what does.'] },
-          { kind: 'tag', guided: true, t: 'Your turn, with help. I’ve marked the conclusion. Tap each other sentence to mark it. One of them is a remark: find it with the take-it-out test.',
+              { t: 'The bakery will be closed today.', role: 'conclusion', why: 'This is the claim Tam wants us to accept, and the other sentences are reasons for it: the conclusion.' },
+              { t: 'Every shop on Harbor Row closes on festival days.', role: 'premise', why: 'Take it out and nothing says festival days matter. The argument loses support: a premise.' },
+              { t: 'The bakery is on Harbor Row.', role: 'premise', why: 'Take it out and the rule about Harbor Row no longer reaches the bakery: a premise.' },
+              { t: 'Today is a festival day.', role: 'premise', why: 'Take it out and nothing says the rule applies today: a premise.' },
+              { t: 'Their cinnamon buns are the best in Aster.', role: 'neither', why: 'Maybe so! But it gives no reason to think the bakery is closed. Take it out and the argument loses nothing: a remark, neither premise nor conclusion.' }],
+            demo: { pull: 1, key: 'Mira lifts the keystone into place: “The bakery will be closed today.” That’s the claim the other sentences are reasons for.', pullSay: 'Now she pulls one stone out: “Every shop on Harbor Row closes on festival days.” Watch the arch.' },
+            lesson: 'Tam said the conclusion first. Order doesn’t tell you which is which: what holds up what does.' },
+          { kind: 'arch', guided: true, title: 'The Garden',
+            t: 'Your turn, with help. I’ve set the keystone. Pull each stone and say first what will happen.',
+            say: 'Here’s one about the garden. I’ve set the keystone for you.',
             sentences: [
               { t: 'So we should water the garden tonight.', role: 'conclusion', given: true },
               { t: 'It hasn’t rained for a week.', role: 'premise', why: 'A dry week is a reason the garden needs water, so it supports the conclusion: a premise.' },
               { t: 'The garden looks lovely this year.', role: 'neither', why: 'It’s about the garden, but it gives no reason to water it tonight. Take it out and the argument is just as strong: a remark.' },
               { t: 'The forecast says tomorrow will be hot.', role: 'premise', why: 'A hot day tomorrow is a reason to water tonight, so it supports the conclusion: a premise.' }],
-            hint: '“So” usually comes just before a conclusion. For each other sentence, ask: is it a reason to water tonight? If taking it out loses no support, it’s a remark.' },
-          { kind: 'tag', t: 'Now with less help. Mark every sentence: premise, conclusion, or a remark (neither).',
+            hint: '“So” usually comes just before a conclusion. For each other sentence, ask: is it a reason to water tonight? If taking it out loses no support, it’s a remark.',
+            lesson: 'A premise holds the conclusion up. A remark can be true, even pleasant, and still hold nothing up.' },
+          { kind: 'arch', title: 'The Harbor',
+            t: 'Now with less help. Find the keystone yourself, then test every other stone.',
+            say: 'Someone at the harbor argued this about Lena. Which stone is the keystone?',
             sentences: [
               { t: 'Lena can’t have taken the boat out at dawn.', role: 'conclusion', why: 'This is what the others are reasons for: the conclusion.' },
               { t: 'The boat was chained to the pier until noon.', role: 'premise', why: 'If it was chained, nobody without the key could take it: a premise.' },
               { t: 'Lena is the best rower in the harbor.', role: 'neither', why: 'It’s about Lena and boats, so it sounds relevant. But being a good rower gives no reason she couldn’t take the boat. Take it out and nothing is lost: a remark.' },
               { t: 'Only the harbormaster has the key to that chain.', role: 'premise', why: 'This links the chain to one person: a premise.' },
               { t: 'Lena isn’t the harbormaster.', role: 'premise', why: 'Together with the key, this rules Lena out: a premise.' }],
-            hint: 'First find the sentence the others support. Then ask of each one left: if I took it out, would the argument lose support?' },
-          { kind: 'tag', apply: true, t: 'A new one, on your own. Mark every sentence.',
+            hint: 'First find the sentence the others support. Then ask of each one left: if I took it out, would the argument lose support?',
+            lesson: 'A remark can sound relevant. Lena being a fine rower is about boats, but it holds nothing up.' },
+          { kind: 'arch', apply: true, title: 'The Pier',
+            t: 'A new one, on your own.',
+            say: 'A sailor said this on the pier. It’s all yours.',
             sentences: [
               { t: 'What a windy morning.', role: 'neither', why: 'Wind might matter to a ferry, but nothing here says the ferry stops for wind. As said, it gives no reason: a remark.' },
               { t: 'The ferry won’t sail today,', role: 'conclusion', why: 'The other sentences are reasons for this: the conclusion.' },
               { t: 'since the ferry never sails when the harbor flags are red,', role: 'premise', why: '“Since” brings in a reason: a premise.' },
               { t: 'and the flags are red.', role: 'premise', why: 'With the rule about flags, this gives the reason: a premise.' }],
-            hint: 'A remark can sit next to an argument without being part of it. “Since” often comes before a premise.' },
+            hint: 'A remark can sit next to an argument without being part of it. “Since” often comes before a premise.',
+            lesson: 'Words like “so” and “since” are clues, not proof. The test is always the same: take a stone out and see what falls.' },
         ] },
       /* v0.8.0: this bench is played outdoors, at the Bridge of Always. Each step is a bridge built on a claim about every case.
          The player sends cases to it and watches what each one does (ACL.fate), then picks the claim to rebuild on (ACL.stands).

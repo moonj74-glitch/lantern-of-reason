@@ -526,3 +526,27 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 .brwork.solo .brback { display: inline-block; }
 @media (max-width: 360px) { .brwho { min-height: 48px; padding: 4px 8px 4px 5px; gap: 6px; } .brwho .bricon { width: 32px; height: 32px; } .brp { padding: 5px 3px; } }
 .thwrap.thc.tight .brstage { height: 118px; height: clamp(112px, 20vh, 200px); }
+
+/* ---------- v0.8.1: the Keystone Arch (the premises-and-conclusions bench, played as a toy); it shares the bridge's panel styles ---------- */
+#arBtns { flex: none; }
+/* the arch is a Workshop bench: its Leave button (back to the Workshop's list) always shows */
+.thwrap.thc .arstage { border-color: #6e5a3a; }
+.artray { display: flex; flex-direction: column; gap: 6px; }
+.arstone { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px 6px 6px; text-align: left; background: #3a2d1f; color: var(--ink); border: 2px solid #8a6a3a; border-radius: 12px; font-family: var(--serif); font-size: calc(var(--fs) * .92); line-height: 1.3; box-shadow: 0 3px 0 #1d1510; }
+.arnum { flex: none; width: 32px; height: 32px; border-radius: 7px; background: #cfc3ad; color: #3a2a18; font-family: var(--sans); font-weight: 800; display: flex; align-items: center; justify-content: center; border: 1.5px solid rgba(40,28,18,.8); }
+.artext { flex: 1 1 auto; min-width: 0; }
+.ardid { display: block; font-family: var(--sans); font-size: 13px; color: var(--ink2); }
+.arstone.sel { border-color: var(--gold); background: #5a4222; box-shadow: 0 3px 0 #1d1510, 0 0 10px rgba(224,180,90,.5); }
+.arstone.demohl { box-shadow: 0 0 0 4px rgba(111,199,184,.8); }
+.arstone.used { background: #2a2119; border-color: var(--line); box-shadow: none; }
+.arstone:disabled { color: var(--ink); opacity: 1; }
+.arstone.f-key { border-color: #c99a2e; } .arstone.f-key .arnum { background: #f1d38a; }
+.arstone.f-premise { border-color: #4f9a5f; } .arstone.f-neither .arnum { background: #b9d3a6; }
+.arpreds { grid-template-columns: 1fr 1fr; }
+.arp[data-p="premise"] { border-top: 5px solid #c0392b; } .arp[data-p="neither"] { border-top: 5px solid #4f9a5f; }
+.arask { margin: 0 2px !important; }
+.brwork.hasmsg .arask, .brwork.solo .arask, .brwork.solo .artray { display: none; }
+@supports not (inset: 0) { .artray > * + * { margin-top: 6px; } .arstone > * + * { margin-left: 10px; } }
+.brwork.ardone .artray, .brwork.ardone .arpred { display: none; }
+/* on a cramped screen, while an explanation shows, Mira's opening line steps aside so the stones stay in view */
+.arwrap.tight.msgon .thsay { display: none; }

@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2600,7 +2600,7 @@ function primaryBtn(btns, label, fn, id) { const b = document.createElement('but
 function runStep(wid, bench, i) {
   WS = { wid, bench: bench.id, step: i };
   const st = bench.steps[i];
-  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge })[st.kind](wid, bench, i, st);
+  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge, arch: openArch })[st.kind](wid, bench, i, st);
 }
 const ROLE_NAMES = { premise: 'Premise', conclusion: 'Conclusion', neither: 'Neither' };
 function sentenceHtml(sents, roles, opts) {
@@ -3255,7 +3255,7 @@ function bridgeBench() { return ACADEMY.WORKSHOPS.argument.benches.find((b) => b
 function brStop() { if (BR) { cancelAnimationFrame(BR.raf); BR.token = null; } BR = null; }
 function openBridge(wid, bench, i) {
   if (!acState()) return;
-  brStop();
+  brStop(); arStop();
   const st = bench.steps[i], stage = stageOf(st, i), N = bench.steps.length, n = st.cases.length;
   WS = { wid, bench: bench.id, step: i }; SFX.door();
   openModal('<div class="thwrap thc thsolo brwrap"><h2 class="sr-only">The Bridge of Always</h2><div class="thtop"><span id="brTop"></span></div>' +
@@ -3520,6 +3520,262 @@ function brLoop(now) {
   g.fillStyle = 'rgba(210,235,250,.9)'; for (const d of BR.drops) { const a2 = (now - d.t) / 700; if (a2 < 0) continue; const r = a2 * d.v * 46 * u; g.globalAlpha = 1 - a2; g.beginPath(); g.arc(xm + Math.cos(d.a) * r, wy + Math.sin(d.a) * r + a2 * a2 * 26 * u, (1.5 + 2 * (1 - a2)) * u, 0, 7); g.fill(); g.globalAlpha = 1; }
 }
 
+/* ---------------- The Keystone Arch (v0.8.1) ----------------
+   The premises-and-conclusions bench, played as a toy. An argument is an arch: the conclusion is the keystone at the top and
+   the premises hold it up. The sentences start as numbered stones on the ground. The player picks the keystone (the wrong
+   stone wobbles and falls back), and the rest go up into the arch. Then the player pulls each stone and says first what will
+   happen: a premise makes the arch sag and Mira puts it back; a remark comes out, the arch closes up without it, and it is
+   set aside. Roles are authored (whether a sentence supports a conclusion isn't computable); the arch only shows what each
+   role means. It is the bench `argument` of the Argument Workshop: same id, four steps, card and skill. */
+const AR_ASK_KEY = 'Ask: which sentence do the others give reasons for?';
+const AR_ASK_PULL = 'Ask: is it a reason to believe the keystone? If it goes, does the argument lose support?';
+const AR_FATE = { premise: 'The arch sags', neither: 'Nothing moves' };
+const AR_DID = { premise: 'holds it up', neither: 'held nothing up' };
+let AR = null;
+function arStop() { if (AR) cancelAnimationFrame(AR.raf); AR = null; }
+function openArch(wid, bench, i) {
+  if (!acState()) return;
+  arStop(); brStop();
+  const st = bench.steps[i], stage = stageOf(st, i), N = bench.steps.length, S2 = st.sentences;
+  const ci = S2.findIndex((x) => x.role === 'conclusion'), others = S2.map((x, k) => k).filter((k) => k !== ci);
+  // the arch's two sides: premises alternate first, so each side always keeps one; remarks join a side at a seeded place;
+  // within a side the order is shuffled, so a stone's place never tells you its role
+  const seed = (S && S.seed ? S.seed % 997 : 7) + i * 31, side = { L: [], R: [] };
+  others.filter((k) => S2[k].role === 'premise').forEach((k, j) => side[j % 2 ? 'R' : 'L'].push(k));
+  others.filter((k) => S2[k].role !== 'premise').forEach((k, j) => side[hash(k, j, seed) < 0.5 ? 'L' : 'R'].push(k));
+  for (const sd of ['L', 'R']) side[sd].sort((a, b) => hash(a, 3, seed) - hash(b, 3, seed));
+  WS = { wid, bench: bench.id, step: i }; SFX.door();
+  openModal('<div class="thwrap thc thsolo brwrap arwrap"><h2 class="sr-only">The Keystone Arch</h2><div class="thtop"><span id="arTop"></span></div>' +
+    '<div class="thsay"><div class="thbub thA on" id="arSay" aria-live="off"></div></div>' +
+    '<div class="thstage brstage arstage"><canvas id="arCv" aria-hidden="true"></canvas></div>' +
+    '<div class="thcoach" id="arCoach"><p class="thtask" id="arTask"></p><p class="pmsg" id="arMsg" role="status" hidden></p></div>' +
+    '<div class="thwork brwork" id="arWork"></div><div class="row btns" id="arBtns"></div></div>', 'bridge arch');
+  AR = { wid, bench, i, st, stage, ci, side, member: new Set(others), lay: {}, phase: 'key', busy: false, sel: null, miss: 0, raf: 0, dpr: 1,
+    sag: 0, sagT: 0, shake: 0, built: 0, builtT: 0, mira: { re: null, t: 0 }, dust: [], set: 0,
+    stones: S2.map((x, k) => ({ k, at: { p: k }, from: null, t0: 0, dur: 1, state: 'pile' })) };
+  $('#arTop').textContent = (i + 1) + ' of ' + N + ' · ' + st.title + ' · ' + BR_STAGE[stage];
+  $('#modalClose').setAttribute('aria-label', 'Leave the arch');
+  modalOnClose = () => { arStop(); WS = null; $('#modalClose').setAttribute('aria-label', 'Close'); };
+  arSize(); AR.raf = requestAnimationFrame(arLoop);
+  $('#arMsg').onclick = () => arMsg(null);
+  if (!arSize.wired) { arSize.wired = true; window.addEventListener('resize', () => { if (AR) arSize(); }); }
+  arSay(esc(st.say));
+  announce('The Keystone Arch. Arch ' + (i + 1) + ' of ' + N + ': ' + st.title + '. Mira says: ' + st.say + ' The stones: ' + S2.map((x, k) => (k + 1) + ', ' + x.t).join(' '));
+  arTray();
+  if (stage === 'show' && st.demo) {
+    // SHOW: Mira sets the keystone and pulls one premise herself, then it is the player's turn
+    AR.busy = true; arLock(true); arTask(st.t);
+    arSeq([brWait(1000), (next) => { arBtn(ci).classList.add('demohl'); arTask(st.demo.key); announce(st.demo.key); next(); }, brWait(1300),
+      (next) => arKey(ci, true, next), brWait(700),
+      (next) => { const b = arBtn(st.demo.pull); if (b) b.classList.add('demohl'); arTask(st.demo.pullSay); announce(st.demo.pullSay); next(); }, brWait(1300),
+      () => arPull(st.demo.pull, 'premise', true)]);
+  } else if (S2[ci].given) {
+    AR.busy = true; arLock(true); arTask(st.t);
+    arSeq([brWait(500), (next) => arKey(ci, true, next), () => { AR.busy = false; arLock(false); AR.phase = 'pull'; arTask(st.t); arButtons([]); }]);
+  } else { arTask(st.t + ' Pick the keystone: the claim the other sentences are reasons for.'); arButtons([]); arHelp(); }
+}
+function arSize() { const c = $('#arCv'); if (!c || !AR) return; const r = c.parentNode.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5); c.width = Math.max(10, Math.round(r.width * d)); c.height = Math.max(10, Math.round(r.height * d)); AR.dpr = d; }
+/* on a small screen the stage gives up some height when the words and buttons below it would not otherwise fit */
+function arFit() {
+  const wk = $('#arWork'), wrap = wk && wk.closest('.arwrap'); if (!wrap || !AR) return;
+  wrap.classList.remove('tight'); if (wk.scrollHeight > wk.clientHeight + 2) wrap.classList.add('tight');
+  arSize();
+}
+function arSay(html) { const el = $('#arSay'); if (el) el.innerHTML = '<span class="thwho">Mira</span>' + html; arFit(); }
+function arTask(t) { const el = $('#arTask'); if (el) el.textContent = t; arFit(); }
+function arMsg(ok, t) {
+  const m = $('#arMsg'); if (!m) return; const c = $('#arCoach'), wk = $('#arWork'), wr = wk && wk.closest('.arwrap');
+  if (wk) wk.classList.toggle('hasmsg', t != null); if (wr) wr.classList.toggle('msgon', t != null);
+  if (t == null) { m.hidden = true; c.classList.remove('msg'); arFit(); return; }
+  m.hidden = false; c.classList.add('msg'); m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; arFit();
+  if (wk && !wk.classList.contains('solo')) wk.scrollTop = 0;   // back to the top, so the first stone shows
+  announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong();
+}
+function arButtons(list) {
+  const box = $('#arBtns'); if (!box) return; box.innerHTML = '';
+  for (const [label, fn, primary, id] of list) { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; if (id) b.id = id; b.onclick = fn; box.appendChild(b); }
+  // like any bench: Leave goes back to the Workshop's list, and stays visible while working
+  const out = document.createElement('button'); out.className = 'btn'; out.id = 'arLeave'; out.textContent = 'Leave'; out.setAttribute('aria-label', 'Leave the arch, back to the Workshop');
+  out.onclick = () => { const wid = AR && AR.wid; modalOnClose && modalOnClose(); modalOnClose = null; if (wid) openWorkshop(wid); else closeModal(); }; box.appendChild(out);
+  box.classList.toggle('only-leave', !list.length); arFit();
+  const p = box.querySelector('.primary'); if (p && !isTouch) p.focus({ preventScroll: true });
+}
+function arBtn(k) { return document.querySelector('#arTray .arstone[data-k="' + k + '"]'); }
+function arLock(on) { document.querySelectorAll('#arWork button').forEach((b) => { if (on) { if (!b.disabled) { b.disabled = true; b.dataset.lock = '1'; } } else if (b.dataset.lock) { b.disabled = false; delete b.dataset.lock; } }); }
+/* a sequence of timed steps; sequences can nest (the demonstration runs the keystone's own), and leaving the arch drops them all */
+function arSeq(steps) { if (!AR) return; const owner = AR; let j = 0; const next = () => { if (AR !== owner) return; const f = steps[j++]; if (f) f(next); }; next(); }
+/* move a stone to a place: { p } the pile, { s: k } its place in the arch, { key } the keystone, { q } the remarks' corner, { out: k } pulled out */
+const arMove = (k, at, ms) => (next) => { const o = AR.stones[k], d = SET.reduced ? 0 : ms; o.from = o.at; o.at = at; o.t0 = performance.now(); o.dur = Math.max(1, d); setTimeout(() => { if (AR) o.from = null; next(); }, d + 30); };
+/* help fades: always in Watch-and-try and With help; after one miss when practising; after two on your own */
+function arHelpOn() { return AR.stage === 'show' || AR.stage === 'guide' || (AR.stage === 'practice' && AR.miss >= 1) || AR.miss >= 2; }
+function arHelp() {
+  const w = $('#arWork'); if (!w) return; let h = $('#arAsk');
+  if (!h) { w.insertAdjacentHTML('afterbegin', '<p class="brask arask" id="arAsk" hidden></p>'); h = $('#arAsk'); }
+  h.hidden = !arHelpOn(); h.textContent = AR.phase === 'key' ? AR_ASK_KEY : AR_ASK_PULL; arFit(); w.scrollTop = 0;
+}
+function arTray() {
+  const st = AR.st;
+  $('#arWork').innerHTML = '<div class="artray" id="arTray">' + st.sentences.map((x, k) => '<button class="arstone" data-k="' + k + '" aria-pressed="false"><span class="arnum" aria-hidden="true">' + (k + 1) + '</span><span class="artext">' + esc(x.t) + '<small class="ardid" hidden></small></span></button>').join('') + '</div><div class="brpred arpred" id="arPred" hidden></div>';
+  document.querySelectorAll('#arTray .arstone').forEach((b) => { b.onclick = () => arTap(+b.dataset.k); });
+}
+function arTap(k) {
+  if (!AR || AR.busy) return;
+  if (AR.phase === 'key') return arKey(k, false);
+  if (AR.phase !== 'pull') return;
+  const o = AR.stones[k]; if (k === AR.ci || o.state !== 'ring') return;
+  const st = AR.st, x = st.sentences[k]; AR.sel = k; arMsg(null);
+  document.querySelectorAll('#arTray .arstone').forEach((b) => { const on = +b.dataset.k === k; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const pr = $('#arPred'); pr.hidden = false;
+  pr.innerHTML = '<p class="brq"><b>Stone ' + (k + 1) + '.</b> If you pull it out, what will happen?</p>' + (arHelpOn() ? '<p class="brask">' + esc(AR_ASK_PULL) + '</p>' : '') +
+    '<div class="brpreds arpreds">' + ['premise', 'neither'].map((f) => '<button class="brp arp" data-p="' + f + '">' + AR_FATE[f] + '</button>').join('') + '</div><button class="brback" id="arBack">Pick a different stone</button>';
+  pr.querySelectorAll('.arp').forEach((b) => { b.onclick = () => arPull(k, b.dataset.p, false); });
+  const wk = $('#arWork'); wk.classList.remove('solo'); wk.scrollTop = 0; arFit();
+  if (wk.scrollHeight > wk.clientHeight + 2) { wk.classList.add('solo'); arFit(); }   // a small screen: the choices take the stones' place
+  $('#arBack').onclick = () => arUnpick();
+  announce('Stone ' + (k + 1) + ': ' + x.t + ' If you pull it out, what will happen?');
+  if (!isTouch) pr.querySelector('.arp').focus({ preventScroll: true });
+}
+function arUnpick() { if (!AR || AR.busy) return; AR.sel = null; $('#arWork').classList.remove('solo'); const pr = $('#arPred'); if (pr) pr.hidden = true; document.querySelectorAll('#arTray .arstone').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); }); arFit(); }
+/* the keystone: the right stone goes up and the arch is built around it; any other wobbles at the top and falls back */
+function arKey(k, auto, then) {
+  const st = AR.st, x = st.sentences[k], ok = k === AR.ci;
+  AR.busy = true; arLock(true); arMsg(null);
+  const steps = [arMove(k, { key: 1 }, 650)];
+  if (ok) {
+    steps.push((next) => { AR.stones[k].state = 'key'; SFX.blip(); AR.mira = { re: 'nod', t: performance.now() }; next(); });
+    st.sentences.forEach((y, j) => { if (j !== k) steps.push(arMove(j, { s: j }, 420), (next) => { AR.stones[j].state = 'ring'; SFX.blip(); next(); }); });
+    steps.push((next) => { AR.builtT = 1; AR.phase = 'pull'; next(); }, brWait(350), () => {
+      const b = arBtn(k); if (b) { b.classList.remove('demohl'); b.classList.add('used', 'f-key'); b.disabled = true; const d = b.querySelector('.ardid'); d.hidden = false; d.textContent = 'the keystone: the conclusion'; b.setAttribute('aria-label', 'Stone ' + (k + 1) + ': ' + x.t + ' The keystone: the conclusion.'); }
+      if (!auto) arMsg(true, 'Yes, the keystone. ' + x.why);
+      if (then) return then();   // a demonstration keeps the controls locked until it is finished
+      AR.busy = false; arLock(false);
+      arTask('Now pull each of the other stones. Say first what will happen.'); arButtons([]); arHelp();
+    });
+  } else {
+    steps.push((next) => { AR.shake = performance.now(); AR.mira = { re: 'shake', t: performance.now() }; SFX.bad(); next(); }, brWait(700), arMove(k, { p: k }, 500), () => {
+      AR.busy = false; arLock(false); AR.miss++;
+      arMsg(false, 'Not the keystone: the other sentences aren’t reasons for it. ' + x.why); arHelp();
+    });
+  }
+  arSeq(steps);
+}
+/* pull a stone: a premise leaves the arch sagging until Mira puts it back; a remark comes out and the arch closes up without it */
+function arPull(k, pred, auto) {
+  if (!AR) return; const st = AR.st, x = st.sentences[k], role = x.role;
+  AR.busy = true; AR.sel = null; arLock(true); const pr = $('#arPred'); if (pr) pr.hidden = true; $('#arWork').classList.remove('solo'); arMsg(null);
+  const steps = [arMove(k, { out: k }, 550)];
+  if (role === 'premise') steps.push((next) => { AR.sagT = 1; AR.mira = { re: 'shake', t: performance.now() }; SFX.bad(); arDust(); next(); }, brWait(1100),
+    (next) => { AR.mira = { re: 'push', t: performance.now() }; next(); }, arMove(k, { s: k }, 500), (next) => { AR.sagT = 0; AR.stones[k].state = 'holds'; SFX.blip(); next(); }, brWait(300));
+  else steps.push(brWait(500), (next) => { AR.member.delete(k); next(); }, arMove(k, { q: AR.set }, 650), (next) => { AR.stones[k].state = 'remark'; AR.set++; SFX.note(); next(); });
+  steps.push(() => arPulled(k, pred, auto));
+  arSeq(steps);
+}
+function arPulled(k, pred, auto) {
+  if (!AR) return; const st = AR.st, x = st.sentences[k], b = arBtn(k);
+  AR.busy = false; arLock(false);
+  if (b) { b.classList.remove('sel', 'demohl'); b.classList.add('used', 'f-' + x.role); b.disabled = true; b.setAttribute('aria-pressed', 'false'); const d = b.querySelector('.ardid'); d.hidden = false; d.textContent = AR_DID[x.role]; b.setAttribute('aria-label', 'Stone ' + (k + 1) + ': ' + x.t + ' It ' + AR_DID[x.role] + '.'); }
+  if (auto) arMsg(null, x.why);
+  else if (pred === x.role) arMsg(true, 'As you said. ' + x.why);
+  else { AR.miss++; arMsg(false, 'Not as you said. ' + x.why); }
+  const left = AR.stones.filter((o) => o.state === 'ring').length;
+  if (!left) return arDone();
+  arTask(auto ? 'Your turn. Pull another stone. Will the arch sag, or will nothing move?' : left === 1 ? 'One stone left to test.' : 'Pull another stone.');
+  arButtons([]); arHelp();
+}
+function arDone() {
+  const st = AR.st, N = AR.bench.steps.length, i = AR.i, wid = AR.wid, bench = AR.bench;
+  AR.phase = 'done'; AR.mira = { re: 'cheer', t: performance.now() }; SFX.clue();
+  const prem = st.sentences.filter((x) => x.role === 'premise').length, rem = st.sentences.filter((x) => x.role === 'neither').length;
+  arSay('The arch stands on its ' + prem + ' premise' + (prem === 1 ? '' : 's') + '. ' + (rem === 1 ? 'The remark held nothing up.' : 'The remarks held nothing up.'));
+  const wk = $('#arWork'); wk.classList.add('ardone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); wk.scrollTop = 0; announce(st.lesson);
+  const as = $('#arAsk'); if (as) as.hidden = true;
+  arTask('Arch ' + (i + 1) + ' tested.');
+  stepMark(bench, i);
+  arButtons([[i + 1 < N ? 'Next arch' : 'Finish', () => { modalOnClose = null; arStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openArch(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'arNext']]);
+}
+function arDust() { if (SET.reduced) return; const now = performance.now(); for (let j = 0; j < 16; j++) AR.dust.push({ a: hash(j, 9, now % 997) * 6.28, v: 0.3 + hash(j, 4, now % 991) * 0.7, t: now }); }
+/* the arch's geometry. Each side runs from a fixed springer stone at the foot up to the keystone; the stones still in the
+   arch share their side evenly, so when a remark comes out the others close up the gap */
+const AR_KD = Math.PI / 12, AR_SP = Math.PI / 10;
+function arGeo(W, H) { const cx = W * 0.44, gy = H * 0.86, R2 = Math.min(W * 0.3, H * 0.66), R1 = R2 * 0.58; return { cx, gy, R1, R2, rm: (R1 + R2) / 2 }; }
+function arTarget() {
+  const out = {};
+  for (const sd of ['L', 'R']) {
+    const ks = AR.side[sd].filter((k) => AR.member.has(k)), w = (Math.PI / 2 - AR_KD - AR_SP) / Math.max(1, ks.length);
+    ks.forEach((k, j) => { out[k] = sd === 'L' ? [Math.PI - AR_SP - j * w, Math.PI - AR_SP - (j + 1) * w] : [AR_SP + (j + 1) * w, AR_SP + j * w]; });
+  }
+  return out;
+}
+/* where a place is on the stage: x, y of the stone's centre and its angle */
+function arPos(at, W, H, u) {
+  const G = arGeo(W, H), n = AR.st.sentences.length;
+  const mid = (k) => { const l = AR.lay[k] || arTarget()[k] || [Math.PI / 2, Math.PI / 2]; return (l[0] + l[1]) / 2; };
+  if (at.key) return { x: G.cx, y: G.gy - G.rm, r: 0 };
+  if (at.s != null) { const a = mid(at.s); return { x: G.cx + G.rm * Math.cos(a), y: G.gy - G.rm * Math.sin(a), r: Math.PI / 2 - a }; }
+  if (at.out != null) { const a = mid(at.out), r = G.R2 + (G.R2 - G.R1) * 0.9; return { x: G.cx + r * Math.cos(a), y: G.gy - r * Math.sin(a), r: (Math.PI / 2 - a) * 0.5 }; }
+  if (at.q != null) return { x: W * 0.8 - at.q * 30 * u, y: G.gy - 8 * u, r: 0 };
+  const w = W * 0.62 / Math.max(1, n - 1); return { x: G.cx - W * 0.31 + at.p * w, y: G.gy - 8 * u, r: 0 };
+}
+function arLoop(now) {
+  if (!AR) return; AR.raf = requestAnimationFrame(arLoop);
+  const c = $('#arCv'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height, u = H / 200, red = SET.reduced, t = now / 1000;
+  const ease = (cur, tgt, sp) => (red ? tgt : cur + (tgt - cur) * Math.min(1, sp));
+  AR.sag = ease(AR.sag, AR.sagT, 0.12); AR.built = ease(AR.built, AR.builtT, 0.05);
+  // the stones in the arch ease to their share of their side
+  const tg = arTarget(); for (const k of Object.keys(tg)) { const l = AR.lay[k]; AR.lay[k] = l ? [ease(l[0], tg[k][0], 0.12), ease(l[1], tg[k][1], 0.12)] : tg[k].slice(); }
+  const G = arGeo(W, H), { cx, gy, R1, R2 } = G, sh = (R2 - R1) * 0.96, bw = (R2 - R1) * 1.05;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = 'round';
+  // sky, the Workshop's yard, a hedge
+  const sky = g.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, '#e8d6b8'); sky.addColorStop(1, '#f6ecd6'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#9fbf86'; g.beginPath(); g.moveTo(0, gy); for (let x = 0; x <= W; x += 18 * u) g.quadraticCurveTo(x + 9 * u, gy - 26 * u - hash(x | 0, 3, 1) * 8 * u, x + 18 * u, gy); g.lineTo(W, gy); g.closePath(); g.fill();
+  g.fillStyle = '#c7a878'; g.fillRect(0, gy, W, H - gy); g.fillStyle = 'rgba(90,60,30,.18)'; for (let j = 0; j < 9; j++) g.fillRect(hash(j, 1, 2) * W, gy + 4 * u + hash(j, 2, 2) * (H - gy - 8 * u), 10 * u, 2 * u);
+  // the wooden centring that holds the arch up while it is built; it goes once the keystone is in
+  if (AR.built < 0.99) { g.globalAlpha = 1 - AR.built; g.strokeStyle = '#8a6a3a'; g.lineWidth = 4 * u; g.beginPath(); g.arc(cx, gy, R1 - 3 * u, Math.PI, 0); g.stroke();
+    g.lineWidth = 2.5 * u; for (let j = 1; j < 6; j++) { const a = Math.PI - j * Math.PI / 6; g.beginPath(); g.moveTo(cx, gy); g.lineTo(cx + (R1 - 3 * u) * Math.cos(a), gy - (R1 - 3 * u) * Math.sin(a)); g.stroke(); } g.globalAlpha = 1; }
+  const sagY = (a) => AR.sag * H * 0.12 * Math.pow(Math.max(0, Math.sin(a)), 2);
+  // a wedge-shaped stone between two angles of the arch
+  const wedge = (a0, a1, dy, fill, line, lw, label) => {
+    const gap = 0.012; a0 -= gap; a1 += gap; g.beginPath();
+    g.moveTo(cx + R2 * Math.cos(a0), gy - R2 * Math.sin(a0) + dy); g.arc(cx, gy + dy, R2, -a0, -a1, false);
+    g.lineTo(cx + R1 * Math.cos(a1), gy - R1 * Math.sin(a1) + dy); g.arc(cx, gy + dy, R1, -a1, -a0, true); g.closePath();
+    g.fillStyle = fill; g.fill(); g.strokeStyle = line || PROP_OL; g.lineWidth = (lw || 1.2) * u; g.stroke();
+    if (label) { const a = (a0 + a1) / 2, rm = (R1 + R2) / 2; g.fillStyle = '#3a2a18'; g.font = 'bold ' + Math.round(12 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, cx + rm * Math.cos(a), gy - rm * Math.sin(a) + dy + 1 * u); }
+  };
+  const block = (x, y, r, fill, line, label) => { g.save(); g.translate(x, y); g.rotate(r); rrect(g, -bw / 2, -sh * 0.32, bw, sh * 0.64, 3 * u); g.fillStyle = fill; g.fill(); g.strokeStyle = line || PROP_OL; g.lineWidth = (line ? 2.4 : 1.2) * u; g.stroke(); g.rotate(-r); if (label) { g.fillStyle = '#3a2a18'; g.font = 'bold ' + Math.round(12 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 0, 1 * u); } g.restore(); };
+  // the two springer stones at the foot of the arch, and its abutments
+  rr(g, cx - R2 - 4 * u, gy - 4 * u, R2 - R1 + 8 * u, 7 * u, 2 * u, '#a9a092', 1.2 * u); rr(g, cx + R1 - 4 * u, gy - 4 * u, R2 - R1 + 8 * u, 7 * u, 2 * u, '#a9a092', 1.2 * u);
+  wedge(Math.PI, Math.PI - AR_SP, 0, '#b8afa0'); wedge(AR_SP, 0, 0, '#b8afa0');
+  const fillOf = (o) => (o.state === 'key' ? '#f1d38a' : o.state === 'holds' || o.state === 'remark' ? '#ddd0b4' : '#cfc3ad');
+  const lineOf = (o) => (o.state === 'key' ? '#c99a2e' : o.state === 'holds' ? '#4f9a5f' : null);
+  // stones resting in the arch, as wedges
+  const shake = !red && now - AR.shake < 650 ? Math.sin((now - AR.shake) / 650 * Math.PI * 8) * 5 * u * (1 - (now - AR.shake) / 650) : 0;
+  for (const o of AR.stones) {
+    if (o.from) continue;
+    if (o.at.key && o.state === 'key') { wedge(Math.PI / 2 + AR_KD, Math.PI / 2 - AR_KD, sagY(Math.PI / 2), fillOf(o), lineOf(o), 2.4, String(o.k + 1)); continue; }
+    if (o.at.s != null && (o.state === 'ring' || o.state === 'holds') && AR.lay[o.k]) { const l = AR.lay[o.k]; wedge(l[0], l[1], sagY((l[0] + l[1]) / 2), fillOf(o), lineOf(o), lineOf(o) ? 2.4 : 1.2, String(o.k + 1)); }
+  }
+  // stones on the ground, in the air, or set aside
+  const order = AR.stones.slice().sort((a, b) => (a.from ? 1 : 0) - (b.from ? 1 : 0));
+  for (const o of order) {
+    const inArch = !o.from && ((o.at.key && o.state === 'key') || (o.at.s != null && (o.state === 'ring' || o.state === 'holds')));
+    if (inArch) continue;
+    let p = arPos(o.at, W, H, u);
+    if (o.from) { const f = arPos(o.from, W, H, u), e = Math.min(1, (now - o.t0) / o.dur), k2 = e < 0.5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2, lift = Math.sin(e * Math.PI) * 18 * u; p = { x: f.x + (p.x - f.x) * k2, y: f.y + (p.y - f.y) * k2 - lift, r: f.r + (p.r - f.r) * k2 }; }
+    block(p.x + (o.at.key ? shake : 0), p.y, p.r, fillOf(o), lineOf(o), String(o.k + 1));
+    if (o.state === 'remark' && !o.from) { g.fillStyle = '#5f9a4f'; for (const [fx, fy] of [[-6, -9], [0, -12], [6, -9]]) { g.beginPath(); g.arc(p.x + fx * u, p.y + fy * u, 3.2 * u, 0, 7); g.fill(); } g.fillStyle = '#e8b04a'; g.beginPath(); g.arc(p.x, p.y - 12 * u, 1.6 * u, 0, 7); g.fill(); }
+  }
+  // cracks while the arch sags
+  if (AR.sag > 0.25) { g.strokeStyle = 'rgba(60,40,25,' + (AR.sag * 0.8).toFixed(2) + ')'; g.lineWidth = 1.4 * u; for (const sx of [-1, 1]) { const x0 = cx + sx * R2 * 0.42, y0 = gy - R2 * 0.92 + AR.sag * H * 0.05; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + sx * 5 * u, y0 + 7 * u); g.lineTo(x0 + sx * 2 * u, y0 + 12 * u); g.stroke(); } }
+  // dust
+  AR.dust = AR.dust.filter((d) => now - d.t < 900);
+  g.fillStyle = 'rgba(200,180,150,.8)'; for (const d of AR.dust) { const e = (now - d.t) / 900, r = e * d.v * 40 * u; g.globalAlpha = 1 - e; g.beginPath(); g.arc(cx + Math.cos(d.a) * r, gy - R2 * 0.8 + Math.sin(d.a) * r * 0.6, (2 + 3 * (1 - e)) * u, 0, 7); g.fill(); g.globalAlpha = 1; }
+  // Mira, beside her arch
+  { const mr = AR.mira, a2 = (now - mr.t) / 1000; let dx = 0, dy = 0;
+    if (!red) { if (mr.re === 'shake' && a2 < 0.7) dx = Math.sin(a2 * 40) * 3 * u * (1 - a2 / 0.7); if (mr.re === 'nod' && a2 < 0.6) dy = Math.sin(a2 / 0.6 * Math.PI * 2) * 2 * u; if (mr.re === 'push' && a2 < 0.6) dx = -Math.sin(a2 / 0.6 * Math.PI) * 10 * u; if (mr.re === 'cheer' && a2 < 2) dy = -Math.abs(Math.sin(a2 * 7)) * 9 * u * (1 - a2 / 2); }
+    const hx = W * 0.92; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(hx, gy + 1.5 * u, 10 * u, 2.6 * u, 0, 0, 7); g.fill();
+    brDrawWho(g, { kind: 'person', look: LOOKS.mira }, hx + dx, gy + dy, u, t, { dir: 'l' }); }
+}
+
 /* ---------------- loop ---------------- */
 let nowT = 0;
 function loop(ts) {
@@ -3559,6 +3815,8 @@ window.__LR = {
   hintMark() { return hintMark; },
   /* v0.7.2 Strawman Theatre (tests only): the scene, phase, prop sizes and progress */
   theatre() { return TH ? { n: TH.n, id: TH.sc.id, stage: TH.sc.stage, phase: TH.phase, big: TH.bigT, real: TH.realT, filled: TH.filled || 0, sorted: TH.sorted || 0, found: TH.found || 0, progress: thProgress() } : { progress: thProgress() }; },
+  /* v0.8.1 the Keystone Arch (tests only) */
+  arch() { return AR ? { i: AR.i, stage: AR.stage, phase: AR.phase, busy: AR.busy, sag: AR.sagT, sel: AR.sel, miss: AR.miss, ci: AR.ci, stones: AR.stones.map((o) => [o.k, o.state, AR.st.sentences[o.k].role]) } : null; },
   /* v0.8.0 the Bridge of Always (tests only) */
   bridge() { return BR ? { i: BR.i, stage: BR.stage, phase: BR.phase, busy: BR.busy, deck: BR.deck.state, pier: !!BR.deck.pier, sel: BR.sel, miss: BR.miss, who: BR.who.map((w) => [w.c.id, w.state, ACL.fate(BR.st.claim, w.c.v)]), tried: Object.keys(BR.tried) } : null; },
   /* v0.7.4 (tests only): what a backup made now would hold, or why none could be made; it never downloads or stores anything */
