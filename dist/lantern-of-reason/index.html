@@ -6173,11 +6173,11 @@ let saveTimer = 0;
 const SAVEFAIL = { camp: null, replay: null, backup: null, academy: null };
 /* v0.8.2: the exact stored text of this tab's slot when it last loaded or wrote it. If the slot has changed since (the same game
    saved in another tab or window), this tab stops saving rather than overwrite that newer progress and its backup. Memory only. */
-let OWN = { key: null, raw: null };
+let OWN = { key: null, raw: null, s: null };   // s: the game object this was recorded for; any other object's first save adopts the slot
 const SAVE_CONFLICT = 'This game was saved in another tab or window. To keep that newer progress, this tab has stopped saving. Reload the page to continue from it.';
 function rawOf(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 const slotOf = () => (S.academy ? 'academy' : S.replay ? 'replay' : 'camp');
-function ownSlot() { if (S) { const k = S.academy ? AKEY : S.replay ? RKEY : GKEY; OWN = { key: k, raw: rawOf(k) }; } }
+function ownSlot() { if (S) { const k = S.academy ? AKEY : S.replay ? RKEY : GKEY; OWN = { key: k, raw: rawOf(k), s: S }; } }
 function saveConflicted() { const f = S && SAVEFAIL[slotOf()]; return !!(f && f.conflict); }
 const saveCtx = () => (S.academy ? 'a' : S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
 function saveStatusText() {
@@ -6200,7 +6200,7 @@ function savePrimary(slot, ok, ctx, explicit) {
 function save(explicit = false) {
   if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
   const slot = S.academy ? 'academy' : S.replay ? 'replay' : 'camp', key = S.academy ? AKEY : S.replay ? RKEY : GKEY, ctx = saveCtx();
-  if (OWN.key === key && rawOf(key) !== OWN.raw) {
+  if (OWN.s === S && OWN.key === key && rawOf(key) !== OWN.raw) {
     // a stale tab: write nothing (neither the slot nor its backup copy); say so once, and again whenever asked to save
     const cur = SAVEFAIL[slot]; SAVEFAIL[slot] = { ctx, conflict: true };
     if (explicit || !cur || !cur.conflict) toast(SAVE_CONFLICT, 'bad');
@@ -6215,7 +6215,7 @@ function save(explicit = false) {
   let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
   if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
   const ok = lsSet(key, out);
-  if (ok) OWN = { key, raw: JSON.stringify(out) };
+  if (ok) OWN = { key, raw: JSON.stringify(out), s: S };
   savePrimary(slot, ok, ctx, explicit);
   if (backupOk === true) SAVEFAIL.backup = null;
   else if (backupOk === false) {
