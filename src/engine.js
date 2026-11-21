@@ -3867,14 +3867,14 @@ function ciPick(k) {
   const s = ciV().tray[k], help = ciHelpOn(); CI.sel = k; ciMsg(null);
   document.querySelectorAll('#ciTray .ciwho').forEach((x) => { const on = +x.dataset.k === k; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   const pr = $('#ciPred'); pr.hidden = false;
-  pr.innerHTML = '<p class="brq"><b>' + esc(s.t) + '</b> <span class="cicast">(' + CI.who(s.people) + ')</span>. Poured into this vessel, what will it do?</p>' + (help ? '<p class="brask">Ask: ' + esc(CI.st.ask.join(' ')) + '</p>' : '') +
+  pr.innerHTML = '<p class="brq"><b>' + esc(s.t) + '</b> <span class="cicast">(' + CI.who(s.people) + ')</span>. Pour it into this vessel: what happens?</p>' + (help ? '<p class="brask">Ask: ' + esc(CI.st.ask.join(' ')) + '</p>' : '') +
     '<div class="brpreds">' + ['nopour', 'holds', 'leak'].map((f) => '<button class="brp cip" data-p="' + f + '">' + CI_FATE[f] + '</button>').join('') + '</div><button class="brback" id="ciBack">Pick a different situation</button>';
   pr.querySelectorAll('.cip').forEach((x) => { x.onclick = () => ciPour(k, x.dataset.p, false); });
   const wk = $('#ciWork'); wk.classList.remove('solo'); ciFit();
   if (wk.scrollHeight > wk.clientHeight + 2) { wk.classList.add('solo'); ciFit(); }   // a small screen: the choices take the tray's place
   wk.scrollTop = 0; if (pr.getBoundingClientRect().bottom > wk.getBoundingClientRect().bottom + 1) wk.scrollTop = wk.scrollHeight;   // the argument stays in view when the choices fit under it
   $('#ciBack').onclick = () => ciUnpick();
-  announce(s.t + '. Poured into this vessel, what will it do? ' + (help ? CI.st.ask.join(' ') : ''));
+  announce(s.t + '. Pour it into this vessel: what happens? ' + (help ? CI.st.ask.join(' ') : ''));
   if (!isTouch) pr.querySelector('.cip').focus({ preventScroll: true });
 }
 function ciUnpick() { if (!CI || CI.busy) return; CI.sel = null; $('#ciWork').classList.remove('solo'); const pr = $('#ciPred'); if (pr) pr.hidden = true; document.querySelectorAll('#ciTray .ciwho').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); }); ciFit(); }
@@ -3955,7 +3955,7 @@ function ciDone(kind) {
   const st = CI.st, N = CI.bench.steps.length, i = CI.i, wid = CI.wid, bench = CI.bench;
   CI.phase = 'done'; CI.mira = { re: 'cheer', t: performance.now() };
   ciTask((kind === 'sealed' ? 'Sealed. ' : 'It leaks. ') + 'Cistern ' + (i + 1) + ' tested.');
-  const wk = $('#ciWork'); wk.classList.add('cidone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); announce(st.lesson);
+  const wk = $('#ciWork'); wk.classList.add('cidone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); ciFit(); wk.scrollTop = wk.scrollHeight; announce(st.lesson);
   stepMark(bench, i);
   ciButtons([[i + 1 < N ? 'Next cistern' : 'Finish', () => { modalOnClose = null; ciStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openCistern(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'ciNext']]);
 }

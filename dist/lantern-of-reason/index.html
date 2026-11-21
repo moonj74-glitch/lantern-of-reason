@@ -580,7 +580,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 .citag { margin: 0 !important; padding: 6px 10px; border-radius: 8px; font-weight: 700; background: #2c231a; border-left: 4px solid #c0392b; }
 .citag.c-sealed { border-left-color: #4f9a5f; }
 .brwork.hasmsg .cirule, .brwork.solo .civerdict, .brwork.solo .cirule, .brwork.solo .citray, .brwork.solo .citag { display: none; }
-.brwork.cidone .citray, .brwork.cidone .cipred, .brwork.cidone .cirule { display: none; }
+.brwork.cidone .citray, .brwork.cidone .cipred, .brwork.cidone .cirule, .brwork.cidone .ciarg, .brwork.cidone .civerdict { display: none; }
 .ciwrap.tight.msgon .thsay, .ciwrap.nosay .thsay { display: none; }
 .civerdict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .civerdict > span { font-weight: 700; color: var(--ink2); font-size: 14px; }
@@ -5906,7 +5906,7 @@ ACADEMY.WORKSHOPS = {
           { kind: 'cistern', title: 'Fish and Cat', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
             t: 'Watch first. I’ll test the first vessel; the second is yours.',
             say: 'An argument is a vessel. Pour in a situation where every premise is true. If the conclusion is false there too, it leaks.',
-            demo: { pour: ['real', 'pretend'], say: 'This is the real harbor. Is every premise true here?', resay: 'Now a pretend sea, where fish fly.', sealSay: 'Nothing leaked, but two pours prove nothing. I’ll try every way to make it leak.' },
+            demo: { pour: ['real', 'pretend'], say: 'This is the real harbor. Is every premise true here?', resay: 'Now a pretend sea, where fish fly.', sealSay: 'Nothing leaked yet, but two pours prove nothing. I’ll try every way to make it leak.' },
             lesson: 'Valid is about the steps: if the premises were true, the conclusion would have to be. True is about the facts. A valid argument can still have a false premise, and an invalid one can still end on something true.',
             vessels: [
               { premises: ['All fish can fly.', 'Sal is a fish.'], conclusion: 'Sal can fly.', terms: ['fish', 'flier'], badges: { fish: 'fish', flier: 'can fly' }, unsound: 1,
@@ -9982,14 +9982,14 @@ function ciPick(k) {
   const s = ciV().tray[k], help = ciHelpOn(); CI.sel = k; ciMsg(null);
   document.querySelectorAll('#ciTray .ciwho').forEach((x) => { const on = +x.dataset.k === k; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   const pr = $('#ciPred'); pr.hidden = false;
-  pr.innerHTML = '<p class="brq"><b>' + esc(s.t) + '</b> <span class="cicast">(' + CI.who(s.people) + ')</span>. Poured into this vessel, what will it do?</p>' + (help ? '<p class="brask">Ask: ' + esc(CI.st.ask.join(' ')) + '</p>' : '') +
+  pr.innerHTML = '<p class="brq"><b>' + esc(s.t) + '</b> <span class="cicast">(' + CI.who(s.people) + ')</span>. Pour it into this vessel: what happens?</p>' + (help ? '<p class="brask">Ask: ' + esc(CI.st.ask.join(' ')) + '</p>' : '') +
     '<div class="brpreds">' + ['nopour', 'holds', 'leak'].map((f) => '<button class="brp cip" data-p="' + f + '">' + CI_FATE[f] + '</button>').join('') + '</div><button class="brback" id="ciBack">Pick a different situation</button>';
   pr.querySelectorAll('.cip').forEach((x) => { x.onclick = () => ciPour(k, x.dataset.p, false); });
   const wk = $('#ciWork'); wk.classList.remove('solo'); ciFit();
   if (wk.scrollHeight > wk.clientHeight + 2) { wk.classList.add('solo'); ciFit(); }   // a small screen: the choices take the tray's place
   wk.scrollTop = 0; if (pr.getBoundingClientRect().bottom > wk.getBoundingClientRect().bottom + 1) wk.scrollTop = wk.scrollHeight;   // the argument stays in view when the choices fit under it
   $('#ciBack').onclick = () => ciUnpick();
-  announce(s.t + '. Poured into this vessel, what will it do? ' + (help ? CI.st.ask.join(' ') : ''));
+  announce(s.t + '. Pour it into this vessel: what happens? ' + (help ? CI.st.ask.join(' ') : ''));
   if (!isTouch) pr.querySelector('.cip').focus({ preventScroll: true });
 }
 function ciUnpick() { if (!CI || CI.busy) return; CI.sel = null; $('#ciWork').classList.remove('solo'); const pr = $('#ciPred'); if (pr) pr.hidden = true; document.querySelectorAll('#ciTray .ciwho').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); }); ciFit(); }
@@ -10070,7 +10070,7 @@ function ciDone(kind) {
   const st = CI.st, N = CI.bench.steps.length, i = CI.i, wid = CI.wid, bench = CI.bench;
   CI.phase = 'done'; CI.mira = { re: 'cheer', t: performance.now() };
   ciTask((kind === 'sealed' ? 'Sealed. ' : 'It leaks. ') + 'Cistern ' + (i + 1) + ' tested.');
-  const wk = $('#ciWork'); wk.classList.add('cidone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); announce(st.lesson);
+  const wk = $('#ciWork'); wk.classList.add('cidone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); ciFit(); wk.scrollTop = wk.scrollHeight; announce(st.lesson);
   stepMark(bench, i);
   ciButtons([[i + 1 < N ? 'Next cistern' : 'Finish', () => { modalOnClose = null; ciStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openCistern(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'ciNext']]);
 }

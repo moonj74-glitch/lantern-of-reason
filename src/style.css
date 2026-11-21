@@ -571,7 +571,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 .citag { margin: 0 !important; padding: 6px 10px; border-radius: 8px; font-weight: 700; background: #2c231a; border-left: 4px solid #c0392b; }
 .citag.c-sealed { border-left-color: #4f9a5f; }
 .brwork.hasmsg .cirule, .brwork.solo .civerdict, .brwork.solo .cirule, .brwork.solo .citray, .brwork.solo .citag { display: none; }
-.brwork.cidone .citray, .brwork.cidone .cipred, .brwork.cidone .cirule { display: none; }
+.brwork.cidone .citray, .brwork.cidone .cipred, .brwork.cidone .cirule, .brwork.cidone .ciarg, .brwork.cidone .civerdict { display: none; }
 .ciwrap.tight.msgon .thsay, .ciwrap.nosay .thsay { display: none; }
 .civerdict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .civerdict > span { font-weight: 700; color: var(--ink2); font-size: 14px; }

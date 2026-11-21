@@ -464,7 +464,7 @@ ACADEMY.WORKSHOPS = {
           { kind: 'cistern', title: 'Fish and Cat', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
             t: 'Watch first. I’ll test the first vessel; the second is yours.',
             say: 'An argument is a vessel. Pour in a situation where every premise is true. If the conclusion is false there too, it leaks.',
-            demo: { pour: ['real', 'pretend'], say: 'This is the real harbor. Is every premise true here?', resay: 'Now a pretend sea, where fish fly.', sealSay: 'Nothing leaked, but two pours prove nothing. I’ll try every way to make it leak.' },
+            demo: { pour: ['real', 'pretend'], say: 'This is the real harbor. Is every premise true here?', resay: 'Now a pretend sea, where fish fly.', sealSay: 'Nothing leaked yet, but two pours prove nothing. I’ll try every way to make it leak.' },
             lesson: 'Valid is about the steps: if the premises were true, the conclusion would have to be. True is about the facts. A valid argument can still have a false premise, and an invalid one can still end on something true.',
             vessels: [
               { premises: ['All fish can fly.', 'Sal is a fish.'], conclusion: 'Sal can fly.', terms: ['fish', 'flier'], badges: { fish: 'fish', flier: 'can fly' }, unsound: 1,
