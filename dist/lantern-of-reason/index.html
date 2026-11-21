@@ -651,7 +651,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.8.2</p>
+      <p class="tfoot">Prototype v0.8.3</p>
     </div>
   </section>
 
@@ -6117,7 +6117,7 @@ ACADEMY.THEATRE = {
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.2';
+const VERSION = '0.8.3';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -6171,8 +6171,17 @@ let saveTimer = 0;
    camp = campaign primary, replay = replay primary, backup = the campaign's backup copy. Only a successful write of the same slot clears its episode:
    a Settings write, another slot's save or a no-state save is no evidence of recovery. */
 const SAVEFAIL = { camp: null, replay: null, backup: null, academy: null };
+/* v0.8.2: the exact stored text of this tab's slot when it last loaded or wrote it. If the slot has changed since (the same game
+   saved in another tab or window), this tab stops saving rather than overwrite that newer progress and its backup. Memory only. */
+let OWN = { key: null, raw: null };
+const SAVE_CONFLICT = 'This game was saved in another tab or window. To keep that newer progress, this tab has stopped saving. Reload the page to continue from it.';
+function rawOf(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+const slotOf = () => (S.academy ? 'academy' : S.replay ? 'replay' : 'camp');
+function ownSlot() { if (S) { const k = S.academy ? AKEY : S.replay ? RKEY : GKEY; OWN = { key: k, raw: rawOf(k) }; } }
+function saveConflicted() { const f = S && SAVEFAIL[slotOf()]; return !!(f && f.conflict); }
 const saveCtx = () => (S.academy ? 'a' : S.replay ? 'r' + S.replay : 'c') + ':' + S.seed;
 function saveStatusText() {
+  if (saveConflicted()) return SAVE_CONFLICT;
   if (SAVEFAIL.academy && S && S.academy) return 'Your Academy progress could not be saved on this device. Keep this page open and try Save and return to title again later.';
   if (SAVEFAIL.camp || SAVEFAIL.replay) return 'Your ' + (SAVEFAIL.replay ? 'replay progress' : 'progress') + ' could not be saved on this device. Keep this page open, and try Save and return to title again later, or keep playing.';
   if (SAVEFAIL.backup) return 'Your latest progress is saved, but the backup copy could not be updated.';
@@ -6191,6 +6200,12 @@ function savePrimary(slot, ok, ctx, explicit) {
 function save(explicit = false) {
   if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
   const slot = S.academy ? 'academy' : S.replay ? 'replay' : 'camp', key = S.academy ? AKEY : S.replay ? RKEY : GKEY, ctx = saveCtx();
+  if (OWN.key === key && rawOf(key) !== OWN.raw) {
+    // a stale tab: write nothing (neither the slot nor its backup copy); say so once, and again whenever asked to save
+    const cur = SAVEFAIL[slot]; SAVEFAIL[slot] = { ctx, conflict: true };
+    if (explicit || !cur || !cur.conflict) toast(SAVE_CONFLICT, 'bad');
+    refreshSaveStatus(); return false;
+  }
   let out = S;
   if (D && D.ck) {
     // prepare from the active checkpoint before touching storage; a malformed checkpoint must not fall back to the later live state
@@ -6200,6 +6215,7 @@ function save(explicit = false) {
   let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
   if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
   const ok = lsSet(key, out);
+  if (ok) OWN = { key, raw: JSON.stringify(out) };
   savePrimary(slot, ok, ctx, explicit);
   if (backupOk === true) SAVEFAIL.backup = null;
   else if (backupOk === false) {
@@ -8228,13 +8244,13 @@ function openReplayMenu() {
 function startReplay(n) {
   const sv = loadSave(); const sn = snapsFor(sv)[n]; if (!sn) return;
   S = JSON.parse(JSON.stringify(sn)); S.replay = n; delete S.resume;
-  lsDel(RKEY); save();
+  lsDel(RKEY); ownSlot(); save();
   const M = n >= 2 ? MODS[n] : null;
   const first = 'Replay of ' + misLabel(n) + '. It starts where the mission began. Your campaign is saved separately, and nothing in this replay changes it.';
   startIntro([first].concat(M ? M.intro : INTRO), M ? M.introLast || 'Begin' : 'Go down the hill');
 }
 function resumeSaved(sv) {
-  if (!sv) return; S = sv; if (S.done) { delete S.resume; showEnd(); return; }
+  if (!sv) return; S = sv; ownSlot(); if (S.done) { delete S.resume; showEnd(); return; }
   const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() >= 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r);
 }
 function newGame() {
@@ -8242,7 +8258,7 @@ function newGame() {
     (loadSave() || savedButUnusable() ? '<p class="sub small">This replaces your saved game.</p>' : '');
   openModal(h, 'name');
   const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
-  const go = () => { const nm = cleanName(inp.value); modalOnClose = null; closeModal(); clearCampaign(); S = newState(nm); snapTake(); save(); startIntro(); };
+  const go = () => { const nm = cleanName(inp.value); modalOnClose = null; closeModal(); clearCampaign(); S = newState(nm); ownSlot(); snapTake(); save(); startIntro(); };
   $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 /* letters (any script), digits, spaces, apostrophes and hyphens; Unicode property escapes need Safari 11.1, so older engines fall back to a plain list */
@@ -8564,13 +8580,13 @@ function startAcademy() {
     const nm = cleanName(inp.value); modalOnClose = null; closeModal();
     const st = newState(nm); const [sx, sy] = ACADEMY.start;
     Object.assign(st, { academy: true, mission: 9, map: 'academy', x: sx * T + 16, y: sy * T + 26, dir: 'u', flags: { introDone: true }, ac: acNew() });
-    S = st; save();
+    S = st; ownSlot(); save();
     startIntro(ACADEMY_INTRO, 'Walk into the square');
   };
   $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 function enterAcademy(st) {
-  S = st; delete S.resume; acPieces(); enterWorld();
+  S = st; ownSlot(); delete S.resume; acPieces(); enterWorld();
   if (!S.ac.started) { S.ac.started = true; save(); setTimeout(() => { if (!D && !modalOpen()) startDialog('ac.start'); }, 450); }
 }
 /* the campaign's intro ends in finishIntro(); for the Academy the same intro screen ends in the square */
@@ -9294,7 +9310,7 @@ function wire() {
   });
   window.addEventListener('keyup', (e) => { keys[e.key] = false; });
   window.addEventListener('blur', () => stopMove());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
   window.addEventListener('pagehide', () => save());
   ['touchend', 'click'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound) ac(); }, { passive: true }));
   window.addEventListener('pointerup', () => { padDir = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
@@ -10174,6 +10190,8 @@ window.__LR = {
   hintMark() { return hintMark; },
   /* v0.7.2 Strawman Theatre (tests only): the scene, phase, prop sizes and progress */
   theatre() { return TH ? { n: TH.n, id: TH.sc.id, stage: TH.sc.stage, phase: TH.phase, big: TH.bigT, real: TH.realT, filled: TH.filled || 0, sorted: TH.sorted || 0, found: TH.found || 0, progress: thProgress() } : { progress: thProgress() }; },
+  /* v0.8.3 (tests only): an explicit save, as Save and return does, and the Settings save-status line */
+  saveNow() { return save(true); }, saveStatus() { return saveStatusText(); },
   /* v0.8.2 the Cistern (tests only) */
   cistern() { return CI ? { i: CI.i, stage: CI.stage, phase: CI.phase, busy: CI.busy, vi: CI.vi, miss: CI.miss, called: CI.called, ves: CI.ves.state, help: ciHelpOn(), sealed: ACL.sealed(ciV()), tray: ciV().tray.map((x) => [x.id, ACL.pour(ciV(), x.people).fate]) } : null; },
   /* v0.8.1 the Keystone Arch (tests only) */
