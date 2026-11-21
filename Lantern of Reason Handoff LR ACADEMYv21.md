@@ -35,7 +35,7 @@ Steps: fish and cat (Mira demonstrates on the fish; the cat is yours) → dragon
 
 ## 4. Tests on the frozen build
 
-PARTIAL (2026-11-21): 39 browser runs passed on the frozen build (cistern.py in all four modes; arch, bridge, academy, theatre, theatre_layout, backups, persist, replay R and F, smoke, controls, touch, regress, route_a, resume, a11y N, K and S, paging, oldsafari, mission2 A, hintwalk 1). arch.py 13, arch.py K and bridge.py K first timed out walking or clicking on a busy PC, then passed alone. Also check_content.js, academy_content.js (--mutate 35 of 35) and backup-unit.js. campaign.py was still running when work stopped: NOT RECORDED. NOT RUN: real iPhone/Safari, static Safari 13 check, notes/test-results-v0.8.2.md not yet written, zip not made, branch not pushed.
+PARTIAL (2026-11-21): 39 browser runs passed on the frozen build (cistern.py in all four modes; arch, bridge, academy, theatre, theatre_layout, backups, persist, replay R and F, smoke, controls, touch, regress, route_a, resume, a11y N, K and S, paging, oldsafari, mission2 A, hintwalk 1). arch.py 13, arch.py K and bridge.py K first timed out walking or clicking on a busy PC, then passed alone. Also check_content.js, academy_content.js (--mutate 35 of 35) and backup-unit.js. campaign.py (all eight missions through the real hand-offs) also passed, 797 s: 40 of 40 runs passed in all. NOT RUN: real iPhone/Safari, static Safari 13 check, notes/test-results-v0.8.2.md not yet written, zip not made, branch not pushed.
 
 ## 5. Open items, in order
 
