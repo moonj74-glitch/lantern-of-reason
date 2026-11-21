@@ -25,7 +25,7 @@ Jason, 2026-11-21: work on the game "until it is the best game or app you can ma
 
 | Result | Count |
 |---|---|
-| Passed | 44 recorded runs on the frozen build: 41 browser runs and 3 non-browser checks (plus the static check below) |
+| Passed | 44 recorded runs on the frozen build: 41 browser runs and 3 non-browser checks plus the static Safari 13 check (0 JS problems, no new CSS features) |
 | Failed | 0 on the recorded runs (three first runs timed out on the busy machine and passed when rerun; see below) |
 | Interrupted | 0 |
 
@@ -62,3 +62,10 @@ The demonstration's lid ("premise 1 false") and sealed vessel, the cat vessel's 
 ## Ready for
 
 Jason's look on his phone, and ChatGPT's independent review. Not packaged as a zip and not pushed: the 2026-11-21 portfolio instruction keeps the candidate local.
+
+## Static Safari/iOS 13 check
+
+Run on the frozen build's own inline JS and CSS, in an excluded `.static-check/` folder (not committed). Data: caniuse-lite 1.0.30001826. Target: `safari >= 13, ios_saf >= 13`.
+- **JavaScript:** eslint 8.57.1 with eslint-plugin-compat 4.2.0, parsing as ES2019: no problems reported. The checker was shown to catch known gaps first: optional chaining, and `structuredClone` with `ResizeObserver`, each failed it.
+- **CSS:** doiuse 6.0.6 flags the same 13 features as the frozen v0.8.1 build (css-boxdecorationbreak, css-focus-visible, css-gradients, css-logical-props, css-marker-pseudo, css-math-functions, css-overflow, css-overscroll-behavior, css-touch-action, css3-cursors, flexbox-gap, pointer, text-decoration); nothing new. The Cistern's flex `gap` has margin fallbacks in the `@supports not (inset: 0)` block like the other toys.
+- This is a static check against caniuse data only. No Safari or WebKit ran.
