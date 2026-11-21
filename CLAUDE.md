@@ -71,6 +71,7 @@ python3 tests/cistern.py [13|SE|desktop|K]  # v0.8.2 the Cistern: all four ciste
 python3 tests/theatre.py [K]     # the Strawman Theatre: all four scenes with taps and mouse drags (iPhone 13), or keyboard only (K, desktop); scene 1 shows one move of each kind, then you finish it; wrong moves first, card once, replay, resume, reload, campaign storage unchanged
 python3 tests/academy_backup.py  # v0.7.4: Academy progress in backups, real browser: Academy-only download, restore in a separate fresh profile (preview, native confirm), combined six-part round trip, a real v0.7.3 format 1 file (tests/fixtures/format1-v073.json), refusals, faults and recovery (fails on v0.7.3)
 python3 tests/theatre_layout.py [SE|13|desktop]   # what the player actually sees in the theatre at each size, measured at every interactive moment, played with real touch taps and no panel scrolling (fails on v0.7.2)
+python3 tests/twotab.py [13|desktop]   # v0.8.2 QA: two tabs on one profile with a synthetic game; checks storage stays valid and a reloaded tab continues, and prints what happens to the newer progress (last tab to save wins; no rule yet, a question for Jason)
 python3 tests/controls.py        # touch (emulated): tap marker, wall cross, hold-and-drag steering, tapping a person while the camera is still following
 ```
 Static compatibility check (not in tests/, needs npm): eslint 8.57.1 + eslint-plugin-compat 4.2.0 (ES2019 parser) and doiuse 6.0.6, both on caniuse-lite 1.0.30001817, targeting `safari >= 13, ios_saf >= 13`. Setup is in the v0.6.0 test results.
