@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2600,7 +2600,7 @@ function primaryBtn(btns, label, fn, id) { const b = document.createElement('but
 function runStep(wid, bench, i) {
   WS = { wid, bench: bench.id, step: i };
   const st = bench.steps[i];
-  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge, arch: openArch })[st.kind](wid, bench, i, st);
+  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge, arch: openArch, cistern: openCistern })[st.kind](wid, bench, i, st);
 }
 const ROLE_NAMES = { premise: 'Premise', conclusion: 'Conclusion', neither: 'Neither' };
 function sentenceHtml(sents, roles, opts) {
@@ -3255,7 +3255,7 @@ function bridgeBench() { return ACADEMY.WORKSHOPS.argument.benches.find((b) => b
 function brStop() { if (BR) { cancelAnimationFrame(BR.raf); BR.token = null; } BR = null; }
 function openBridge(wid, bench, i) {
   if (!acState()) return;
-  brStop(); arStop();
+  brStop(); arStop(); ciStop();
   const st = bench.steps[i], stage = stageOf(st, i), N = bench.steps.length, n = st.cases.length;
   WS = { wid, bench: bench.id, step: i }; SFX.door();
   openModal('<div class="thwrap thc thsolo brwrap"><h2 class="sr-only">The Bridge of Always</h2><div class="thtop"><span id="brTop"></span></div>' +
@@ -3535,7 +3535,7 @@ let AR = null;
 function arStop() { if (AR) cancelAnimationFrame(AR.raf); AR = null; }
 function openArch(wid, bench, i) {
   if (!acState()) return;
-  arStop(); brStop();
+  arStop(); brStop(); ciStop();
   const st = bench.steps[i], stage = stageOf(st, i), N = bench.steps.length, S2 = st.sentences;
   const ci = S2.findIndex((x) => x.role === 'conclusion'), others = S2.map((x, k) => k).filter((k) => k !== ci);
   // the arch's two sides: premises alternate first, so each side always keeps one; remarks join a side at a seeded place;
@@ -3784,6 +3784,250 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
+/* ---------------- The Cistern (v0.8.2) ----------------
+   The validity bench, played as a toy. An argument is a stone vessel: its premises are carved on its bands, its conclusion
+   is the water it should hold. The player picks a situation (who is there and everything true of them), says what will
+   happen, and watches it poured in. ACL.pour computes it: it won't pour (a premise is false there, so it tests nothing), it
+   holds (premises and conclusion true), or it leaks (every premise true, the conclusion false: the argument is invalid).
+   A leak settles a vessel. "Sealed" is called, then earned: Mira tries every way to make the conclusion false and each
+   breaks a premise; LOGIC.valid (ACL.sealed) confirms it. A wrong call is played out and explained, never refused.
+   It is the bench `validity` of the Argument Workshop: same id, four steps, card and skill. */
+const CI_FATE = { nopour: 'Won’t pour', holds: 'Holds', leak: 'Leaks' };
+let CI = null;
+function ciStop() { if (CI) cancelAnimationFrame(CI.raf); CI = null; }
+function openCistern(wid, bench, i) {
+  if (!acState()) return;
+  ciStop(); brStop(); arStop();
+  const st = bench.steps[i], stage = stageOf(st, i);
+  WS = { wid, bench: bench.id, step: i }; SFX.door();
+  openModal('<div class="thwrap thc thsolo brwrap ciwrap"><h2 class="sr-only">The Cistern</h2><div class="thtop"><span id="ciTop"></span></div>' +
+    '<div class="thsay"><div class="thbub thA on" id="ciSay" aria-live="off"></div></div>' +
+    '<div class="thstage brstage cistage"><canvas id="ciCv" aria-hidden="true"></canvas></div>' +
+    '<div class="thcoach" id="ciCoach"><p class="thtask" id="ciTask"></p><p class="pmsg" id="ciMsg" role="status" hidden></p></div>' +
+    '<div class="thwork brwork" id="ciWork"></div><div class="row btns" id="ciBtns"></div></div>', 'bridge cistern');
+  CI = { wid, bench, i, st, stage, vi: 0, phase: 'pour', busy: false, sel: null, miss: 0, raf: 0, dpr: 1, called: false,
+    ves: { level: 0, tgt: 0, state: 'empty', prem: -1, t: 0 }, jug: 0, jugT: 0, stream: false, mira: { re: null, t: 0 }, drops: [] };
+  $('#modalClose').setAttribute('aria-label', 'Leave the cistern');
+  modalOnClose = () => { ciStop(); WS = null; $('#modalClose').setAttribute('aria-label', 'Close'); };
+  ciSize(); CI.raf = requestAnimationFrame(ciLoop);
+  $('#ciMsg').onclick = () => ciMsg(null);
+  if (!ciSize.wired) { ciSize.wired = true; window.addEventListener('resize', () => { if (CI) ciSize(); }); }
+  ciSay(esc(st.say));
+  announce('The Cistern. Cistern ' + (i + 1) + ' of ' + bench.steps.length + ': ' + st.title + '. Mira says: ' + st.say);
+  ciVessel(0);
+}
+const ciV = () => CI.st.vessels[CI.vi];
+function ciVessel(vi) {
+  const st = CI.st, v = st.vessels[vi], n = st.vessels.length;
+  Object.assign(CI, { vi, phase: 'pour', busy: false, sel: null, called: false });
+  CI.ves = { level: 0, tgt: 0, state: 'empty', prem: -1, t: 0 };
+  $('#ciTop').textContent = (CI.i + 1) + ' of ' + CI.bench.steps.length + ' · ' + st.title + ' · ' + BR_STAGE[CI.stage];
+  CI.vlab = n > 1 ? 'Vessel ' + (vi + 1) + ' of ' + n + '. ' : '';
+  ciMsg(null);
+  const who = CI.who = (people) => Object.entries(people).map(([nm, ts]) => esc(nm) + ': ' + (ts.length ? ts.map((t) => esc(v.badges[t])).join(', ') : 'none of these')).join(' · ');
+  $('#ciWork').innerHTML = '<div class="ciarg" id="ciArg">' + v.premises.map((p, j) => '<p><span class="cinum">' + (j + 1) + '</span>' + esc(p) + '</p>').join('') + '<p class="ciso"><span class="cinum">So</span>' + esc(v.conclusion) + '</p></div>' +
+    '<div class="civerdict" id="ciVerdict"><span>Call it:</span><button class="btn" id="ciSealed">It’s sealed</button><button class="btn" id="ciLeaky">It leaks</button></div>' +
+    '<p class="cirule">Each situation lists all that’s true of everyone in it. No one else is there.</p>' +
+    '<div class="citray" id="ciTray">' + v.tray.map((s, k) => '<button class="ciwho" data-k="' + k + '" aria-pressed="false"><span class="ciname">' + esc(s.t) + '</span><span class="cicast">' + who(s.people) + '</span><small class="cidid" hidden></small></button>').join('') + '</div>' +
+    '<div class="brpred cipred" id="ciPred" hidden></div>';
+  document.querySelectorAll('#ciTray .ciwho').forEach((b) => { b.onclick = () => ciPick(+b.dataset.k); });
+  $('#ciSealed').onclick = () => ciCall('sealed'); $('#ciLeaky').onclick = () => ciCall('leaky');
+  announce((n > 1 ? 'Vessel ' + (vi + 1) + ' of ' + n + '. ' : '') + v.premises.map((p, j) => 'Premise ' + (j + 1) + ': ' + p).join(' ') + ' So: ' + v.conclusion);
+  if (CI.stage === 'show' && vi === 0 && st.demo) return ciDemo();
+  ciTask(CI.vlab + (vi === 0 ? st.t : CI.stage === 'show' ? 'Your turn. Pour situations, then call it: sealed, or it leaks.' : 'Pour situations, then call it: sealed, or it leaks.')); ciButtons([]);
+}
+function ciSize() { const c = $('#ciCv'); if (!c || !CI) return; const r = c.parentNode.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5); c.width = Math.max(10, Math.round(r.width * d)); c.height = Math.max(10, Math.round(r.height * d)); CI.dpr = d; }
+/* on a small screen the stage gives up height first; if that is not enough, Mira's opening line steps aside */
+function ciFit() { const wk = $('#ciWork'), wrap = wk && wk.closest('.ciwrap'); if (!wrap || !CI) return; wrap.classList.remove('tight', 'nosay'); if (wk.scrollHeight > wk.clientHeight + 2) { wrap.classList.add('tight'); if (wk.scrollHeight > wk.clientHeight + 2) wrap.classList.add('nosay'); } ciSize(); }
+function ciSay(html) { const el = $('#ciSay'); if (el) el.innerHTML = '<span class="thwho">Mira</span>' + html; ciFit(); }
+function ciTask(t) { const el = $('#ciTask'); if (el) el.textContent = t; ciFit(); }
+function ciMsg(ok, t) {
+  const m = $('#ciMsg'); if (!m) return; const c = $('#ciCoach'), wk = $('#ciWork'), wr = wk && wk.closest('.ciwrap');
+  if (wk) wk.classList.toggle('hasmsg', t != null); if (wr) wr.classList.toggle('msgon', t != null);
+  if (t == null) { m.hidden = true; c.classList.remove('msg'); ciFit(); return; }
+  m.hidden = false; c.classList.add('msg'); m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; ciFit();
+  if (wk && !wk.classList.contains('solo')) wk.scrollTop = 0;
+  announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong();
+}
+function ciButtons(list) {
+  const box = $('#ciBtns'); if (!box) return; box.innerHTML = '';
+  for (const [label, fn, primary, id] of list) { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; if (id) b.id = id; b.onclick = fn; box.appendChild(b); }
+  // like any bench: Leave goes back to the Workshop's list, and stays visible while working
+  const out = document.createElement('button'); out.className = 'btn'; out.id = 'ciLeave'; out.textContent = 'Leave'; out.setAttribute('aria-label', 'Leave the cistern, back to the Workshop');
+  out.onclick = () => { const wid = CI && CI.wid; modalOnClose && modalOnClose(); modalOnClose = null; if (wid) openWorkshop(wid); else closeModal(); }; box.appendChild(out);
+  ciFit(); const p = box.querySelector('.primary'); if (p && !isTouch) p.focus({ preventScroll: true });
+}
+function ciLock(on) { document.querySelectorAll('#ciWork button, #ciSealed, #ciLeaky').forEach((b) => { if (on) { if (!b.disabled) { b.disabled = true; b.dataset.lock = '1'; } } else if (b.dataset.lock) { b.disabled = false; delete b.dataset.lock; } }); }
+function ciSeq(steps) { if (!CI) return; const owner = CI; let j = 0; const next = () => { if (CI !== owner) return; const f = steps[j++]; if (f) f(next); }; next(); }
+/* help fades: always in Watch-and-try and With help; after one miss when practising; after two on your own */
+function ciHelpOn() { return CI.stage === 'show' || CI.stage === 'guide' || (CI.stage === 'practice' && CI.miss >= 1) || CI.miss >= 2; }
+function ciBtn(k) { return document.querySelector('#ciTray .ciwho[data-k="' + k + '"]'); }
+function ciPick(k) {
+  if (!CI || CI.busy || CI.phase !== 'pour') return; const b = ciBtn(k); if (!b || b.classList.contains('used')) return;
+  const s = ciV().tray[k], help = ciHelpOn(); CI.sel = k; ciMsg(null);
+  document.querySelectorAll('#ciTray .ciwho').forEach((x) => { const on = +x.dataset.k === k; x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const pr = $('#ciPred'); pr.hidden = false;
+  pr.innerHTML = '<p class="brq"><b>' + esc(s.t) + '</b> <span class="cicast">(' + CI.who(s.people) + ')</span>. Poured into this vessel, what will it do?</p>' + (help ? '<p class="brask">Ask: ' + esc(CI.st.ask.join(' ')) + '</p>' : '') +
+    '<div class="brpreds">' + ['nopour', 'holds', 'leak'].map((f) => '<button class="brp cip" data-p="' + f + '">' + CI_FATE[f] + '</button>').join('') + '</div><button class="brback" id="ciBack">Pick a different situation</button>';
+  pr.querySelectorAll('.cip').forEach((x) => { x.onclick = () => ciPour(k, x.dataset.p, false); });
+  const wk = $('#ciWork'); wk.classList.remove('solo'); ciFit();
+  if (wk.scrollHeight > wk.clientHeight + 2) { wk.classList.add('solo'); ciFit(); }   // a small screen: the choices take the tray's place
+  wk.scrollTop = 0; if (pr.getBoundingClientRect().bottom > wk.getBoundingClientRect().bottom + 1) wk.scrollTop = wk.scrollHeight;   // the argument stays in view when the choices fit under it
+  $('#ciBack').onclick = () => ciUnpick();
+  announce(s.t + '. Poured into this vessel, what will it do? ' + (help ? CI.st.ask.join(' ') : ''));
+  if (!isTouch) pr.querySelector('.cip').focus({ preventScroll: true });
+}
+function ciUnpick() { if (!CI || CI.busy) return; CI.sel = null; $('#ciWork').classList.remove('solo'); const pr = $('#ciPred'); if (pr) pr.hidden = true; document.querySelectorAll('#ciTray .ciwho').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); }); ciFit(); }
+/* the pour itself: the jug tips, then a lid (won't pour), a vessel that fills and holds, or one that fills and cracks */
+function ciAnim(r) {
+  const V = CI.ves, steps = [];
+  if (V.state !== 'empty') steps.push((next) => { V.state = 'empty'; V.prem = -1; V.tgt = 0; next(); }, brWait(420));
+  steps.push((next) => { CI.jugT = 1; next(); }, brWait(380), (next) => { CI.stream = true; SFX.blip(); next(); });
+  if (r.fate === 'nopour') steps.push((next) => { V.state = 'lid'; V.prem = r.premise; V.t = performance.now(); CI.mira = { re: 'shake', t: performance.now() }; next(); }, brWait(800));
+  else steps.push((next) => { V.tgt = 0.82; next(); }, brWait(950));
+  if (r.fate === 'leak') steps.push((next) => { CI.stream = false; V.state = 'leak'; V.t = performance.now(); CI.mira = { re: 'shake', t: performance.now() }; SFX.bad(); ciSpray(); next(); }, (next) => { V.tgt = 0.22; next(); }, brWait(1100));
+  steps.push((next) => { CI.stream = false; CI.jugT = 0; if (r.fate === 'holds') { V.state = 'holds'; SFX.note(); CI.mira = { re: 'nod', t: performance.now() }; } next(); }, brWait(300));
+  return steps;
+}
+function ciPour(k, pred, auto, then) {
+  if (!CI) return; const v = ciV(), s = v.tray[k], r = ACL.pour(v, s.people);
+  CI.busy = true; CI.sel = null; ciLock(true); const pr = $('#ciPred'); if (pr) pr.hidden = true; $('#ciWork').classList.remove('solo'); ciMsg(null);
+  announce('Pouring: ' + s.t + '.');
+  ciSeq(ciAnim(r).concat([() => ciPoured(k, pred, r, auto, then)]));
+}
+function ciPoured(k, pred, r, auto, then) {
+  if (!CI) return; const s = ciV().tray[k], b = ciBtn(k);
+  const did = r.fate === 'nopour' ? 'won’t pour: premise ' + (r.premise + 1) + ' is false here' : r.fate === 'holds' ? 'held' : 'leaked';
+  if (b) { b.classList.remove('sel', 'demohl'); b.classList.add('used', 'f-' + r.fate); b.disabled = true; b.setAttribute('aria-pressed', 'false'); const d = b.querySelector('.cidid'); d.hidden = false; d.textContent = did; b.setAttribute('aria-label', s.t + ': ' + did); }
+  if (auto) ciMsg(null, s.why);
+  else if (pred === r.fate) ciMsg(true, 'As you said. ' + s.why);
+  else { CI.miss++; ciMsg(false, 'Not as you said. ' + s.why); }
+  if (then) return then();
+  if (r.fate === 'leak') return ciVesselDone('leaky');
+  CI.busy = false; ciLock(false);
+  const left = document.querySelectorAll('#ciTray .ciwho:not(.used)').length;
+  ciTask(CI.called ? 'You called it leaky. Find the situation that leaks.' : left ? 'Pour another situation, or call it: sealed, or it leaks.' : 'Every situation is poured. Call it: is the vessel sealed, or could some other situation leak?');
+  if (CI.called) { const x = $('#ciLeaky'); if (x) x.disabled = true; }
+}
+/* the player calls the vessel. A right "it leaks" still has to be shown; anything else is played out and explained */
+function ciCall(call) {
+  if (!CI || CI.busy || CI.phase !== 'pour') return; const v = ciV(), sealed = ACL.sealed(v);
+  ciUnpick();
+  if (call === 'sealed' && sealed) return ciSeal('right');
+  if (call === 'leaky' && !sealed) { CI.called = true; ciMsg(true, 'Then show it. Pour the situation that leaks: every premise true, the conclusion false.'); ciTask('Find the situation that leaks.'); const x = $('#ciLeaky'); if (x) x.disabled = true; return; }
+  CI.miss++;
+  if (call === 'leaky') return ciSeal('wrong');
+  // called sealed, but it leaks: Mira pours the situation that shows it
+  const k = v.tray.findIndex((s) => ACL.pour(v, s.people).fate === 'leak');
+  ciMsg(false, 'Not sealed. Watch this one.'); CI.busy = true; ciLock(true);
+  ciSeq([brWait(1100), (next) => { const b = ciBtn(k); if (b) b.classList.add('demohl'); next(); }, brWait(700), () => ciPour(k, null, true, () => ciVesselDone('leaky'))]);
+}
+/* earning "sealed": Mira tries each way to make the conclusion false; each breaks a premise, so no situation can leak */
+function ciSeal(how, then) {
+  const v = ciV(), steps = [], right = how === 'right';
+  CI.busy = true; ciLock(true);
+  ciTask('Mira tries every way to make the conclusion false.');
+  if (how === 'wrong') ciMsg(false, 'Not as you said. Let’s look for the leak properly.');
+  for (const tr of v.tries) {
+    const r = ACL.pour(v, tr.people);
+    steps.push(brWait(how === 'wrong' ? 1300 : 300), (next) => { ciMsg(null, 'Try: ' + tr.t + '.'); next(); }, brWait(700));
+    steps.push(...ciAnim(r), (next) => { ciMsg(null, tr.why); next(); }, brWait(1700));
+  }
+  steps.push((next) => { CI.ves = { level: 0.82, tgt: 0.82, state: 'sealed', prem: -1, t: performance.now() }; CI.mira = { re: 'cheer', t: performance.now() }; SFX.clue(); next(); }, () => {
+    ciMsg(right ? true : null, (right ? 'Yes, sealed. ' : '') + v.seal);
+    if (then) return then();
+    ciVesselDone('sealed');
+  });
+  ciSeq(steps);
+}
+function ciVesselDone(kind, quiet) {
+  const v = ciV(), st = CI.st, last = CI.vi + 1 >= st.vessels.length;
+  CI.phase = 'vdone'; CI.busy = false; ciLock(false);
+  document.querySelectorAll('#ciTray .ciwho:not(.used)').forEach((b) => { b.disabled = true; }); $('#ciVerdict').hidden = true;
+  const tag = kind === 'sealed' ? 'Valid: no situation can make it leak.' + (v.unsound ? ' Not sound: premise ' + v.unsound + ' is false in the real world.' : v.sound ? ' Sound: its premises are true as well.' : '')
+    : 'Invalid: a situation with every premise true and the conclusion false.';
+  const ar = $('#ciArg'); if (ar) ar.insertAdjacentHTML('afterend', '<p class="citag ' + (kind === 'sealed' ? 'c-sealed' : 'c-leaky') + '">' + esc(tag) + '</p>');
+  if (!quiet) announce(tag);
+  if (!last) { ciTask(kind === 'sealed' ? 'Sealed.' : 'It leaks.'); ciButtons([['Next vessel', () => ciVessel(CI.vi + 1), true, 'ciNext']]); }
+  else ciDone(kind);
+}
+function ciDone(kind) {
+  const st = CI.st, N = CI.bench.steps.length, i = CI.i, wid = CI.wid, bench = CI.bench;
+  CI.phase = 'done'; CI.mira = { re: 'cheer', t: performance.now() };
+  ciTask((kind === 'sealed' ? 'Sealed. ' : 'It leaks. ') + 'Cistern ' + (i + 1) + ' tested.');
+  const wk = $('#ciWork'); wk.classList.add('cidone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); announce(st.lesson);
+  stepMark(bench, i);
+  ciButtons([[i + 1 < N ? 'Next cistern' : 'Finish', () => { modalOnClose = null; ciStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openCistern(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'ciNext']]);
+}
+/* SHOW: Mira pours one that won't pour and one that holds, then earns "sealed"; the second vessel is the player's */
+function ciDemo() {
+  const st = CI.st, v = st.vessels[0], d = st.demo, k0 = v.tray.findIndex((s) => s.id === d.pour[0]), k1 = v.tray.findIndex((s) => s.id === d.pour[1]);
+  CI.busy = true; ciButtons([]); ciLock(true); ciTask(st.t);
+  const hl = (k) => (next) => { const b = ciBtn(k); if (b) b.classList.add('demohl'); next(); };
+  ciSeq([brWait(1000), hl(k0), (next) => { ciTask(d.say); announce(d.say); next(); }, brWait(1300), (next) => ciPour(k0, null, true, next), brWait(2200),
+    hl(k1), (next) => { ciTask(d.resay); announce(d.resay); next(); }, brWait(1200), (next) => ciPour(k1, null, true, next), brWait(2200),
+    (next) => { const b = $('#ciSealed'); if (b) b.classList.add('demohl'); ciTask(d.sealSay); announce(d.sealSay); next(); }, brWait(1400),
+    () => ciSeal('demo', () => { CI.busy = false; ciVesselDone('sealed'); ciTask('Your turn: the next vessel is yours.'); })]);
+}
+function ciSpray() { if (SET.reduced) return; const now = performance.now(); for (let j = 0; j < 18; j++) CI.drops.push({ a: -0.5 + hash(j, 5, now % 997) * 1.1, v: 0.5 + hash(j, 8, now % 991) * 0.8, t: now + j * 35 }); }
+function ciLoop(now) {
+  if (!CI) return; CI.raf = requestAnimationFrame(ciLoop);
+  const c = $('#ciCv'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height, u = H / 200, red = SET.reduced, t = now / 1000, V = CI.ves, v = ciV();
+  const ease = (cur, tgt, sp) => (red ? tgt : cur + (tgt - cur) * Math.min(1, sp));
+  V.level = ease(V.level, V.tgt, 0.06); CI.jug = ease(CI.jug, CI.jugT, 0.15);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = 'round';
+  const gy = H * 0.9, cx = W * 0.42, bh = 116 * u, bw = 48 * u, top = gy - bh, mouth = 27 * u;
+  // the Workshop's yard: a warm wall and flagstones
+  const sky = g.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, '#e3cfa9'); sky.addColorStop(1, '#f3e6cb'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(120,85,50,.12)'; for (let y = 10 * u; y < gy; y += 22 * u) for (let x = ((y / (22 * u)) % 2) * 20 * u; x < W; x += 40 * u) g.fillRect(x, y, 38 * u, 1.2 * u);
+  g.fillStyle = '#b89a6c'; g.fillRect(0, gy, W, H - gy);
+  // the vessel: an urn whose body is the clip for its water
+  const body = () => { g.beginPath(); g.moveTo(cx - mouth, top); g.bezierCurveTo(cx - bw * 1.9, top + bh * 0.35, cx - bw * 1.2, gy - 6 * u, cx - bw * 0.55, gy); g.lineTo(cx + bw * 0.55, gy); g.bezierCurveTo(cx + bw * 1.2, gy - 6 * u, cx + bw * 1.9, top + bh * 0.35, cx + mouth, top); g.closePath(); };
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(cx, gy + 2 * u, bw * 1.1, 4 * u, 0, 0, 7); g.fill();
+  body(); g.fillStyle = V.state === 'sealed' ? '#c9bd9f' : '#b3a68c'; g.fill();
+  g.save(); body(); g.clip();
+  if (V.level > 0.01) { const wy = gy - bh * V.level, wg = g.createLinearGradient(0, wy, 0, gy); wg.addColorStop(0, 'rgba(90,160,200,.95)'); wg.addColorStop(1, '#2f6f96'); g.fillStyle = wg; g.fillRect(0, wy, W, gy - wy);
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.4 * u; g.beginPath(); for (let x = cx - bw * 2; x < cx + bw * 2; x += 6 * u) g.lineTo(x, wy + (red ? 0 : Math.sin(x / (9 * u) + t * 3) * 1.2 * u)); g.stroke(); }
+  // the premises' bands, numbered, and the conclusion's band at the top
+  const nP = v.premises.length;
+  for (let j = 0; j <= nP; j++) {
+    const y = gy - bh * (0.2 + 0.62 * (j / nP)), concl = j === nP, bad = V.state === 'lid' && V.prem === j;
+    g.strokeStyle = 'rgba(60,45,30,.45)'; g.lineWidth = 1.2 * u; g.beginPath(); g.moveTo(cx - bw * 1.8, y + 7 * u); g.lineTo(cx + bw * 1.8, y + 7 * u); g.stroke();
+    g.fillStyle = bad ? '#c0392b' : concl ? '#9fc6dc' : '#e9dcbc'; g.strokeStyle = PROP_OL; g.beginPath(); g.arc(cx, y, 8.5 * u, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = bad ? '#fff' : '#3a2a18'; g.font = 'bold ' + Math.round((concl ? 7.5 : 10) * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(concl ? 'So' : bad ? '✕' : String(j + 1), cx, y + 0.5 * u);
+  }
+  g.restore();
+  body(); g.strokeStyle = PROP_OL; g.lineWidth = 1.6 * u; g.stroke();
+  rr(g, cx - mouth - 5 * u, top - 4 * u, (mouth + 5 * u) * 2, 8 * u, 3 * u, '#9d917a', 1.4 * u);
+  // a leak: a crack and spray from the vessel's side
+  if (V.state === 'leak') {
+    const x0 = cx + bw * 1.15, y0 = gy - bh * 0.42; g.strokeStyle = '#2a1d12'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(x0 - 6 * u, y0 - 16 * u); g.lineTo(x0 + 2 * u, y0 - 6 * u); g.lineTo(x0 - 3 * u, y0 + 2 * u); g.lineTo(x0 + 5 * u, y0 + 12 * u); g.stroke();
+    CI.drops = CI.drops.filter((d) => now - d.t < 900); g.fillStyle = 'rgba(120,180,215,.95)';
+    for (const d of CI.drops) { const a2 = (now - d.t) / 900; if (a2 < 0) continue; const r = a2 * d.v * 70 * u; g.globalAlpha = 1 - a2; g.beginPath(); g.arc(x0 + Math.cos(d.a) * r, y0 + Math.sin(d.a) * r + a2 * a2 * 60 * u, (1.6 + 2 * (1 - a2)) * u, 0, 7); g.fill(); g.globalAlpha = 1; }
+    if (!red && V.level > 0.25) { g.strokeStyle = 'rgba(90,160,200,.9)'; g.lineWidth = 3 * u; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + 22 * u, y0 + 4 * u, x0 + 30 * u, gy); g.stroke(); }
+  }
+  // won't pour: a lid over the mouth, marked with the premise that is false here
+  if (V.state === 'lid') {
+    const a2 = red ? 1 : Math.min(1, (now - V.t) / 300), lx = cx + (1 - a2) * 60 * u;
+    rr(g, lx - mouth - 9 * u, top - 12 * u, (mouth + 9 * u) * 2, 9 * u, 3 * u, '#8a6a3a', 1.4 * u);
+    const lab = 'premise ' + (V.prem + 1) + ' false'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; const tw = g.measureText(lab).width;
+    rr(g, lx - tw / 2 - 5 * u, top - 30 * u, tw + 10 * u, 14 * u, 3 * u, '#c0392b', 1.2 * u); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lab, lx, top - 22.5 * u);
+  }
+  if (V.state === 'sealed') { g.strokeStyle = 'rgba(224,180,90,' + (red ? 0.8 : 0.55 + 0.3 * Math.sin(t * 3)) + ')'; g.lineWidth = 3 * u; body(); g.stroke();
+    g.font = 'bold ' + Math.round(10 * u) + 'px sans-serif'; const tw = g.measureText('✓ sealed').width; rr(g, cx - tw / 2 - 6 * u, top - 26 * u, tw + 12 * u, 15 * u, 3 * u, '#4f9a5f', 1.2 * u); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✓ sealed', cx, top - 18 * u); }
+  // the jug, tipping to pour; the stream falls into the mouth (or onto the lid)
+  { const jx = cx + 50 * u, jy = top - 24 * u, a = -CI.jug * 1.1; g.save(); g.translate(jx, jy); g.rotate(a);
+    g.beginPath(); g.ellipse(0, 0, 14 * u, 17 * u, 0, 0, 7); g.fillStyle = '#c47f4a'; g.fill(); g.strokeStyle = PROP_OL; g.lineWidth = 1.3 * u; g.stroke();
+    g.beginPath(); g.moveTo(-10 * u, -13 * u); g.lineTo(-20 * u, -19 * u); g.lineTo(-8 * u, -16 * u); g.fillStyle = '#c47f4a'; g.fill(); g.stroke();
+    g.beginPath(); g.arc(13 * u, 0, 7 * u, -1.2, 1.2); g.stroke(); g.restore();
+    if (CI.stream && CI.jug > 0.6) { const sx = jx - 22 * u, sy = jy - 8 * u, ey = V.state === 'lid' ? top - 14 * u : gy - bh * Math.max(V.level, 0.05); g.strokeStyle = 'rgba(90,160,200,.9)'; g.lineWidth = 4 * u; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx - 6 * u, (sy + ey) / 2, cx + 4 * u, ey); g.stroke(); } }
+  // Mira watches; she shakes her head at a leak or a lid and cheers a seal
+  { const m = CI.mira, a2 = (now - m.t) / 1000; let dx = 0, dy = 0;
+    if (!red) { if (m.re === 'shake' && a2 < 0.8) dx = Math.sin(a2 * 36) * 2.5 * u * (1 - a2 / 0.8); if (m.re === 'cheer' && a2 < 2) dy = -Math.abs(Math.sin(a2 * 7)) * 9 * u * (1 - a2 / 2); if (m.re === 'nod' && a2 < 0.6) dy = Math.sin(a2 / 0.6 * Math.PI) * 3 * u; }
+    const mx = W * 0.85; g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(mx, gy + 1.5 * u, 10 * u, 2.6 * u, 0, 0, 7); g.fill();
+    brDrawWho(g, { kind: 'person', look: ACADEMY.looks.mira }, mx + dx, gy + dy, u, t, { dir: 'l' }); }
+}
+
 /* ---------------- test hooks ---------------- */
 window.__LR = {
   get S() { return S; }, get D() { return D ? { id: D.id, typing: D.typing } : null; }, get screen() { return screen; },
@@ -3815,6 +4059,8 @@ window.__LR = {
   hintMark() { return hintMark; },
   /* v0.7.2 Strawman Theatre (tests only): the scene, phase, prop sizes and progress */
   theatre() { return TH ? { n: TH.n, id: TH.sc.id, stage: TH.sc.stage, phase: TH.phase, big: TH.bigT, real: TH.realT, filled: TH.filled || 0, sorted: TH.sorted || 0, found: TH.found || 0, progress: thProgress() } : { progress: thProgress() }; },
+  /* v0.8.2 the Cistern (tests only) */
+  cistern() { return CI ? { i: CI.i, stage: CI.stage, phase: CI.phase, busy: CI.busy, vi: CI.vi, miss: CI.miss, called: CI.called, ves: CI.ves.state, help: ciHelpOn(), sealed: ACL.sealed(ciV()), tray: ciV().tray.map((x) => [x.id, ACL.pour(ciV(), x.people).fate]) } : null; },
   /* v0.8.1 the Keystone Arch (tests only) */
   arch() { return AR ? { i: AR.i, stage: AR.stage, phase: AR.phase, busy: AR.busy, sag: AR.sagT, sel: AR.sel, miss: AR.miss, ci: AR.ci, stones: AR.stones.map((o) => [o.k, o.state, AR.st.sentences[o.k].role]) } : null; },
   /* v0.8.0 the Bridge of Always (tests only) */

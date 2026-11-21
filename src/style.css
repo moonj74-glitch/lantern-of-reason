@@ -550,3 +550,31 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 .brwork.ardone .artray, .brwork.ardone .arpred { display: none; }
 /* on a cramped screen, while an explanation shows, Mira's opening line steps aside so the stones stay in view */
 .arwrap.tight.msgon .thsay { display: none; }
+
+/* ---------- v0.8.2: the Cistern (the validity bench, played as a toy); it shares the bridge's panel styles ---------- */
+#ciBtns { flex: none; }
+.thwrap.thc .cistage { border-color: #6e5a3a; }
+.ciarg { background: #2c231a; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-family: var(--serif); }
+.ciarg p { margin: 3px 0 !important; display: flex; align-items: baseline; gap: 8px; }
+.cinum { flex: none; min-width: 28px; text-align: center; border-radius: 6px; padding: 0 4px; background: #cfc3ad; color: #3a2a18; font-family: var(--sans); font-weight: 800; font-size: 14px; }
+.ciso .cinum { background: #9fc6dc; }
+.cirule { margin: 0 2px !important; font-size: 14px; color: var(--ink2); }
+.citray { display: flex; flex-direction: column; gap: 6px; }
+.ciwho { display: flex; flex-direction: column; align-items: flex-start; min-height: 48px; padding: 6px 10px; text-align: left; background: #3a2d1f; color: var(--ink); border: 2px solid #8a6a3a; border-radius: 12px; font-size: calc(var(--fs) * .92); line-height: 1.25; box-shadow: 0 3px 0 #1d1510; }
+.ciname { font-weight: 600; } .cicast { font-size: 14px; color: var(--ink2); overflow-wrap: break-word; } .cidid { font-size: 13px; color: var(--ink2); font-style: italic; }
+.ciwho.sel { border-color: var(--gold); background: #5a4222; box-shadow: 0 3px 0 #1d1510, 0 0 10px rgba(224,180,90,.5); }
+.ciwho.demohl, #ciSealed.demohl { box-shadow: 0 0 0 4px rgba(111,199,184,.8); }
+.ciwho.used { background: #2a2119; border-color: var(--line); box-shadow: none; }
+.ciwho:disabled { color: var(--ink); opacity: 1; }
+.ciwho.used.f-leak { border-color: #c0392b; } .ciwho.used.f-holds { border-color: #4f9a5f; } .ciwho.used.f-nopour { border-color: #b8893f; }
+.cip[data-p="nopour"] { border-top: 5px solid #b8893f; } .cip[data-p="holds"] { border-top: 5px solid #4f9a5f; } .cip[data-p="leak"] { border-top: 5px solid #c0392b; }
+.citag { margin: 0 !important; padding: 6px 10px; border-radius: 8px; font-weight: 700; background: #2c231a; border-left: 4px solid #c0392b; }
+.citag.c-sealed { border-left-color: #4f9a5f; }
+.brwork.hasmsg .cirule, .brwork.solo .civerdict, .brwork.solo .cirule, .brwork.solo .citray, .brwork.solo .citag { display: none; }
+.brwork.cidone .citray, .brwork.cidone .cipred, .brwork.cidone .cirule { display: none; }
+.ciwrap.tight.msgon .thsay, .ciwrap.nosay .thsay { display: none; }
+.civerdict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.civerdict > span { font-weight: 700; color: var(--ink2); font-size: 14px; }
+.civerdict .btn { min-height: 44px; padding: 6px 14px; }
+@supports not (inset: 0) { .civerdict > * + * { margin-left: 8px; } }
+@supports not (inset: 0) { .citray > * + * { margin-top: 6px; } .ciarg p > * + * { margin-left: 8px; } }

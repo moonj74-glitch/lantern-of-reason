@@ -66,3 +66,38 @@ def ar_quick(r, press):
         press('#arNext'); r.page.wait_for_timeout(400)
         if last: break
     return ok
+
+# ---------- v0.8.2: the Cistern ----------
+def ci(r): return r.js("() => window.__LR.cistern()")
+def ci_idle(r, ms=40000):
+    """wait until the cistern is open and nothing is moving; returns its state"""
+    for _ in range(ms // 100):
+        c = ci(r)
+        if c and not c['busy']: return c
+        r.page.wait_for_timeout(100)
+    return ci(r)
+def ci_msg(r): return r.js("() => { const m = document.querySelector('#ciMsg'); return m && !m.hidden ? [m.className, m.textContent] : null; }")
+def ci_task(r): return r.js("() => document.querySelector('#ciTask').textContent")
+def ci_k(c, sid): return [x[0] for x in c['tray']].index(sid)
+def ci_pour(r, press, k, pred):
+    """pick a situation, say what pouring it will do ('nopour', 'holds' or 'leak'), wait for it to finish"""
+    press(f'#ciTray .ciwho[data-k="{k}"]'); r.page.wait_for_timeout(120); press(f'#ciPred .cip[data-p="{pred}"]'); r.page.wait_for_timeout(150)
+    return ci_idle(r)
+def ci_call(r, press, call):
+    press('#ciSealed' if call == 'sealed' else '#ciLeaky'); r.page.wait_for_timeout(150); return ci_idle(r)
+def ci_quick(r, press):
+    """play every remaining cistern the short way: pour the leak into a leaky vessel, call a sealed one sealed. True if each step ended done."""
+    ok = True
+    for _ in range(30):
+        c = ci_idle(r)
+        if not c: return ok
+        if c['phase'] in ('vdone', 'done'):
+            last = c['phase'] == 'done' and c['i'] == 3
+            press('#ciNext'); r.page.wait_for_timeout(400)
+            if last: return ok
+            continue
+        if c['sealed']: c = ci_call(r, press, 'sealed'); ok = ok and c['ves'] == 'sealed'
+        else:
+            k = next(j for j, x in enumerate(c['tray']) if x[1] == 'leak')
+            c = ci_pour(r, press, k, 'leak'); ok = ok and c['ves'] == 'leak'
+    return False

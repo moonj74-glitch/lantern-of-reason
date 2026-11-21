@@ -28,6 +28,14 @@ const ACL = {
     const w = ACL.world(terms, people);
     return premises.every((p) => LOGIC.holds(p, w, terms)) && !LOGIC.holds(conclusion, w, terms);
   },
+  /* the Cistern (v0.8.2): what a situation does when poured into an argument's vessel. 'nopour' (with the first false
+     premise, 0-based): it can't test the argument; 'holds': premises and conclusion true; 'leak': every premise true and
+     the conclusion false, which shows the argument invalid */
+  pour(v, people) {
+    const w = ACL.world(v.terms, people), bad = v.f.p.findIndex((p) => !LOGIC.holds(p, w, v.terms));
+    return bad >= 0 ? { fate: 'nopour', premise: bad } : { fate: LOGIC.holds(v.f.c, w, v.terms) ? 'holds' : 'leak' };
+  },
+  sealed(v) { return LOGIC.valid(v.terms, v.f.p, v.f.c); },
   /* seating: every arrangement of the people in seats 1..n that satisfies the clues */
   perms(a) { if (a.length <= 1) return [a.slice()]; const out = []; a.forEach((x, i) => { for (const p of ACL.perms(a.slice(0, i).concat(a.slice(i + 1)))) out.push([x].concat(p)); }); return out; },
   seatOk(c, pos, n) {
@@ -447,39 +455,93 @@ ACADEMY.WORKSHOPS = {
               { t: '“Oren wants students to be able to take a book home for a night and bring it back.”', ok: true, why: 'This says his view in a form he would accept. Starting from here, any objection is about his real proposal.' },
               { t: '“Oren doesn’t care if books get lost.”', ok: false, why: 'Nothing he said shows that. This puts a careless motive in his mouth.' }] },
         ] },
-      { id: 'validity', skill: 'validity', card: 'validity', title: 'Valid isn’t the same as true',
+      /* v0.8.2 the Cistern: validity as a leak to find. Each argument is a stone vessel; a situation is poured in and, by the
+         exact evaluators, won't pour (a premise is false in it), holds (premises and conclusion true) or leaks (premises
+         true, conclusion false: the argument is invalid). A vessel is called sealed only after Mira's tries show that every
+         way to make the conclusion false breaks a premise; LOGIC.valid confirms it. Same bench id, four steps, skill, card. */
+      { id: 'validity', skill: 'validity', card: 'validity', title: 'The Cistern: valid isn’t the same as true',
         steps: [
-          { kind: 'show', shows: ['valid', 'invalid', 'premise-false', 'conclusion-true', 'breaks'], t: 'Two questions people mix up. Watch them come apart.',
-            frames: [
-              '“All fish can fly. A salmon is a fish. So a salmon can fly.” The first premise is false. But IF both premises were true, the conclusion would have to be true. That makes it valid, and still not sound.',
-              '“Some cats are black. Tom is a cat. So Tom is black.” Tom might well be black. But the premises don’t force it: Tom could be one of the cats that isn’t. That makes it invalid, even if its conclusion happens to be true.',
-              'So: valid is about the steps. True is about the facts. An argument is sound only when it’s valid and its premises are true.'] },
-          { kind: 'valid', guided: true, t: 'Your turn, with help. For each argument: if its premises were true, would the conclusion have to be true?',
-            hint: 'Pretend the premises are true even if they sound silly. Then ask whether the conclusion could still be false.',
-            items: [
-              { premises: ['All dragons are green.', 'Ember is a dragon.'], conclusion: 'Ember is green.', terms: ['D', 'G'], f: { p: [{ all: ['D', 'G'] }, { is: ['e', 'D'] }], c: { is: ['e', 'G'] } },
-                why: 'If every dragon is green and Ember is a dragon, Ember must be green. Valid. (Dragons don’t exist, but that’s the facts, not the steps.)' },
-              { premises: ['All sailors can swim.', 'Mara can swim.'], conclusion: 'Mara is a sailor.', terms: ['S', 'W'], f: { p: [{ all: ['S', 'W'] }, { is: ['m', 'W'] }], c: { is: ['m', 'S'] } },
-                why: 'Mara could swim without being a sailor; lots of people do. The premises don’t force the conclusion. Invalid.' }] },
-          { kind: 'valid', t: 'On your own. Same question for each.',
-            items: [
-              { premises: ['No fish are birds.', 'All salmon are fish.'], conclusion: 'No salmon are birds.', terms: ['F', 'B', 'S'], f: { p: [{ no: ['F', 'B'] }, { all: ['S', 'F'] }], c: { no: ['S', 'B'] } },
-                why: 'Every salmon is a fish, and no fish is a bird, so no salmon can be a bird. Valid, and here the premises are true too: sound.' },
-              { premises: ['Some students are musicians.', 'Some musicians are sailors.'], conclusion: 'Some students are sailors.', terms: ['T', 'M', 'S'], f: { p: [{ some: ['T', 'M'] }, { some: ['M', 'S'] }], c: { some: ['T', 'S'] } },
-                why: 'The student musicians and the sailor musicians could be different people. Invalid, even though in our Academy it happens to be true.' },
-              { premises: ['All squares have four sides.', 'This shape has four sides.'], conclusion: 'This shape is a square.', terms: ['Q', 'F'], f: { p: [{ all: ['Q', 'F'] }, { is: ['x', 'F'] }], c: { is: ['x', 'Q'] } },
-                why: 'A rectangle has four sides and isn’t a square. Having four sides doesn’t force being a square. Invalid.' }] },
-          { kind: 'world', apply: true, t: 'A new one, no help. The argument below is invalid. Pick the situation that proves it: one where both premises are true and the conclusion is false.',
-            hint: 'Check each situation: are both premises true in it? Is the conclusion false in it? You need both.',
-            premises: ['All poets are dreamers.', 'Some dreamers are sailors.'], conclusion: 'Some poets are sailors.',
-            terms: ['poet', 'dreamer', 'sailor'], f: { p: [{ all: ['poet', 'dreamer'] }, { some: ['dreamer', 'sailor'] }], c: { some: ['poet', 'sailor'] } },
-            options: [
-              { t: 'Ada is a poet, a dreamer and a sailor. No one else.', people: { Ada: ['poet', 'dreamer', 'sailor'] },
-                why: 'Both premises are true here, but so is the conclusion: Ada is a poet and a sailor. This situation doesn’t show the argument invalid.' },
-              { t: 'Ada is a poet and a dreamer. Bo is a dreamer and a sailor. No one else.', people: { Ada: ['poet', 'dreamer'], Bo: ['dreamer', 'sailor'] },
-                why: 'Every poet (Ada) is a dreamer, and a dreamer (Bo) is a sailor, so both premises are true. But no poet is a sailor. Premises true, conclusion false: the argument is invalid.' },
-              { t: 'Ada is a poet but not a dreamer. Bo is a dreamer and a sailor. No one else.', people: { Ada: ['poet'], Bo: ['dreamer', 'sailor'] },
-                why: 'Here the first premise is false, since Ada is a poet who isn’t a dreamer. A situation only proves invalidity if every premise is true in it.' }] },
+          { kind: 'cistern', title: 'Fish and Cat', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+            t: 'Watch first. I’ll test the first vessel; the second is yours.',
+            say: 'An argument is a vessel. Pour in a situation where every premise is true. If the conclusion is false there too, it leaks.',
+            demo: { pour: ['real', 'pretend'], say: 'This is the real harbor. Is every premise true here?', resay: 'Now a pretend sea, where fish fly.', sealSay: 'Nothing leaked, but two pours prove nothing. I’ll try every way to make it leak.' },
+            lesson: 'Valid is about the steps: if the premises were true, the conclusion would have to be. True is about the facts. A valid argument can still have a false premise, and an invalid one can still end on something true.',
+            vessels: [
+              { premises: ['All fish can fly.', 'Sal is a fish.'], conclusion: 'Sal can fly.', terms: ['fish', 'flier'], badges: { fish: 'fish', flier: 'can fly' }, unsound: 1,
+                f: { p: [{ all: ['fish', 'flier'] }, { is: ['Sal', 'fish'] }], c: { is: ['Sal', 'flier'] } },
+                tray: [
+                  { id: 'real', t: 'The real harbor', people: { Sal: ['fish'], Gil: ['flier'] }, why: 'Won’t pour: premise 1 is false here. Sal is a fish that can’t fly, so “All fish can fly” fails. This pour can’t test for a leak.' },
+                  { id: 'pretend', t: 'A pretend sea', people: { Sal: ['fish', 'flier'] }, why: 'Holds: both premises are true here, and so is the conclusion. One pour that holds doesn’t prove the vessel sealed.' },
+                  { id: 'pond', t: 'A pond', people: { Sal: ['fish', 'flier'], Fin: ['fish'] }, why: 'Won’t pour: premise 1 is false here. Fin is a fish that doesn’t fly. This pour can’t test for a leak.' }],
+                tries: [
+                  { t: 'Sal can’t fly, still a fish', people: { Sal: ['fish'] }, why: 'Won’t pour: premise 1 is false here. A fish that can’t fly breaks “All fish can fly.”' },
+                  { t: 'Sal can’t fly, not a fish', people: { Sal: [] }, why: 'Won’t pour: premise 2 is false here. Then Sal isn’t a fish.' }],
+                seal: 'To leak, Sal would have to be a fish that can’t fly while every fish flies. Every way to try it breaks a premise: sealed. Valid. In the real world premise 1 is false, so it isn’t sound.' },
+              { premises: ['Some cats are black.', 'Tom is a cat.'], conclusion: 'Tom is black.', terms: ['cat', 'black'], badges: { cat: 'cat', black: 'black' },
+                f: { p: [{ some: ['cat', 'black'] }, { is: ['Tom', 'cat'] }], c: { is: ['Tom', 'black'] } },
+                tray: [
+                  { id: 'tomblack', t: 'One black cat', people: { Tom: ['cat', 'black'] }, why: 'Holds: Tom is a black cat, so both premises and the conclusion are true here. That shows nothing about other situations.' },
+                  { id: 'kit', t: 'Two cats', people: { Tom: ['cat'], Kit: ['cat', 'black'] }, why: 'Leaks: both premises are true here (Kit is a black cat, and Tom is a cat), but Tom isn’t black. Premises true, conclusion false: the argument is invalid.' },
+                  { id: 'grey', t: 'One grey cat', people: { Tom: ['cat'] }, why: 'Won’t pour: premise 1 is false here. With no black cat, “Some cats are black” fails. This pour can’t test for a leak.' }] }] },
+          { kind: 'cistern', guided: true, title: 'Dragon and Swimmer', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+            t: 'Your turn, with help. Pour situations into each vessel, then call it.',
+            say: 'Pretend the premises are true, even if they sound silly. Then hunt for a way the conclusion could still be false.',
+            lesson: 'Dragons don’t exist, but that’s about the facts. The steps still hold. And a vessel can leak even when its conclusion sounds true.',
+            vessels: [
+              { premises: ['All dragons are green.', 'Ember is a dragon.'], conclusion: 'Ember is green.', terms: ['dragon', 'green'], badges: { dragon: 'dragon', green: 'green' },
+                f: { p: [{ all: ['dragon', 'green'] }, { is: ['Ember', 'dragon'] }], c: { is: ['Ember', 'green'] } },
+                tray: [
+                  { id: 'green', t: 'A green dragon', people: { Ember: ['dragon', 'green'] }, why: 'Holds: Ember is a green dragon, so both premises and the conclusion are true here.' },
+                  { id: 'moss', t: 'Ember and Moss', people: { Ember: ['dragon'], Moss: ['green'] }, why: 'Won’t pour: premise 1 is false here. Ember is a dragon that isn’t green. This pour can’t test for a leak.' },
+                  { id: 'lizard', t: 'Ember the lizard', people: { Ember: ['green'] }, why: 'Won’t pour: premise 2 is false here. Ember isn’t a dragon. This pour can’t test for a leak.' }],
+                tries: [
+                  { t: 'Ember not green, still a dragon', people: { Ember: ['dragon'] }, why: 'Won’t pour: premise 1 is false here. A dragon that isn’t green breaks “All dragons are green.”' },
+                  { t: 'Ember not green, not a dragon', people: { Ember: [] }, why: 'Won’t pour: premise 2 is false here. Then Ember isn’t a dragon.' }],
+                seal: 'A leak needs Ember to be a dragon that isn’t green while every dragon is green. Every way to try it breaks a premise: sealed. Valid, even though dragons don’t exist.' },
+              { premises: ['All sailors can swim.', 'Mara can swim.'], conclusion: 'Mara is a sailor.', terms: ['sailor', 'swimmer'], badges: { sailor: 'sailor', swimmer: 'can swim' },
+                f: { p: [{ all: ['sailor', 'swimmer'] }, { is: ['Mara', 'swimmer'] }], c: { is: ['Mara', 'sailor'] } },
+                tray: [
+                  { id: 'both', t: 'Mara the sailor', people: { Mara: ['sailor', 'swimmer'] }, why: 'Holds: Mara is a sailor who swims, so both premises and the conclusion are true here.' },
+                  { id: 'jory', t: 'Mara and Jory', people: { Mara: ['swimmer'], Jory: ['sailor', 'swimmer'] }, why: 'Leaks: every sailor (Jory) swims and Mara swims, so both premises are true, but Mara isn’t a sailor. Premises true, conclusion false: the argument is invalid.' },
+                  { id: 'sinks', t: 'A sailor who sinks', people: { Mara: ['sailor'] }, why: 'Won’t pour: premise 1 is false here. Mara is a sailor who can’t swim. This pour can’t test for a leak.' }] }] },
+          { kind: 'cistern', title: 'Three Vessels', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+            t: 'Practise. Three vessels.',
+            say: 'Three vessels. One of them is sealed, and its premises are true as well.',
+            lesson: 'Sound means valid, with true premises. Only then must the conclusion be true.',
+            vessels: [
+              { premises: ['No fish are birds.', 'All salmon are fish.'], conclusion: 'No salmon are birds.', terms: ['fish', 'bird', 'salmon'], badges: { fish: 'fish', bird: 'bird', salmon: 'salmon' }, sound: true,
+                f: { p: [{ no: ['fish', 'bird'] }, { all: ['salmon', 'fish'] }], c: { no: ['salmon', 'bird'] } },
+                tray: [
+                  { id: 'river', t: 'A river and a gull', people: { Sal: ['salmon', 'fish'], Gil: ['bird'] }, why: 'Holds: no fish is a bird and every salmon is a fish, and no salmon is a bird here.' },
+                  { id: 'odd', t: 'A feathered fish', people: { Sal: ['salmon', 'fish', 'bird'] }, why: 'Won’t pour: premise 1 is false here. Sal is a fish that is also a bird. This pour can’t test for a leak.' },
+                  { id: 'gullmon', t: 'A salmon-bird', people: { Sal: ['salmon', 'bird'] }, why: 'Won’t pour: premise 2 is false here. Sal is a salmon that isn’t a fish. This pour can’t test for a leak.' }],
+                tries: [
+                  { t: 'A salmon-bird that’s a fish', people: { Sal: ['salmon', 'bird', 'fish'] }, why: 'Won’t pour: premise 1 is false here. Then a fish is a bird.' },
+                  { t: 'A salmon-bird that isn’t a fish', people: { Sal: ['salmon', 'bird'] }, why: 'Won’t pour: premise 2 is false here. Then a salmon isn’t a fish.' }],
+                seal: 'A leak needs a salmon that is a bird. But every salmon is a fish, and no fish is a bird. Every way to try it breaks a premise: sealed. Valid, and its premises are true as well: sound.' },
+              { premises: ['Some students are musicians.', 'Some musicians are sailors.'], conclusion: 'Some students are sailors.', terms: ['student', 'musician', 'sailor'], badges: { student: 'student', musician: 'musician', sailor: 'sailor' },
+                f: { p: [{ some: ['student', 'musician'] }, { some: ['musician', 'sailor'] }], c: { some: ['student', 'sailor'] } },
+                tray: [
+                  { id: 'ana', t: 'Ana does it all', people: { Ana: ['student', 'musician', 'sailor'] }, why: 'Holds: Ana is a student, a musician and a sailor, so both premises and the conclusion are true here.' },
+                  { id: 'two', t: 'Ana and Bo', people: { Ana: ['student', 'musician'], Bo: ['musician', 'sailor'] }, why: 'Leaks: a student plays (Ana) and a musician sails (Bo), so both premises are true, but no student is a sailor. Premises true, conclusion false: the argument is invalid.' },
+                  { id: 'quiet', t: 'A quiet student', people: { Ana: ['student'], Bo: ['musician', 'sailor'] }, why: 'Won’t pour: premise 1 is false here. No student is a musician. This pour can’t test for a leak.' }] },
+              { premises: ['All squares have four sides.', 'Tile has four sides.'], conclusion: 'Tile is a square.', terms: ['square', 'foursided'], badges: { square: 'square', foursided: 'four sides' },
+                f: { p: [{ all: ['square', 'foursided'] }, { is: ['Tile', 'foursided'] }], c: { is: ['Tile', 'square'] } },
+                tray: [
+                  { id: 'sq', t: 'A square tile', people: { Tile: ['square', 'foursided'] }, why: 'Holds: Tile is a square with four sides, so both premises and the conclusion are true here.' },
+                  { id: 'odd', t: 'A three-sided square', people: { Tile: ['square'] }, why: 'Won’t pour: premise 1 is false here. Tile is a square without four sides. This pour can’t test for a leak.' },
+                  { id: 'rect', t: 'Tile and Dot', people: { Tile: ['foursided'], Dot: ['square', 'foursided'] }, why: 'Leaks: every square (Dot) has four sides and so does Tile, so both premises are true, but Tile, a long rectangle, isn’t a square. Premises true, conclusion false: the argument is invalid.' }] }] },
+          { kind: 'cistern', apply: true, title: 'The Poets', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+            t: 'A new one, on your own.',
+            say: 'Last vessel. Test it, and call it.',
+            lesson: 'To show an argument invalid, find one situation where every premise is true and the conclusion is false. To call it valid, every way to make the conclusion false must break a premise.',
+            vessels: [
+              { premises: ['All poets are dreamers.', 'Some dreamers are sailors.'], conclusion: 'Some poets are sailors.', terms: ['poet', 'dreamer', 'sailor'], badges: { poet: 'poet', dreamer: 'dreamer', sailor: 'sailor' },
+                f: { p: [{ all: ['poet', 'dreamer'] }, { some: ['dreamer', 'sailor'] }], c: { some: ['poet', 'sailor'] } },
+                tray: [
+                  { id: 'ada', t: 'Ada alone', people: { Ada: ['poet', 'dreamer', 'sailor'] }, why: 'Holds: Ada is a poet, a dreamer and a sailor, so both premises and the conclusion are true here.' },
+                  { id: 'adabo', t: 'Ada and Bo', people: { Ada: ['poet', 'dreamer'], Bo: ['dreamer', 'sailor'] }, why: 'Leaks: every poet (Ada) dreams and a dreamer (Bo) sails, so both premises are true, but no poet is a sailor. Premises true, conclusion false: the argument is invalid.' },
+                  { id: 'wake', t: 'A wide-awake poet', people: { Ada: ['poet'], Bo: ['dreamer', 'sailor'] }, why: 'Won’t pour: premise 1 is false here. Ada is a poet who isn’t a dreamer. This pour can’t test for a leak.' }] }] },
         ] },
     ],
   },

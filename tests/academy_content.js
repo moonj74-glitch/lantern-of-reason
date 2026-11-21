@@ -75,7 +75,7 @@ function check(A) {
     const at = (i) => wid + '/' + b.id + ' step ' + (i + 1);
     if (!ACADEMY.SKILLS[b.skill]) fail('bench ' + b.id + ' unknown skill');
     if (!cardIds.includes(b.card)) fail('bench ' + b.id + ' unknown card');
-    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !((k0 === 'bridge' || k0 === 'arch') && b.steps[0].demo)) fail(at(0) + ' must show (SHOW comes first)');
+    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !((k0 === 'bridge' || k0 === 'arch' || k0 === 'cistern') && b.steps[0].demo)) fail(at(0) + ' must show (SHOW comes first)');
     if (!b.steps[b.steps.length - 1].apply) fail(wid + '/' + b.id + ': last step must be applied on your own');
     if (!b.steps.some((s) => s.guided)) fail(wid + '/' + b.id + ': needs a guided step');
     if (b.steps.some((s, i) => s.apply && i !== b.steps.length - 1)) fail(wid + '/' + b.id + ': only the last step is "on your own"');
@@ -91,6 +91,8 @@ function check(A) {
       // a bridge: the three things a traveller can do, saying what it will do first, and the three ways to rebuild
       if (st.kind === 'bridge') return st.cases.map((c) => ACL.fate(st.claim, c.v)).concat(['predict'], st.repairs.map((r) => 'rebuild-' + r.q));
       if (st.kind === 'valid') return st.items.map((it) => (LOGIC.valid(it.terms, it.f.p, it.f.c) ? 'valid' : 'invalid'));
+      // a cistern: the three things a pour can do, saying what it will do first, and the two verdicts
+      if (st.kind === 'cistern') return st.vessels.flatMap((v) => v.tray.map((s) => ACL.pour(v, s.people).fate).concat([ACL.sealed(v) ? 'sealed' : 'leaky'])).concat(['predict']);
       if (st.kind === 'world') return ['invalid'].concat(st.options.map((o) => ACL.breaksArgument(st.terms, st.f.p, st.f.c, o.people) ? 'breaks' : !st.f.p.every((q) => LOGIC.holds(q, ACL.world(st.terms, o.people), st.terms)) ? 'premise-false' : 'conclusion-true'));
       if (st.kind === 'demo' || st.kind === 'grid') { const pz = st.puzzle === 'same' ? prevPz : st.puzzle; return pz ? [...new Set(pz.clues.map((c) => Object.keys(c).find((k) => k !== 't')))] : []; }
       return [];
@@ -174,6 +176,52 @@ function check(A) {
         if (R.honest && !/^At least one /.test(R.honest.t)) fail(at(i) + ': the honest claim says only that at least one case goes against the old claim');
         if (s.demo) { const d = s.cases.find((c) => c.id === s.demo.send); if (!d || ACL.fate(s.claim, d.v) !== 'fits') fail(at(i) + ': the demonstrated traveller must be one that fits (the demonstration must not give the counterexample away)'); if (s.demo.repair !== 'same' || !s.demo.say || !s.demo.resay) fail(at(i) + ': the demonstration rebuilds on the same claim, and says what it is doing'); }
         else if (i === 0) fail(at(i) + ': the first bridge demonstrates one move of each kind');
+      }
+      if (s.kind === 'cistern') {
+        // v0.8.2 the Cistern: every pour is computed (ACL.pour); every word written for a pour must say what it does
+        if (!s.title || !s.say || !s.lesson || !s.t || !(s.ask && s.ask.length === 2)) fail(at(i) + ': a cistern needs a title, what Mira says, a task, two questions and a lesson');
+        if (!(s.vessels && s.vessels.length)) { fail(at(i) + ': no vessels'); return; }
+        const verdictOf = (why) => (/^Won’t pour: premise (\d) is false here\./.exec(why) || [])[1] ? 'nopour' : /^Holds: /.test(why) ? 'holds' : /^Leaks: /.test(why) ? 'leak' : null;
+        s.vessels.forEach((v, vi) => {
+          const av = at(i) + ' vessel ' + (vi + 1) + ' (' + v.conclusion + ')';
+          if (v.premises.length !== v.f.p.length) fail(av + ': premises and formal premises differ in number');
+          for (const t of v.terms) if (!v.badges || !v.badges[t]) fail(av + ': term ' + t + ' has no badge label');
+          const consts = LOGIC.consts(v.f.p.concat([v.f.c])), sealed = ACL.sealed(v);
+          const check = (sit, kind) => {
+            const as = av + ' ' + kind + ' “' + sit.t + '”', r = ACL.pour(v, sit.people);
+            for (const c of consts) if (!sit.people[c]) fail(as + ': ' + c + ' must be in every situation');
+            for (const [, ts] of Object.entries(sit.people)) for (const t of ts) if (!v.terms.includes(t)) fail(as + ': unknown badge ' + t);
+            const said = verdictOf(sit.why || '');
+            if (!said) fail(as + ': feedback must start “Won’t pour: premise N is false here.”, “Holds:” or “Leaks:”');
+            else if (said !== r.fate) fail(as + ': feedback says ' + said + ' but the pour ' + r.fate);
+            else if (r.fate === 'nopour' && +/premise (\d)/.exec(sit.why)[1] !== r.premise + 1) fail(as + ': feedback names premise ' + /premise (\d)/.exec(sit.why)[1] + ' but the first false premise is ' + (r.premise + 1));
+            if (r.fate === 'leak' && !/invalid\.$/.test(sit.why.trim())) fail(as + ': a leak’s feedback ends by saying the argument is invalid');
+            // a pour that tests the argument must not lean on an empty group: every "all"/"no" premise has someone it is about
+            if (r.fate !== 'nopour') for (const p of v.f.p) { const subj = (p.all || p.no || [])[0]; if (subj && !Object.values(sit.people).some((ts) => ts.includes(subj))) fail(as + ': “' + v.premises[v.f.p.indexOf(p)] + '” is true here only because there is no ' + subj); }
+            return r;
+          };
+          const fates = v.tray.map((sit) => check(sit, 'situation').fate);
+          if (new Set(v.tray.map((x) => x.id)).size !== v.tray.length) fail(av + ': duplicate situation ids');
+          if (!fates.includes('holds') || !fates.includes('nopour')) fail(av + ': the tray needs a situation that holds and one that won’t pour');
+          if (sealed) {
+            if (fates.includes('leak')) fail(av + ': a valid argument has a leaking situation (the evaluator disagrees)');
+            if (!(v.tries && v.tries.length >= 2)) fail(av + ': a sealed vessel needs Mira’s tries at making it leak');
+            for (const tr of v.tries || []) { const r = check(tr, 'try'); if (r.fate !== 'nopour') fail(av + ' try “' + tr.t + '”: a try must break a premise'); if (LOGIC.holds(v.f.c, ACL.world(v.terms, tr.people), v.terms)) fail(av + ' try “' + tr.t + '”: a try must make the conclusion false'); }
+            if (!v.seal || !/sealed\. Valid/.test(v.seal)) fail(av + ': the seal explanation says “sealed. Valid”');
+            if (v.unsound && !/isn’t sound/.test(v.seal || '')) fail(av + ': an unsound vessel’s seal says it isn’t sound');
+            if (v.sound && !/: sound\.$/.test(v.seal || '')) fail(av + ': a sound vessel’s seal ends “: sound.”');
+          } else {
+            if (fates.filter((f) => f === 'leak').length !== 1) fail(av + ': an invalid argument needs exactly one leaking situation in its tray (found ' + fates.filter((f) => f === 'leak').length + ')');
+            if (v.tries || v.seal || v.sound || v.unsound) fail(av + ': an invalid argument can’t be sealed or sound');
+          }
+        });
+        if (s.demo) {
+          const v0 = s.vessels[0], f = s.demo.pour.map((id) => { const x = v0.tray.find((y) => y.id === id); return x ? ACL.pour(v0, x.people).fate : 'missing'; });
+          if (!ACL.sealed(v0)) fail(at(i) + ': the demonstration is on a sealed vessel (it must not give a leak away)');
+          if (f.join() !== 'nopour,holds') fail(at(i) + ': the demonstration pours one that won’t pour, then one that holds (found ' + f.join() + ')');
+          if (!s.demo.say || !s.demo.resay || !s.demo.sealSay) fail(at(i) + ': the demonstration says what it is doing');
+          if (s.vessels.every((v) => ACL.sealed(v))) fail(at(i) + ': after the demonstration, the player finds a leak');
+        } else if (i === 0) fail(at(i) + ': the first cistern demonstrates one move of each kind');
       }
       if (s.kind === 'valid') for (const it of s.items) {
         const v = LOGIC.valid(it.terms, it.f.p, it.f.c);
@@ -280,8 +328,13 @@ if (process.argv.includes('--mutate')) {
     ['an "opposite" claim that is really the same claim', (A) => { const st = W(A).argument.benches[1].steps[0]; st.repairs[1].t = st.claim.t; }],
     ['a demonstration that gives the counterexample away', (A) => { W(A).argument.benches[1].steps[0].demo.send = 'penguin'; }],
     ['a traveller outside the claim that is let onto the bridge', (A) => { W(A).argument.benches[1].steps[3].cases[0].v = { docks: true, reads: true }; }],
-    ['validity feedback that says Valid about an invalid argument', (A) => { const it = W(A).argument.benches[3].steps[1].items[1]; it.why = it.why.replace('Invalid', 'Valid'); }],
-    ['a valid argument offered as the invalid one', (A) => { const s = W(A).argument.benches[3].steps[3]; s.f.c = { some: ['dreamer', 'sailor'] }; }],
+    // v0.8.2: the validity bench became the Cistern; these two replace the worksheet's two mutations (same mistakes, new data)
+    ['a pour whose feedback says it holds when it leaks', (A) => { const t = W(A).argument.benches[3].steps[1].vessels[1].tray; t[1].why = t[0].why; }],
+    ['a valid argument offered as one that leaks', (A) => { W(A).argument.benches[3].steps[3].vessels[0].f.c = { some: ['dreamer', 'sailor'] }; }],
+    ['a won’t-pour that names the wrong premise', (A) => { const x = W(A).argument.benches[3].steps[1].vessels[0].tray[2]; x.why = x.why.replace('premise 2', 'premise 1'); }],
+    ['a leak that leans on an empty group (no poets at all)', (A) => { W(A).argument.benches[3].steps[3].vessels[0].tray[1].people = { Bo: ['dreamer', 'sailor'] }; }],
+    ['a seal try that leaves the conclusion true', (A) => { W(A).argument.benches[3].steps[1].vessels[0].tries[1].people = { Ember: ['green'] }; }],
+    ['a demonstration that pours only situations that hold', (A) => { W(A).argument.benches[3].steps[0].demo.pour = ['pretend', 'pretend']; }],
     ['a puzzle with a clue removed (two solutions)', (A) => { W(A).deduction.benches[0].steps[3].puzzle.clues.pop(); }],
     ['a demo narration that disagrees with the grid', (A) => { W(A).deduction.benches[0].steps[0].expect[1] = { Ana: [1] }; }],
     ['two rewarded strawman replies', (A) => { W(A).argument.benches[2].steps[1].options.forEach((o) => { o.ok = true; }); }],

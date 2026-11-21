@@ -137,6 +137,14 @@ def run_bench(r, wid, bi, checks):
         checks.append((f'{bench["id"]}: finishing the bench shows its card', bool(card)))
         press(r, '#wsBack'); r.page.wait_for_timeout(150)
         return
+    if bench['steps'][0]['kind'] == 'cistern':   # v0.8.2: the Cistern (thoroughly in tests/cistern.py); here every remaining vessel the short way
+        r.page.wait_for_timeout(300); opened = bool(ci(r))
+        ok = ci_quick(r, lambda sel: press(r, sel))
+        checks.append((f'{bench["id"]}: the bench opens the Cistern, and every remaining vessel can be shown leaky or sealed', opened and ok))
+        card = r.js("() => { const c = document.querySelector('#modalBody .accard.big b'); return c && c.textContent; }")
+        checks.append((f'{bench["id"]}: finishing the bench shows its card', bool(card)))
+        press(r, '#wsBack'); r.page.wait_for_timeout(150)
+        return
     if bench['steps'][0]['kind'] == 'bridge':   # v0.8.0: played at Hob's bridge (thoroughly in tests/bridge.py); here the short way, started from the Workshop
         r.page.wait_for_timeout(300); opened = bool(br(r))
         ok = br_quick(r, lambda sel: press(r, sel))
