@@ -588,6 +588,32 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 @supports not (inset: 0) { .civerdict > * + * { margin-left: 8px; } }
 @supports not (inset: 0) { .citray > * + * { margin-top: 6px; } .ciarg p > * + * { margin-left: 8px; } }
 
+/* ---------- v0.8.5: the Symbolic Logic Forge (the conditionals bench, played as a toy); it shares the cistern's panel styles ---------- */
+.thwrap.thc .fgstage { border-color: #6e3a22; }
+.fgarg .cinum { min-width: 34px; }
+.fgsym { flex: none; margin-left: auto; padding-left: 8px; font-family: var(--sans); font-weight: 800; color: var(--gold); white-space: nowrap; }
+.fgp .fgsym { display: block; margin: 2px 0 0; padding: 0; }
+.fglegend { margin: 0 2px !important; font-size: 14px; color: var(--ink2); line-height: 1.35; } .fglegend b { color: var(--gold); }
+.fgrack { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; text-align: center; }
+.fgrack th, .fgrack td { border: 1px solid #4a3a2a; padding: 2px 1px; height: 32px; overflow-wrap: anywhere; }
+.fgrack thead th { background: #2c231a; color: var(--gold); font-weight: 800; font-size: 13px; overflow-wrap: normal; }
+.fgrack thead th:first-child { width: 4.3em; } .fgrack tbody th { color: var(--ink2); font-weight: 600; white-space: nowrap; }
+.fgwrap .thtask:empty { display: none; }
+.thwrap.thc #fgBtns.only-leave { display: none; }
+.fgrack tr.now td, .fgrack tr.now th { box-shadow: inset 0 2px 0 var(--teal), inset 0 -2px 0 var(--teal); }
+.fgrack .c-lit { background: #6b5520; color: #ffe9a8; font-weight: 700; } .fgrack .c-dark { background: #1d1814; color: #a2978a; }
+.fgrack .c-holds { background: #24382a; color: #b4e6bb; font-weight: 700; } .fgrack .c-snaps { background: #4a1e18; color: #ffb4a8; font-weight: 800; }
+.fgrack .c-breaks { background: #8a2a1e; color: #fff; font-weight: 800; } .fgrack .c-notest { color: #a2978a; font-style: italic; }
+.fgtest { width: 100%; min-height: 32px; padding: 0 2px; white-space: nowrap; border-radius: 7px; border: 2px solid #8a6a3a; background: #3a2d1f; color: var(--ink); font-size: 13px; font-weight: 700; }
+.fgtest:disabled { border-color: var(--line); background: none; color: var(--ink2); font-weight: 400; }
+.fgpreds.n2 { grid-template-columns: 1fr 1fr; } .fgpreds.long { grid-template-columns: 1fr; }
+.fgpreds.long .fgp { min-height: 48px; text-align: left; padding: 6px 10px; }
+.fgp[data-p="holds"], .fgp[data-p="same"] { border-top: 5px solid #4f9a5f; } .fgp[data-p="snaps"], .fgp[data-p="differ"] { border-top: 5px solid #c0392b; }
+.brwork.fgdone .fgpred, .brwork.fgdone .fglegend { display: none; }
+.fgwrap.tight .fgrack th, .fgwrap.tight .fgrack td { height: 30px; padding: 1px; } .fgwrap.tight .fgrack thead th { height: 24px; font-size: 12px; letter-spacing: -0.02em; } .fgwrap.tight .fgtest { min-height: 30px; }
+.fgwrap.tight .fgpred { padding: 6px 8px 8px; } .fgwrap.tight .fgp { min-height: 46px; }
+.fgwrap.norack .fgrack { display: none; }
+
 /* ---------- v0.8.4: the Seating Bench (the Deduction Hall's stage and clue lamps) ---------- */
 /* the canvas is positioned out of the flow: its pixel size must never widen the panel (that fed back every frame) */
 .dhstage { position: relative; width: 100%; height: 132px; height: clamp(112px, 20vh, 170px); margin: 0 0 8px; border: 2px solid #4a5a44; border-radius: 12px; overflow: hidden; }
@@ -659,7 +685,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.8.4</p>
+      <p class="tfoot">Prototype v0.8.5</p>
     </div>
   </section>
 
@@ -5455,6 +5481,8 @@ MODS[8] = M8;
    by LOGIC.holds, counterexample cases by the claim's own test, seating puzzles by trying every arrangement. */
 
 /* ---------- exact helpers (tests/academy_content.js checks every authored answer against these) ---------- */
+/* sentences for PROP (content.js): a letter, "not", and "if... then" (a letter may be given as a plain string) */
+const FV = (a) => ({ v: a }), FF = (x) => (typeof x === 'string' ? FV(x) : x), FN = (x) => ({ not: FF(x) }), FI = (a, b) => ({ if: [FF(a), FF(b)] });
 const ACL = {
   /* a case is a counterexample to "every X is Y" exactly when it is an X and is not a Y */
   isCounter(claim, v) { return !!claim.if(v) && !claim.then(v); },
@@ -5516,6 +5544,20 @@ const ACL = {
     if (seats.some((s) => !(s >= 1 && s <= n)) || new Set(seats).size !== n) return false;
     return pz.clues.every((c) => ACL.seatOk(c, pos, n));
   },
+  /* the Symbolic Logic Forge (v0.8.5). The rack: every row of a truth table, in the usual order (for P, Q: TT, TF, FT, FF) */
+  rack(atoms) { const n = atoms.length, out = []; for (let m = 0; m < (1 << n); m++) { const e = {}; atoms.forEach((a, i) => { e[a] = !(m & (1 << (n - 1 - i))); }); out.push(e); } return out; },
+  /* "A only if B" says: if A, then B */
+  means(s) { return FI(s.only[0], s.only[1]); },
+  /* a chain (an argument) breaks in a row where every premise is true and the conclusion is false */
+  breaks(ch, e) { return ch.p.every((x) => PROP.val(x.f, e)) && !PROP.val(ch.c.f, e); },
+  breakRows(ch) { return ACL.rack(ch.atoms).map((e, r) => (ACL.breaks(ch, e) ? r : -1)).filter((r) => r >= 0); },
+  chainHolds(ch) { return PROP.valid(ch.atoms, ch.p.map((x) => x.f), ch.c.f); },
+  /* two links snap in exactly the same rows */
+  same(atoms, a, b) { return ACL.rack(atoms).every((e) => PROP.val(a, e) === PROP.val(b, e)); },
+  /* is x needed for y, enough for y, both or neither, given what a sentence means */
+  need(atoms, means, x, y) { const needed = PROP.valid(atoms, [means], FI(y, x)), enough = PROP.valid(atoms, [means], FI(x, y)); return needed && enough ? 'both' : needed ? 'needed' : enough ? 'enough' : 'neither'; },
+  /* a sentence in letters: B, ¬B, B → D */
+  sym(F) { return F.v ? F.v : F.not ? '¬' + ACL.sym(F.not) : F.if ? ACL.sym(F.if[0]) + ' → ' + ACL.sym(F.if[1]) : '?'; },
 };
 
 Object.assign(SPEAKERS, {
@@ -5524,12 +5566,13 @@ Object.assign(SPEAKERS, {
   mira: { n: 'Mira', c: '#e0a3c8' },
   imani: { n: 'Imani', c: '#a6d98f' },
   hob: { n: 'Hob', c: '#e0b070' },
+  petra: { n: 'Petra', c: '#f0a070' },
 });
 
 /* the imagined Socrates scene and the Academy's people. The scene's words are ours; the plaque says what is documented. */
 Object.assign(NODES, {
   'ac.start': { sp: 'oren', t: 'So this is the Academy, or what we’re making of it. Students used to come here just to argue for the fun of it. Look around: there’s an old man in Socrates’ Square who won’t stop asking people questions.', next: 'ac.start.2' },
-  'ac.start.2': { sp: 'oren', t: 'The Argument Workshop and the Deduction Hall are open. The rest is still being built. If you ever want the story of Lowmarket and the wells, the Adventure Gate is south of the fountain.', end: true },
+  'ac.start.2': { sp: 'oren', t: 'The Argument Workshop, the Deduction Hall and Petra’s Forge are open. The rest is still being built. If you ever want the story of Lowmarket and the wells, the Adventure Gate is south of the fountain.', end: true },
 
   'ac.soc.0': { sp: 'narr', t: 'An imagined conversation, in the spirit of Plato’s dialogues. The words here are ours, not Plato’s. A barefoot old man is questioning a young guard, who has just declared: “Courage is never retreating. A brave guard holds the line. Always.”', next: 'ac.soc.1' },
   'ac.soc.1': { sp: 'socrates', t: 'Ah, a student. Help us test Dion’s claim. Which of these would trouble it?',
@@ -5582,7 +5625,7 @@ Object.assign(NODES, {
 
   'ac.mira': { sp: 'mira', t: () => G.acDone('argument') ? 'You’ve been through every bench in the Workshop. Come back whenever you want to practise again.' : 'Welcome! The Workshop’s through that door. We take arguments apart, find what holds them up, and test them.', end: true },
   'ac.imani': { sp: 'imani', t: () => G.acDone('deduction') ? 'You solved the hall’s bench puzzle on your own. I’ll have harder ones when the next wing opens.' : 'The Deduction Hall is a place for patient people. No guessing: every seat you fill, you can prove.', end: true },
-  'ac.forge': { sp: 'narr', t: 'THE SYMBOLIC LOGIC FORGE. Opening later: propositions, truth tables, conditionals and proofs. Scaffolding still covers the door.', end: true },
+  'ac.petra': { sp: 'petra', t: () => G.acDone('forge') ? 'You’ve pulled every chain on my rack. Come back whenever you want to test an “if” again.' : 'This is the Symbolic Logic Forge. I forge “if”s, and then I try to break them. The door’s right there.', end: true },
   'ac.lab': { sp: 'narr', t: 'THE EVIDENCE LABORATORY. Opening later: causes and correlations, samples, chances, fair tests and sources. The windows are still papered over.', end: true },
   'ac.garden': { sp: 'narr', t: 'THE PARADOX GARDEN. Opening later: puzzles about knowledge, identity, minds and right and wrong. Just inside the hedge, someone has left a little heap of sand.', end: true },
   'ac.board': { sp: 'narr', t: 'The Academy notice board. A map of the grounds is pinned to it.', fx: () => G.acMap(), end: true },
@@ -5629,6 +5672,7 @@ const ACADEMY = {
     studentA: { robe: '#d7a440', trim: '#f6e2a6', skin: '#e0b090', hair: '#a3542a' },
     studentB: { robe: '#6b4a8f', trim: '#d0b4ee', skin: '#9c6a4c', hair: '#3b2a1c' },
     hob: { robe: '#8a5a2c', trim: '#e6c27a', skin: '#d6a47e', hair: '#7a4a22', apron: '#5b6b3a' },
+    petra: { robe: '#7a3f2c', trim: '#f0a070', skin: '#b07a56', hair: '#2a1a12', apron: '#3a3430' },
   },
   ents: [
     { id: 'socrates', map: 'academy', x: 4, y: 11, kind: 'npc', name: 'Socrates', look: 'socrates', act: () => !G.acHas('socrates') ? 'ac.soc.0' : G.acFlag('socfriend') ? 'ac.soc.more' : 'ac.sf.0' },
@@ -5639,7 +5683,8 @@ const ACADEMY = {
     { id: 'argdoor', map: 'academy', x: 6, y: 6, kind: 'portal', solid: false, enter: true, name: 'Argument Workshop', act: () => { G.acWorkshop('argument'); return null; } },
     { id: 'imani', map: 'academy', x: 21, y: 7, kind: 'npc', name: 'Imani', look: 'imani', act: () => 'ac.imani' },
     { id: 'dedoor', map: 'academy', x: 23, y: 6, kind: 'portal', solid: false, enter: true, name: 'Deduction Hall', act: () => { G.acWorkshop('deduction'); return null; } },
-    { id: 'forge', map: 'academy', label: 'FORGE', x: 26, y: 13, kind: 'sign', name: 'The Logic Forge (opening later)', act: () => 'ac.forge' },
+    { id: 'forgedoor', map: 'academy', x: 26, y: 13, kind: 'portal', solid: false, enter: true, name: 'Symbolic Logic Forge', act: () => { G.acWorkshop('forge'); return null; } },
+    { id: 'petra', map: 'academy', x: 28, y: 14, kind: 'npc', name: 'Petra, the smith', look: 'petra', act: () => 'ac.petra' },
     { id: 'lab', map: 'academy', label: 'LAB', x: 26, y: 19, kind: 'sign', name: 'The Evidence Laboratory (opening later)', act: () => 'ac.lab' },
     { id: 'garden', map: 'academy', label: 'GARDEN', x: 5, y: 15, kind: 'sign', name: 'The Paradox Garden (opening later)', act: () => 'ac.garden' },
     { id: 'board', map: 'academy', x: 11, y: 8, kind: 'notice', name: 'Notice board and map', act: () => 'ac.board' },
@@ -5674,7 +5719,7 @@ const ACADEMY = {
       { x: 3, y: 2, w: 7, h: 4, kind: 'books', label: 'ARGUMENT WORKSHOP' },
       { x: 12, y: 2, w: 6, h: 4, kind: 'theatre', label: 'STRAWMAN THEATRE' },
       { x: 20, y: 2, w: 7, h: 4, kind: 'court', label: 'DEDUCTION HALL' },
-      { x: 24, y: 9, w: 5, h: 4, kind: 'station', label: 'LOGIC FORGE' },
+      { x: 24, y: 9, w: 5, h: 4, kind: 'forge', label: 'LOGIC FORGE' },
       { x: 24, y: 15, w: 5, h: 4, kind: 'healer', label: 'EVIDENCE LAB' },
     ];
     MAPS.academy = { id: 'academy', name: 'Lantern Academy', W, H, g, B, dark: false };
@@ -5690,6 +5735,7 @@ const ACADEMY = {
     if (!G.acDone('argument')) return pointTo('argdoor', 'Mira’s Argument Workshop is the building in the north-west corner. Go in through the door.');
     if (!G.acDone('theatre')) return pointTo('theatredoor', 'There’s a little theatre between the Workshop and the Hall. Two actors keep getting each other’s arguments wrong. Go and see.');
     if (!G.acDone('deduction')) return pointTo('dedoor', 'Imani’s Deduction Hall is the building in the north-east corner, with the pillars.');
+    if (!G.acDone('forge')) return pointTo('forgedoor', 'Petra’s Symbolic Logic Forge is east of the square, with the smoking chimney. She tests “if”s by trying to break them.');
     if (!G.acHas('liar')) return 'You’ve done everything that’s open. People say something is written by the Paradox Garden that you can only see with the lantern up.';
     if (!G.acHas('heap')) return pointTo('sandheap', 'Someone left a heap of sand inside the Paradox Garden’s hedge. I wonder what they were counting.');
     if (!G.acHas('converse')) return pointTo('cat', 'Imani’s cat sits by the Deduction Hall wall. It always looks as if it knows something about that wall.');
@@ -5705,7 +5751,7 @@ const ACADEMY = {
     validity: { name: 'Valid is not the same as true', where: 'Argument Workshop' },
     deduction: { name: 'Step-by-step deduction', where: 'Deduction Hall' },
     /* later skills, so adventures can name them now; their areas are not built yet */
-    conditionals: { name: 'Conditionals and truth tables', where: 'Symbolic Logic Forge (opening later)', later: true },
+    conditionals: { name: 'Conditionals and truth tables', where: 'Symbolic Logic Forge' },
     causation: { name: 'Cause and correlation', where: 'Evidence Laboratory (opening later)', later: true },
     sampling: { name: 'Fair samples', where: 'Evidence Laboratory (opening later)', later: true },
     sources: { name: 'Weighing sources', where: 'Evidence Laboratory (opening later)', later: true },
@@ -5744,6 +5790,9 @@ const ACADEMY = {
     { id: 'deduction', name: 'Deduction', kind: 'Tool', how: 'Solve the Deduction Hall’s last puzzle on your own.',
       text: 'Reasoning from fixed facts, one step at a time, ruling out what cannot be true until only what must be true is left.',
       tool: 'Write down what’s fixed first. Rule things out. Combine two clues when one alone isn’t enough.' },
+    { id: 'ifthen', name: 'If… then', kind: 'Tool', how: 'Finish Petra’s bench in the Symbolic Logic Forge.',
+      text: '“If P, then Q” is broken only when P happens and Q doesn’t. “Only if” names what is needed, not what is enough. Q happening doesn’t show that P did; no P doesn’t show no Q. “If P then Q” says the same as “if not Q, then not P.”',
+      tool: 'To test an “if,” look for the one row that breaks it: P true and Q false. “A only if B” means “if A, then B.”' },
     { id: 'heap', name: 'The Heap', kind: 'Paradox', hidden: true, how: 'Somewhere in the Academy, only by lantern light.',
       text: 'A puzzle ancient Greek philosophers already argued about. One grain of sand isn’t a heap, and adding one grain never seems to make the difference. Yet almost everyone thinks heaps exist. It shows how vague words like “heap,” “tall” or “rich” work.',
       tool: 'When someone says “there’s no exact line, so there’s no real difference,” point to the clear cases at each end.' },
@@ -6033,6 +6082,96 @@ ACADEMY.WORKSHOPS = {
         ] },
     ],
   },
+
+  /* ---------- THE SYMBOLIC LOGIC FORGE (v0.8.5): one bench, SHOW → GUIDE → PRACTICE → APPLY ----------
+     An "if" is a link between two lamps (a lit lamp: that sentence is true). Petra tests links on a rack of moulds, one for
+     each row of the truth table: a link snaps only when its IF lamp is lit and its THEN lamp is dark. An argument is a chain:
+     its premises hooked together and hung from its conclusion; it breaks in a row where every premise is true and the
+     conclusion false. Every verdict is computed by PROP (content.js) and ACL above, never looked up. Each step is a list of
+     tasks: `row` (does this link hold in this row?), `turn` (which way does an "only if" run?), `need` (needed or enough?),
+     `same` (do two links snap in the same rows?) and `chain` (does the argument hold?). `demo` tasks are Petra's. */
+  forge: {
+    title: 'The Symbolic Logic Forge', host: 'petra', leave: 'Forge',
+    welcome: 'I forge “if”s, then I try to break them. One bench for now: links, “only if,” and chains.',
+    benches: [
+      { id: 'conditionals', skill: 'conditionals', card: 'ifthen', title: 'If… then: links and chains',
+        steps: [
+          { kind: 'forge', title: 'The Bellows', atoms: ['P', 'F'], names: { P: 'the bellows are pumped', F: 'the fire glows' }, letters: false,
+            t: 'Watch first. I’ll test this link in three rows; the last row is yours.',
+            say: 'An “if” is a link between two lamps. A lit lamp means that part is true; a dark one means it’s false. The link snaps only when the IF lamp is lit and the THEN lamp is dark.',
+            ask: 'Ask: is the IF lamp lit and the THEN lamp dark? Only that snaps a link.',
+            link: { t: 'If the bellows are pumped, the fire glows.', f: FI('P', 'F') },
+            tasks: [
+              { do: 'row', demo: true, e: { P: true, F: true }, say: 'Both lamps lit: the bellows were pumped, and the fire glows. That’s just what the link says, so I say it holds.', why: 'Holds: the IF happened, and so did the THEN.' },
+              { do: 'row', demo: true, e: { P: true, F: false }, say: 'Pumped, but the fire stays dark. I say it snaps.', why: 'Snaps: the IF happened and the THEN didn’t. That is the only kind of row that breaks a link.' },
+              { do: 'row', demo: true, e: { P: false, F: true }, say: 'Nobody pumped the bellows, yet the fire glows: someone lit it another way. I say it holds.', why: 'Holds: the IF didn’t happen, so this row can’t break the link. In logic, that counts as true. Everyday “if”s often hint at more; this link promises only this.' },
+              { do: 'row', e: { P: false, F: false }, why: 'Holds: the IF didn’t happen, so this row can’t break the link. In logic, that counts as true.' }],
+            lesson: '“If P, then Q” snaps in one row only: P lit and Q dark. The link doesn’t ask whether one lamp lights the other. It only asks whether what it says was broken.' },
+          { kind: 'forge', guided: true, title: 'The Forge Door', atoms: ['D', 'B'], names: { D: 'the door opens', B: 'the bar is lifted' }, letters: true,
+            t: 'Your turn, with help. Letters stand for sentences now, and an arrow is a link: B → D means “if B, then D.”',
+            say: 'There’s a sign on my door: “The forge door opens only if the bar is lifted.” Which way does that link run?',
+            ask: 'Ask: is the IF lamp lit and the THEN lamp dark? Only that snaps a link.',
+            hint: '“Only if” names what is needed. The door can’t open without the bar. That doesn’t mean lifting the bar always opens it.',
+            tasks: [
+              { do: 'turn', s: { t: 'The forge door opens only if the bar is lifted.', only: ['D', 'B'] },
+                options: [{ t: 'If the door opens, the bar was lifted.', f: FI('D', 'B') }, { t: 'If the bar is lifted, the door opens.', f: FI('B', 'D') }],
+                e: { D: false, B: true }, row: 'Petra lifts the bar, but the door is rusted shut.',
+                why: 'The sign allows a door that sticks: it only says the door can’t open without the bar. D → B holds in this row. B → D snaps, so B → D says more than the sign did. And one row that holds proves nothing: a row can break a link, never prove one.' },
+              { do: 'need', of: ['B', 'D'], s: { only: ['D', 'B'] }, q: 'So is lifting the bar needed for the door to open, enough to open it, or both?',
+                whys: { needed: 'Needed, not enough. The door can’t open unless the bar is lifted, but the rusted door shows that lifting the bar doesn’t always open it.',
+                  enough: 'Not enough: the rusted door had its bar lifted and stayed shut. The bar is needed: the door can’t open without it.',
+                  both: 'Only needed: the rusted door had its bar lifted and stayed shut, so lifting it isn’t enough. “Only if” names what is needed, not what is enough.' } },
+              { do: 'same', a: { t: 'If the door is open, the bar was lifted.', f: FI('D', 'B') }, b: { t: 'If the bar isn’t lifted, the door isn’t open.', f: FI(FN('B'), FN('D')) },
+                say: 'Now turn it around and flip both parts. ¬ means “not”: ¬B is lit exactly when B is dark.', q: 'Will these two links snap in exactly the same rows?',
+                why: 'The same rows: each snaps only when the door is open and the bar isn’t lifted. “If P then Q” says the same as “if not Q, then not P.”' }],
+            lesson: '“Only if” names what is needed, not what is enough. And a link turned around and flipped, “if not Q, then not P,” says just what it said before.' },
+          { kind: 'forge', title: 'Chains',
+            t: 'Now with less help. A chain is an argument: its premises are links hooked together and hung from the conclusion.',
+            say: 'A chain breaks if any row has every premise true and the conclusion false. Watch me pull two chains; then four are yours.',
+            ask: 'Ask of each row: is every premise true here? If so, is the conclusion false?',
+            tasks: [
+              { do: 'chain', demo: true, atoms: ['H', 'S'], names: { H: 'the iron is hot', S: 'the iron can be shaped' },
+                p: [{ t: 'If the iron is hot, it can be shaped.', f: FI('H', 'S') }, { t: 'The iron is hot.', f: FV('H') }], c: { t: 'The iron can be shaped.', f: FV('S') },
+                say: 'I say this chain holds. To earn that, I have to try every row.', why: 'Holds: the only row with both premises true has the conclusion true as well.',
+                name: 'If P then Q, and P: so Q. This shape always holds (it’s called modus ponens).' },
+              { do: 'chain', demo: true, atoms: ['M', 'A'], names: { M: 'the hammer strikes', A: 'the anvil rings' },
+                p: [{ t: 'If the hammer strikes, the anvil rings.', f: FI('M', 'A') }], c: { t: 'If the anvil rings, the hammer struck.', f: FI('A', 'M') },
+                say: 'This one turns a link around. I say it snaps, so I have to find the row that breaks it.', why: 'Snaps: the anvil rings but no hammer struck (someone dropped the tongs on it). The premise is true there, and the conclusion is false.',
+                name: 'A link turned around (its converse) says something new, and it can break, as the forge door showed.' },
+              { do: 'chain', atoms: ['T', 'N'], names: { T: 'Petra is at the anvil', N: 'the forge is noisy' },
+                p: [{ t: 'If Petra is at the anvil, the forge is noisy.', f: FI('T', 'N') }, { t: 'The forge is noisy.', f: FV('N') }], c: { t: 'Petra is at the anvil.', f: FV('T') },
+                why: 'Snaps: the forge is noisy and Petra isn’t at the anvil (the apprentice is sawing). Both premises are true there, and the conclusion is false.',
+                name: 'Affirming the consequent: Q can happen for other reasons, so Q doesn’t show P.' },
+              { do: 'chain', atoms: ['C', 'W'], names: { C: 'the coals are lit', W: 'the forge is warm' },
+                p: [{ t: 'If the coals are lit, the forge is warm.', f: FI('C', 'W') }, { t: 'The forge isn’t warm.', f: FN('W') }], c: { t: 'The coals aren’t lit.', f: FN('C') },
+                why: 'Holds: the only row with both premises true has the coals dark, so the conclusion is true there as well.',
+                name: 'If P then Q, and not Q: so not P. This shape always holds too (modus tollens).' },
+              { do: 'chain', atoms: ['E', 'L'], names: { E: 'the apprentice feeds the coals', L: 'the fire stays lit' },
+                p: [{ t: 'If the apprentice doesn’t feed the coals, the fire doesn’t stay lit.', f: FI(FN('E'), FN('L')) }], c: { t: 'If the fire stays lit, the apprentice fed the coals.', f: FI('L', 'E') },
+                why: 'Holds: in every row where the premise holds, so does the conclusion. They snap in the same row.',
+                name: 'Turned around and flipped (the contrapositive): it says just what the premise says, so it always holds.' },
+              { do: 'chain', atoms: ['R', 'K'], names: { R: 'Petra rings the bell', K: 'the work is done' },
+                p: [{ t: 'If Petra rings the bell, the work is done.', f: FI('R', 'K') }, { t: 'Petra didn’t ring the bell.', f: FN('R') }], c: { t: 'The work isn’t done.', f: FN('K') },
+                why: 'Snaps: the work is done and the bell wasn’t rung (Petra forgot). Both premises are true there, and the conclusion is false.',
+                name: 'Denying the antecedent: no P doesn’t show no Q.' }],
+            lesson: 'Two shapes always hold: “if P then Q, and P, so Q” and “if P then Q, and not Q, so not P.” Two tempting ones snap: Q doesn’t show P, and no P doesn’t show no Q.' },
+          { kind: 'forge', apply: true, title: 'The Lamp-Lighter',
+            t: 'A new place, on your own: the lamp-lighter’s round. Careful with “only if.”',
+            say: 'Two chains from the lamp-lighter’s round. Say whether each holds or snaps, then show it.',
+            ask: 'Ask of each row: is every premise true here? If so, is the conclusion false?',
+            tasks: [
+              { do: 'chain', atoms: ['L', 'V'], names: { L: 'the street lamp is lit', V: 'the lamp-lighter has been by' },
+                p: [{ t: 'The street lamp is lit only if the lamp-lighter has been by.', f: FI('L', 'V'), only: true }, { t: 'The lamp-lighter hasn’t been by.', f: FN('V') }], c: { t: 'The street lamp isn’t lit.', f: FN('L') },
+                why: 'Holds: turned the right way round, the first premise is L → V. The only row with both premises true has the lamp dark, so the conclusion is true there as well.',
+                name: '“Only if,” turned the right way round, then “if P then Q, and not Q, so not P.”' },
+              { do: 'chain', atoms: ['L', 'V'], names: { L: 'the street lamp is lit', V: 'the lamp-lighter has been by' },
+                p: [{ t: 'The street lamp is lit only if the lamp-lighter has been by.', f: FI('L', 'V'), only: true }, { t: 'The lamp-lighter has been by.', f: FV('V') }], c: { t: 'The street lamp is lit.', f: FV('L') },
+                why: 'Snaps: the lamp-lighter came by and the lamp is still dark (its wick was wet). Both premises are true there, and the conclusion is false.',
+                name: 'Reading “only if” as “if”: the lamp-lighter is needed for a lit lamp, not enough for one.' }],
+            lesson: 'To show a chain holds, try every row. To show it snaps, find one row with every premise true and the conclusion false. And turn every “only if” the right way round first.' },
+        ] },
+    ],
+  },
 };
 
 /* ---------- THE STRAWMAN THEATRE (v0.7.2): a stage game. Players repair misrepresented arguments with their hands. ----------
@@ -6125,7 +6264,7 @@ ACADEMY.THEATRE = {
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.4';
+const VERSION = '0.8.5';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -7710,6 +7849,8 @@ function drawBuilding(g, b) {
   if (b.kind === 'mill') { roof = '#5a6a4a'; wall = '#e0d4b8'; door = '#4a3a26'; }
   if (b.kind === 'bakers') { roof = '#a8553a'; wall = '#f0e2c4'; door = '#6a3a22'; }
   if (b.kind === 'theatre') { roof = '#8e2f3a'; wall = '#efe0c4'; door = '#5a1e24'; }
+  if (b.kind === 'forge') { roof = '#4a3e3a'; wall = '#c9b49a'; door = '#3a2418';   // a smithy: a sooty roof and a chimney with a glow
+    rr(g, px + w - 26, py - 12, 14, 20, 2, '#6a5a52', 1); g.fillStyle = 'rgba(255,150,60,.55)'; g.fillRect(px + w - 23, py - 12, 8, 3); }
   const roofH = h - T;
   // v0.6.6: soft shaded walls, shingled roofs with a lit ridge and a dark eave, framed windows, arched doors
   g.fillStyle = 'rgba(0,0,0,.24)'; g.beginPath(); g.ellipse(px + w / 2 + 3, py + h + 2, w / 2 + 2, 5, 0, 0, 7); g.fill();
@@ -8632,7 +8773,7 @@ const AC_PLACES = [
   { id: 'theatre', name: 'The Strawman Theatre', at: [15, 7], note: 'Juno, Pip and Bram on stage' },
   { id: 'dedoor', name: 'The Deduction Hall', at: [23, 7], note: 'Imani’s seating puzzles' },
   { id: 'gate', name: 'The Adventure Gate', at: [14, 19], note: 'the story campaign' },
-  { id: 'forge', name: 'The Symbolic Logic Forge', at: [26, 14], later: true },
+  { id: 'forgedoor', name: 'The Symbolic Logic Forge', at: [26, 14], note: 'Petra’s links and chains' },
   { id: 'lab', name: 'The Evidence Laboratory', at: [26, 20], later: true },
   { id: 'garden', name: 'The Paradox Garden', at: [5, 14], later: true },
 ];
@@ -8695,7 +8836,7 @@ function openWorkshop(wid) {
     const done = acBenchDone(b.id), at = a.benches[b.id] || 0;
     return '<button class="choice acbench' + (done ? ' done' : '') + '" data-b="' + i + '"><b>' + esc(b.title) + '</b><small>' + (done ? 'Done. Card: ' + esc((ACADEMY.CARDS.find((c) => c.id === b.card) || {}).name || '') + '. Do it again any time.' : at ? 'Step ' + (at + 1) + ' of ' + b.steps.length + ': carry on where you left off' : b.steps.length + ' steps') + (b.place ? ' ' + esc(b.place) : '') + '</small></button>';
   }).join('');
-  openModal('<div class="achead"></div><h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.welcome) + '</p><div class="opts">' + list + '</div><div class="row btns"><button class="btn" id="wsLeave">Leave the ' + (wid === 'argument' ? 'Workshop' : 'Hall') + '</button></div>', 'workshop');
+  openModal('<div class="achead"></div><h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.welcome) + '</p><div class="opts">' + list + '</div><div class="row btns"><button class="btn" id="wsLeave">Leave the ' + (W.leave || (wid === 'argument' ? 'Workshop' : 'Hall')) + '</button></div>', 'workshop');
   $('#modalBody .achead').appendChild(hostFace(W.host));
   document.querySelectorAll('#modalBody .acbench').forEach((b) => b.onclick = () => { brFrom = 'workshop'; const bench = W.benches[+b.dataset.b]; const at = acBenchDone(bench.id) ? 0 : (a.benches[bench.id] || 0); runStep(wid, bench, at); });
   $('#wsLeave').onclick = () => { WS = null; modalOnClose = null; closeModal(); };
@@ -8739,7 +8880,7 @@ function primaryBtn(btns, label, fn, id) { const b = document.createElement('but
 function runStep(wid, bench, i) {
   WS = { wid, bench: bench.id, step: i };
   const st = bench.steps[i];
-  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge, arch: openArch, cistern: openCistern })[st.kind](wid, bench, i, st);
+  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge, arch: openArch, cistern: openCistern, forge: openForge })[st.kind](wid, bench, i, st);
 }
 const ROLE_NAMES = { premise: 'Premise', conclusion: 'Conclusion', neither: 'Neither' };
 function sentenceHtml(sents, roles, opts) {
@@ -10251,6 +10392,334 @@ function ciLoop(now) {
     brDrawWho(g, { kind: 'person', look: ACADEMY.looks.mira }, mx + dx, gy + dy, u, t, { dir: 'l' }); }
 }
 
+/* ---------------- The Symbolic Logic Forge (v0.8.5) ----------------
+   The conditionals bench, played as a toy. Every sentence is a lamp (lit: true, dark: false). An "if" is a link between two
+   lamps: it snaps only when its IF lamp is lit and its THEN lamp is dark. An argument is a chain: it breaks in a row where
+   every premise is true and the conclusion is false. The rack under the stage is the truth table itself, filled in as rows
+   are tested, so the canvas is never needed. Every verdict comes from PROP and ACL. The player says first what will happen;
+   wrong calls are played out and explained, never refused; a chain called "holds" is earned only by trying every row, and
+   one called "snaps" only by finding the row that breaks it. Help fades as on the other toys. The `forge` workshop's bench. */
+let FG = null;
+const FG_WORD = { lit: 'lit', dark: 'dark', holds: 'holds', snaps: 'snaps', breaks: 'breaks', notest: 'no test' };
+function fgStop() { if (FG) { cancelAnimationFrame(FG.raf); FG.owner = null; } FG = null; }
+const fgK = () => FG.st.tasks[FG.ti];
+const fgBusy = () => !!(FG.busy || FG.demoing);   // a demonstration or an answer being played out keeps everything locked between rows
+const fgAtoms = () => fgK().atoms || FG.st.atoms;
+const fgNames = () => fgK().names || FG.st.names;
+const fgLetters = () => FG.st.letters !== false;   // the first step uses words only; letters arrive with the second
+const fgSym = (f) => '<span class="fgsym">' + esc(ACL.sym(f)) + '</span>';
+/* what a sentence does in a row: a link holds or snaps; any other sentence is a lamp, lit or dark */
+function fgCell(f, e) { const t = PROP.val(f, e); return f.if ? (t ? 'holds' : 'snaps') : (t ? 'lit' : 'dark'); }
+function fgChainCell(k, e) { return ACL.breaks(k, e) ? 'breaks' : k.p.every((x) => PROP.val(x.f, e)) ? 'holds' : 'notest'; }
+function fgAtomName(a, j) { return fgLetters() ? a : j ? 'THEN' : 'IF'; }
+function fgRowWords(e) { return fgAtoms().map((a, j) => fgAtomName(a, j) + ' ' + (e[a] ? 'lit' : 'dark')).join(', '); }
+/* the answer each task is graded against, always computed */
+function fgAnswer(k) {
+  const A = fgAtoms();
+  if (k.do === 'row') return fgCell(FG.st.link.f, k.e);
+  if (k.do === 'turn') return k.options.findIndex((o) => ACL.same(A, o.f, ACL.means(k.s)));
+  if (k.do === 'need') return ACL.need(A, ACL.means(k.s), k.of[0], k.of[1]);
+  if (k.do === 'same') return ACL.same(A, k.a.f, k.b.f) ? 'same' : 'differ';
+  if (k.do === 'chain') return ACL.chainHolds(k) ? 'holds' : 'snaps';
+  return null;
+}
+const fgRowOf = (e) => ACL.rack(fgAtoms()).findIndex((x) => fgAtoms().every((a) => x[a] === e[a]));
+function openForge(wid, bench, i) {
+  if (!acState()) return;
+  fgStop(); ciStop(); brStop(); arStop();
+  const st = bench.steps[i], stage = stageOf(st, i);
+  WS = { wid, bench: bench.id, step: i }; SFX.door();
+  openModal('<div class="thwrap thc thsolo brwrap ciwrap fgwrap"><h2 class="sr-only">The Symbolic Logic Forge</h2><div class="thtop"><span id="fgTop"></span></div>' +
+    '<div class="thsay"><div class="thbub thA on" id="fgSay" aria-live="off"></div></div>' +
+    '<div class="thstage brstage cistage fgstage"><canvas id="fgCv" aria-hidden="true"></canvas></div>' +
+    '<div class="thcoach" id="fgCoach"><p class="thtask" id="fgTask"></p><p class="pmsg" id="fgMsg" role="status" hidden></p></div>' +
+    '<div class="thwork brwork" id="fgWork"></div><div class="row btns" id="fgBtns"></div></div>', 'bridge forge');
+  FG = { wid, bench, i, st, stage, ti: 0, phase: 'predict', busy: false, miss: 0, pred: null, tested: {}, now: -1, raf: 0,
+    view: { e: null, t: 0 }, petra: { re: null, t: 0 }, sparks: [] };
+  FG.owner = FG;
+  $('#modalClose').setAttribute('aria-label', 'Leave the forge');
+  modalOnClose = () => { fgStop(); WS = null; $('#modalClose').setAttribute('aria-label', 'Close'); };
+  fgSize(); FG.raf = requestAnimationFrame(fgLoop);
+  $('#fgMsg').onclick = () => fgMsg(null);
+  if (!fgSize.wired) { fgSize.wired = true; window.addEventListener('resize', () => { if (FG) fgSize(); }); }
+  $('#fgTop').textContent = (i + 1) + ' of ' + bench.steps.length + ' · ' + st.title + ' · ' + BR_STAGE[stage];
+  fgSay(esc(st.say));
+  announce('The Symbolic Logic Forge. Step ' + (i + 1) + ' of ' + bench.steps.length + ': ' + st.title + '. Petra says: ' + st.say);
+  fgTask(0);
+}
+function fgSize() { const c = $('#fgCv'); if (!c || !FG) return; const r = c.parentNode.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5); c.width = Math.min(2400, Math.max(10, Math.round(r.width * d))); c.height = Math.min(900, Math.max(10, Math.round(r.height * d))); }
+/* on a small screen the stage gives up height first, then Petra's opening line; if that is still not enough while the player
+   is saying what will happen, the rack (nothing in it yet but lamps) steps aside until rows are tested */
+function fgFit() {
+  const wk = $('#fgWork'), wrap = wk && wk.closest('.fgwrap'); if (!wrap || !FG) return; const over = () => wk.scrollHeight > wk.clientHeight + 2;
+  wrap.classList.remove('tight', 'nosay', 'norack');
+  if (over()) { wrap.classList.add('tight'); if (over()) { wrap.classList.add('nosay'); if (over() && FG.phase === 'predict' && fgK().do !== 'row') wrap.classList.add('norack'); } }
+  fgSize();
+}
+function fgSay(html) { const el = $('#fgSay'); if (el) el.innerHTML = '<span class="thwho">Petra</span>' + html; fgFit(); }
+function fgTaskLine(t) { const el = $('#fgTask'); if (el) el.textContent = t; fgFit(); }
+function fgMsg(ok, t) {
+  const m = $('#fgMsg'); if (!m) return; const c = $('#fgCoach'), wk = $('#fgWork'), wr = wk && wk.closest('.fgwrap');
+  if (wk) wk.classList.toggle('hasmsg', t != null); if (wr) wr.classList.toggle('msgon', t != null);
+  if (t == null) { m.hidden = true; c.classList.remove('msg'); fgFit(); return; }
+  m.hidden = false; c.classList.add('msg'); m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; fgFit();
+  announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong();
+}
+function fgButtons(list) {
+  const box = $('#fgBtns'); if (!box) return; box.innerHTML = '';
+  for (const [label, fn, primary, id] of list) { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; if (id) b.id = id; b.onclick = fn; box.appendChild(b); }
+  const out = document.createElement('button'); out.className = 'btn'; out.id = 'fgLeave'; out.textContent = 'Leave'; out.setAttribute('aria-label', 'Leave the forge, back to the bench list');
+  out.onclick = () => { const wid = FG && FG.wid; modalOnClose && modalOnClose(); modalOnClose = null; if (wid) openWorkshop(wid); else closeModal(); }; box.appendChild(out);
+  box.classList.toggle('only-leave', !list.length);   // like the theatre: while there is nothing else to press, the close button leaves
+  fgFit(); const p = box.querySelector('.primary'); if (p && !isTouch) p.focus({ preventScroll: true });
+}
+function fgSeq(steps) { if (!FG) return; const owner = FG.owner; let j = 0; const next = () => { if (!FG || FG.owner !== owner) return; const f = steps[j++]; if (f) f(next); }; next(); }
+/* help fades: always while watching and with help; after one miss when practising; after two on your own */
+function fgHelpOn() { return FG.stage === 'show' || FG.stage === 'guide' || (FG.stage === 'practice' && FG.miss >= 1) || FG.miss >= 2; }
+function fgCols(k) {
+  const A = fgAtoms(), cols = A.map((a, j) => ({ h: fgAtomName(a, j), f: FV(a), atom: true }));
+  if (k.do === 'row') cols.push({ h: fgLetters() ? ACL.sym(FG.st.link.f) : 'Link', f: FG.st.link.f });
+  if (k.do === 'turn' || k.do === 'need') { const tk = k.do === 'turn' ? k : FG.st.tasks.find((x) => x.do === 'turn'); for (const o of tk.options) cols.push({ h: ACL.sym(o.f), f: o.f }); }
+  if (k.do === 'same') cols.push({ h: ACL.sym(k.a.f), f: k.a.f }, { h: ACL.sym(k.b.f), f: k.b.f });
+  if (k.do === 'chain') { k.p.forEach((x, j) => cols.push({ h: String(j + 1), f: x.f })); cols.push({ h: 'So', f: k.c.f }, { h: 'Chain', chain: true }); }
+  return cols;
+}
+function fgRackHtml(k) {
+  const cols = FG.cols = fgCols(k), test = k.do === 'chain';
+  let h = '<table class="fgrack" aria-label="The rack: one row for each way the lamps can be lit or dark"><thead><tr><th scope="col">' + (test ? '<span class="sr-only">Row</span>' : 'Row') + '</th>' + cols.map((c) => '<th scope="col">' + esc(c.h) + '</th>').join('') + '</tr></thead><tbody>';
+  ACL.rack(fgAtoms()).forEach((e, r) => { h += '<tr data-r="' + r + '"><th scope="row">' + (test ? '<button class="fgtest" data-r="' + r + '" disabled>Test ' + (r + 1) + '</button>' : String(r + 1)) + '</th>' + cols.map((_, j) => '<td data-c="' + j + '"></td>').join('') + '</tr>'; });
+  return h + '</tbody></table>';
+}
+/* fill the rack: the lamps of every row are always shown; links, premises and the chain only in rows that were tested */
+function fgPaint() {
+  if (!FG) return; const rows = ACL.rack(fgAtoms()), k = fgK();
+  document.querySelectorAll('#fgWork .fgrack tbody tr').forEach((tr) => {
+    const r = +tr.dataset.r, e = rows[r], on = !!FG.tested[r];
+    tr.classList.toggle('now', FG.now === r); tr.classList.toggle('done', on);
+    tr.querySelectorAll('td').forEach((td) => {
+      const c = FG.cols[+td.dataset.c], v = c.atom ? fgCell(c.f, e) : !on ? null : c.chain ? fgChainCell(k, e) : fgCell(c.f, e);
+      td.className = v ? 'c-' + v : ''; td.textContent = v ? FG_WORD[v] : '';
+    });
+    const b = tr.querySelector('.fgtest');
+    if (b) { b.disabled = on || FG.phase !== 'test' || fgBusy(); b.setAttribute('aria-label', 'Test row ' + (r + 1) + ': ' + fgRowWords(e) + (on ? ', tested' : '')); }
+  });
+}
+function fgItems(k) {
+  if (k.do === 'row') return [{ f: FG.st.link.f, lab: fgLetters() ? ACL.sym(FG.st.link.f) : 'IF → THEN' }];
+  if (k.do === 'turn' || k.do === 'need') { const tk = k.do === 'turn' ? k : FG.st.tasks.find((x) => x.do === 'turn'); return tk.options.map((o) => ({ f: o.f, lab: ACL.sym(o.f) })); }
+  if (k.do === 'same') return [{ f: k.a.f, lab: ACL.sym(k.a.f) }, { f: k.b.f, lab: ACL.sym(k.b.f) }];
+  return k.p.map((x, j) => ({ f: x.f, lab: String(j + 1) })).concat([{ f: k.c.f, lab: 'So', concl: true }]);
+}
+/* a new task: the sentences, the letters, the rack and what to say first */
+function fgTask(ti) {
+  // the rack keeps its filled rows while the same link is tested row by row, and for the question about the row just tested
+  const st = FG.st, k = st.tasks[ti], keep = k.do === 'need' || (k.do === 'row' && ti > 0);
+  Object.assign(FG, { ti, phase: 'predict', busy: false, pred: null, now: -1 }); if (!keep) FG.tested = {};
+  FG.view = { e: null, t: 0, items: fgItems(k), chain: k.do === 'chain' };
+  const A = fgAtoms(), N = fgNames(), L = fgLetters(), sign = (k.s && k.s.t) || (k.do === 'need' && st.tasks.find((x) => x.do === 'turn').s.t);
+  let top = '';
+  if (k.do === 'row') top = '<div class="ciarg fgarg"><p><span class="cinum">If</span>' + esc(st.link.t) + (L ? fgSym(st.link.f) : '') + '</p></div>';
+  if (sign) top = '<div class="ciarg fgarg"><p><span class="cinum">Sign</span>' + esc(sign) + '</p></div>';
+  if (k.do === 'same') top = '<div class="ciarg fgarg"><p><span class="cinum">A</span>' + esc(k.a.t) + fgSym(k.a.f) + '</p><p><span class="cinum">B</span>' + esc(k.b.t) + fgSym(k.b.f) + '</p></div>';
+  if (k.do === 'chain') top = '<div class="ciarg fgarg" id="fgArg">' + k.p.map((x, j) => '<p><span class="cinum">' + (j + 1) + '</span>' + esc(x.t) + (x.only ? '<span class="fgsym fgq" data-sym="' + esc(ACL.sym(x.f)) + '">?</span>' : fgSym(x.f)) + '</p>').join('') + '<p class="ciso"><span class="cinum">So</span>' + esc(k.c.t) + fgSym(k.c.f) + '</p></div>';
+  // without letters the link's own sentence names its IF and THEN, so the legend is only for letters
+  const legend = L ? '<p class="fglegend">' + A.map((a) => '<b>' + a + '</b> ' + esc(N[a])).join(' · ') + '</p>' : '';
+  $('#fgWork').classList.remove('fgdone');
+  $('#fgWork').innerHTML = top + legend + fgRackHtml(k) + '<div class="brpred fgpred" id="fgPred" hidden></div>';
+  document.querySelectorAll('#fgWork .fgtest').forEach((b) => { b.onclick = () => fgTest(+b.dataset.r); });
+  fgMsg(null); fgPaint(); fgButtons([]);
+  if (k.say && !k.demo) fgSay(esc(k.say));
+  const n = st.tasks.filter((x) => x.do === 'chain' && !x.demo).length, nth = st.tasks.filter((x, j) => j <= ti && x.do === 'chain' && !x.demo).length;
+  announce((k.do === 'chain' ? (k.demo ? 'Petra’s chain. ' : 'Chain ' + nth + ' of ' + n + '. ') + k.p.map((x, j) => 'Premise ' + (j + 1) + ': ' + x.t).join(' ') + ' So: ' + k.c.t : '') + ' ' + legend.replace(/<[^>]+>/g, ''));
+  if (k.demo) return fgDemo();
+  fgAsk();
+}
+/* say first: what will happen? */
+function fgAsk() {
+  const st = FG.st, k = fgK(), pr = $('#fgPred'), help = fgHelpOn();
+  let q = '', opts = [];
+  if (k.do === 'need') FG.now = fgRowOf(st0e());
+  if (k.do === 'row') { FG.now = fgRowOf(k.e); q = 'Your turn. Row ' + (FG.now + 1) + ': ' + fgRowWords(k.e) + '. Will the link hold or snap?'; opts = [['holds', 'Holds'], ['snaps', 'Snaps']]; }
+  if (k.do === 'turn') { q = 'Which link says what the sign says?'; opts = k.options.map((o, j) => [String(j), o.t, ACL.sym(o.f)]); }
+  if (k.do === 'need') { q = k.q; opts = [['needed', 'Needed'], ['enough', 'Enough'], ['both', 'Both']]; }
+  if (k.do === 'same') { q = k.q; opts = [['same', 'Yes, the same rows'], ['differ', 'No, different rows']]; }
+  if (k.do === 'chain') { q = 'Will this chain hold, or snap?'; opts = [['holds', 'It holds'], ['snaps', 'It snaps']]; }
+  fgPaint();
+  const helpLine = help ? (k.do === 'turn' || k.do === 'need' ? st.hint : k.do === 'same' ? '' : st.ask) : '';
+  pr.hidden = false;
+  pr.innerHTML = '<p class="brq">' + esc(q) + '</p>' + (helpLine ? '<p class="brask">' + esc(helpLine) + '</p>' : '') +
+    '<div class="brpreds fgpreds n' + opts.length + (k.do === 'turn' ? ' long' : '') + '">' + opts.map(([v, t, sym]) => '<button class="brp fgp" data-p="' + v + '">' + esc(t) + (sym ? '<span class="fgsym">' + esc(sym) + '</span>' : '') + '</button>').join('') + '</div>';
+  pr.querySelectorAll('.fgp').forEach((b) => { b.onclick = () => fgPick(b.dataset.p); });
+  fgTaskLine('');   // the question says it
+  announce(q + (helpLine ? ' ' + helpLine : ''));
+  const wk = $('#fgWork'); fgFit(); wk.scrollTop = 0;
+  if (!isTouch) { const f = pr.querySelector('.fgp'); if (f) f.focus({ preventScroll: true }); }
+}
+/* light a row's lamps on the stage, then (a moment later) its links hold or snap, and the rack fills in */
+function fgPlayRow(r, then) {
+  const e = ACL.rack(fgAtoms())[r], k = fgK(); FG.busy = true; FG.now = r; fgPaint();
+  FG.view.e = e; FG.view.t = performance.now();
+  const snap = k.do === 'chain' ? ACL.breaks(k, e) : FG.view.items.some((x) => x.f.if && !PROP.val(x.f, e));
+  fgSeq([brWait(600), (next) => {
+    FG.tested[r] = true; fgPaint();
+    if (snap) { SFX.bad(); fgSpark(); FG.petra = { re: 'shake', t: performance.now() }; } else { SFX.note(); FG.petra = { re: 'nod', t: performance.now() }; }
+    next();
+  }, brWait(500), () => { FG.busy = false; fgPaint(); if (then) then(); }]);
+}
+function fgPick(p) {
+  if (!FG || fgBusy() || FG.phase !== 'predict') return;
+  const k = fgK(), ans = fgAnswer(k), pr = $('#fgPred');
+  FG.pred = p; pr.hidden = true; fgMsg(null);
+  if (k.do !== 'chain') FG.demoing = true;   // the answer is being played out; fgSettle ends it
+  if (k.do === 'row') return fgPlayRow(FG.now, () => fgSettle(p === ans, k.why));
+  if (k.do === 'turn') {
+    const right = +p === ans; fgMsg(null, k.row);
+    return fgSeq([brWait(900), (next) => fgPlayRow(fgRowOf(k.e), next), () => fgSettle(right, (right ? 'Yes. ' : 'Not that one. ') + k.why, true)]);
+  }
+  if (k.do === 'need') return fgSettle(p === ans, k.whys[p] || '', true);
+  if (k.do === 'same') {
+    fgTaskLine('Petra tests both links in every row.');
+    const steps = []; ACL.rack(fgAtoms()).forEach((e, r) => steps.push((next) => fgPlayRow(r, next), brWait(400)));
+    return fgSeq(steps.concat([() => fgSettle(p === ans, k.why)]));
+  }
+  if (k.do === 'chain') {
+    FG.phase = 'test'; fgPaint();
+    const help = fgHelpOn();
+    pr.hidden = false; pr.innerHTML = '<p class="brq">You said it ' + (p === 'holds' ? 'holds. To show that, test every row.' : 'snaps. To show that, find the row that breaks it.') + '</p>' + (help ? '<p class="brask">' + esc(FG.st.ask) + '</p>' : '');
+    fgTaskLine(''); announce(pr.textContent);
+    const b = document.querySelector('#fgWork .fgtest:not(:disabled)'); if (b && !isTouch) b.focus({ preventScroll: true });
+    fgFit();
+  }
+}
+const st0e = () => FG.st.tasks.find((x) => x.do === 'turn').e;
+/* test one row of a chain: it can't test the chain (a premise is false), it holds there, or it breaks there */
+function fgTest(r) {
+  if (!FG || fgBusy() || FG.phase !== 'test' || FG.tested[r]) return;
+  const k = fgK(), e = ACL.rack(fgAtoms())[r];
+  fgMsg(null); announce('Testing row ' + (r + 1) + ': ' + fgRowWords(e) + '.');
+  fgPlayRow(r, () => {
+    if (ACL.breaks(k, e)) return fgChainDone();
+    if (ACL.rack(fgAtoms()).every((x, j) => FG.tested[j])) return fgChainDone();
+    fgMsg(null, fgRowSay(k, e, r));
+    const b = document.querySelector('#fgWork .fgtest:not(:disabled)'); if (b && !isTouch) b.focus({ preventScroll: true });
+  });
+}
+function fgRowSay(k, e, r) {
+  const bad = k.p.findIndex((x) => !PROP.val(x.f, e));
+  return 'Row ' + (r + 1) + ': ' + fgRowWords(e) + '. ' + (bad >= 0 ? 'Premise ' + (bad + 1) + ' is false here, so this row can’t break the chain.' : 'Every premise is true here, and so is the conclusion: the chain holds in this row.');
+}
+function fgChainDone() {
+  const k = fgK(), ans = fgAnswer(k), br = ACL.breakRows(k);
+  document.querySelectorAll('#fgArg .fgq').forEach((x) => { x.textContent = x.dataset.sym; x.classList.remove('fgq'); });
+  const tag = ans === 'snaps' ? 'Snaps in row ' + (br[0] + 1) + ': every premise true, the conclusion false.' : 'Holds: no row has every premise true and the conclusion false.';
+  const ar = $('#fgArg'); if (ar) ar.insertAdjacentHTML('afterend', '<p class="citag ' + (ans === 'holds' ? 'c-sealed' : 'c-leaky') + '">' + esc(tag) + '</p>');
+  fgSettle(k.demo ? null : FG.pred === ans, k.why + ' ' + k.name);
+}
+/* a task is settled: right, wrong (played out and explained), or Petra's own */
+function fgSettle(right, why, quiet) {
+  if (!FG) return; const st = FG.st, last = FG.ti + 1 >= st.tasks.length, k = fgK();
+  FG.phase = 'settled'; FG.busy = false; FG.demoing = false; fgPaint();
+  const pr = $('#fgPred'); if (pr) pr.hidden = true;
+  if (right === false) FG.miss++;
+  const pre = right == null || quiet ? '' : right ? 'As you said. ' : 'Not as you said. ';
+  fgMsg(right, pre + why);
+  FG.petra = { re: right === false ? 'shake' : 'cheer', t: performance.now() };
+  if (last) return fgDone();
+  const nx = st.tasks[FG.ti + 1];
+  if (k.demo && nx.demo) { FG.busy = true; return fgSeq([brWait(2600), () => fgTask(FG.ti + 1)]); }
+  fgTaskLine(k.demo ? 'Your turn next.' : 'Settled.');
+  fgButtons([[k.demo ? 'Your turn' : 'Next', () => fgTask(FG.ti + 1), true, 'fgNext']]);
+}
+function fgDone() {
+  const st = FG.st, N = FG.bench.steps.length, i = FG.i, wid = FG.wid, bench = FG.bench;
+  FG.phase = 'done';
+  fgTaskLine('Step ' + (i + 1) + ' done.');
+  const wk = $('#fgWork'); wk.classList.add('fgdone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); fgFit(); wk.scrollTop = wk.scrollHeight; announce(st.lesson);
+  stepMark(bench, i);
+  fgButtons([[i + 1 < N ? 'Next step' : 'Finish', () => { modalOnClose = null; fgStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openForge(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'fgNext']]);
+}
+/* Petra's own turn: she says what will happen first, then plays it out */
+function fgDemo() {
+  const k = fgK(); FG.busy = true; FG.demoing = true; fgButtons([]);
+  fgSay(esc(k.say)); fgTaskLine('Watch Petra.'); announce('Petra says: ' + k.say);
+  const rows = ACL.rack(fgAtoms());
+  if (k.do === 'row') return fgSeq([brWait(1500), (next) => fgPlayRow(fgRowOf(k.e), next), () => fgSettle(null, k.why)]);
+  // a chain: she tests rows in order until one breaks it, or every row has been tried
+  FG.phase = 'test'; const steps = [brWait(1400)];
+  for (let r = 0; r < rows.length; r++) {
+    // a row that breaks the chain settles it, and the sequence stops there
+    steps.push((next) => fgPlayRow(r, next), (next) => { if (ACL.breaks(k, rows[r])) return fgChainDone(); fgMsg(null, fgRowSay(k, rows[r], r)); next(); }, brWait(1500));
+  }
+  steps.push(() => fgChainDone());
+  fgSeq(steps);
+}
+function fgSpark() { if (SET.reduced || !FG) return; const now = performance.now(); for (let j = 0; j < 16; j++) FG.sparks.push({ a: -Math.PI * hash(j, 3, now % 997), v: 0.5 + hash(j, 9, now % 991) * 0.9, t: now + j * 20 }); }
+/* the stage: Petra's forge. Lamps hang from the beam, one per letter; the links (or the chain) hang below them */
+function fgLoop(now) {
+  if (!FG) return; FG.raf = requestAnimationFrame(fgLoop);
+  const c = $('#fgCv'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height, u = H / 200, red = SET.reduced, t = now / 1000, V = FG.view;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = 'round'; g.lineCap = 'round';
+  const gy = H * 0.9, wall = g.createLinearGradient(0, 0, 0, gy); wall.addColorStop(0, '#2e221c'); wall.addColorStop(1, '#4e3a2c'); g.fillStyle = wall; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1 * u;
+  for (let y = 14 * u, row = 0; y < gy; y += 14 * u, row++) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); for (let x = (row % 2) * 13 * u; x < W; x += 26 * u) { g.moveTo(x, y); g.lineTo(x, y - 14 * u); } g.stroke(); }
+  g.fillStyle = '#241a14'; g.fillRect(0, gy, W, H - gy);
+  // the hearth, glowing at the left
+  { const hx = Math.max(22 * u, W * 0.07), fl = red ? 0.5 : 0.5 + 0.25 * Math.sin(t * 7) * Math.sin(t * 3.1);
+    const hg = g.createRadialGradient(hx, gy - 14 * u, 2 * u, hx, gy - 14 * u, 70 * u); hg.addColorStop(0, 'rgba(255,150,50,' + (0.45 + 0.2 * fl) + ')'); hg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = hg; g.fillRect(0, 0, W, H);
+    rr(g, hx - 20 * u, gy - 40 * u, 40 * u, 40 * u, 6 * u, '#3a2a22', 1.3 * u);
+    for (let j = 0; j < 6; j++) { g.fillStyle = j % 2 ? '#ff9a3a' : '#ffd36a'; g.beginPath(); g.arc(hx - 13 * u + j * 5.2 * u, gy - 8 * u - (j % 3) * 2 * u, 3.2 * u, 0, 7); g.fill(); } }
+  // the beam the lamps hang from
+  const x0 = W * 0.2, x1 = W * 0.76, by = 12 * u; rr(g, x0 - 10 * u, by - 5 * u, x1 - x0 + 20 * u, 8 * u, 2 * u, '#6b4a2e', 1.2 * u);
+  const A = fgAtoms(), n = A.length, ly = 44 * u, e = V.e, lit = (a) => !!(e && e[a]);
+  A.forEach((a, j) => {
+    const x = x0 + (j + 0.5) * (x1 - x0) / n, on = lit(a);
+    g.strokeStyle = '#2a1d14'; g.lineWidth = 1.4 * u; g.beginPath(); g.moveTo(x, by); g.lineTo(x, ly - 12 * u); g.stroke();
+    if (on) { const lg = g.createRadialGradient(x, ly, 2 * u, x, ly, 34 * u); lg.addColorStop(0, 'rgba(255,220,120,.7)'); lg.addColorStop(1, 'rgba(255,200,90,0)'); g.fillStyle = lg; g.beginPath(); g.arc(x, ly, 34 * u, 0, 7); g.fill(); }
+    rr(g, x - 9 * u, ly - 12 * u, 18 * u, 22 * u, 5 * u, on ? '#ffd86a' : e ? '#2f2f38' : '#4a4640', 1.3 * u);
+    rr(g, x - 11 * u, ly - 15 * u, 22 * u, 5 * u, 2 * u, '#3a2a1c', 1 * u);
+    g.fillStyle = on ? '#3a2a10' : '#e8dcc0'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(fgAtomName(a, j), x, ly + 20 * u);
+  });
+  // the links: each one holds or snaps a moment after the lamps light
+  const age = e ? (now - V.t) / 1000 - 0.6 : -1, items = V.items || [], m = items.length, cy = H * 0.66;
+  const link = (cx, cy2, w, state, a2) => {
+    const rx = w * 0.3, ry = w * 0.17, gap = state === 'snaps' ? Math.min(1, red ? 1 : a2 * 3) : 0, col = state === 'slack' ? '#6a625a' : '#c4bcb0';
+    g.lineWidth = 4.5 * u;
+    g.save(); g.translate(cx - w * 0.2 - gap * 5 * u, cy2 + gap * 4 * u); g.rotate(-gap * 0.25); g.strokeStyle = '#1a1410'; g.lineWidth = 6.5 * u; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.stroke(); g.strokeStyle = col; g.lineWidth = 4 * u; g.stroke(); g.restore();
+    g.save(); g.translate(cx + w * 0.2 + gap * 9 * u, cy2 + gap * 12 * u); g.rotate(gap * 0.5); g.strokeStyle = '#1a1410'; g.lineWidth = 6.5 * u; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.stroke(); g.strokeStyle = col; g.lineWidth = 4 * u; g.stroke(); g.restore();
+    if (state === 'holds' && a2 < 0.8 && !red) { g.strokeStyle = 'rgba(255,200,90,' + (0.8 - a2) + ')'; g.lineWidth = 2 * u; g.beginPath(); g.ellipse(cx, cy2, w * 0.55, w * 0.25, 0, 0, 7); g.stroke(); }
+  };
+  if (!V.chain) {
+    items.forEach((it, j) => {
+      const cx = x0 + (j + 0.5) * (x1 - x0) / m, w = Math.min(70 * u, (x1 - x0) / m * 0.8), st2 = age < 0 ? 'idle' : PROP.val(it.f, e) ? 'holds' : 'snaps';
+      link(cx, cy, w, st2, age);
+      g.fillStyle = '#f3e6c8'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.lab, cx, cy + 26 * u);
+    });
+  } else {
+    // a chain: the premises' links hooked together, hung from the conclusion's plate at the right
+    const prem = items.filter((x) => !x.concl), concl = items.find((x) => x.concl), k = fgK();
+    const w = Math.min(56 * u, (x1 - x0) / (prem.length + 1.4)), brk = age >= 0 && ACL.breaks(k, e), drop = brk ? Math.min(1, red ? 1 : age * 2.5) : 0;
+    prem.forEach((it, j) => {
+      const cx = x0 + w * 0.6 + j * w, st2 = age < 0 ? 'idle' : PROP.val(it.f, e) ? 'idle' : 'slack';
+      link(cx, cy + drop * 18 * u, w, st2, age);
+      g.fillStyle = '#f3e6c8'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.lab, cx, cy + 26 * u + drop * 18 * u);
+    });
+    const px = x0 + w * 0.6 + prem.length * w + 10 * u, on = age >= 0 && PROP.val(concl.f, e);
+    rr(g, px - 2 * u, cy - 14 * u, 34 * u, 28 * u, 5 * u, on ? '#e8c76a' : age >= 0 ? '#3b3530' : '#5a5048', 1.3 * u);
+    g.fillStyle = on ? '#3a2a10' : '#e8dcc0'; g.font = 'bold ' + Math.round(10 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('So', px + 15 * u, cy);
+    if (brk) { g.fillStyle = '#ff8a6a'; g.font = 'bold ' + Math.round(10 * u) + 'px sans-serif'; g.fillText('✕ breaks', (x0 + px) / 2, cy - 30 * u); }
+  }
+  // sparks where something snapped
+  FG.sparks = FG.sparks.filter((d) => now - d.t < 700);
+  for (const d of FG.sparks) { const a2 = (now - d.t) / 700; if (a2 < 0) continue; const r = a2 * d.v * 50 * u; g.globalAlpha = 1 - a2; g.fillStyle = '#ffcf6a'; g.beginPath(); g.arc((x0 + x1) / 2 + Math.cos(d.a) * r, cy + Math.sin(d.a) * r + a2 * a2 * 30 * u, 1.8 * u, 0, 7); g.fill(); g.globalAlpha = 1; }
+  // Petra watches from the anvil; she shakes her head at a snap and cheers a settled call
+  { const pp = FG.petra, a2 = (now - pp.t) / 1000; let dx = 0, dy = 0;
+    if (!red) { if (pp.re === 'shake' && a2 < 0.8) dx = Math.sin(a2 * 36) * 2.5 * u * (1 - a2 / 0.8); if (pp.re === 'cheer' && a2 < 2) dy = -Math.abs(Math.sin(a2 * 7)) * 9 * u * (1 - a2 / 2); if (pp.re === 'nod' && a2 < 0.6) dy = Math.sin(a2 / 0.6 * Math.PI) * 3 * u; }
+    const mx = W * 0.88; rr(g, mx - 30 * u, gy - 16 * u, 22 * u, 16 * u, 3 * u, '#4a4a50', 1.2 * u);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(mx, gy + 1.5 * u, 10 * u, 2.6 * u, 0, 0, 7); g.fill();
+    brDrawWho(g, { kind: 'person', look: ACADEMY.looks.petra }, mx + dx, gy + dy, u, t, { dir: 'l' }); }
+}
+
 /* ---------------- test hooks ---------------- */
 window.__LR = {
   get S() { return S; }, get D() { return D ? { id: D.id, typing: D.typing } : null; }, get screen() { return screen; },
@@ -10286,6 +10755,8 @@ window.__LR = {
   hall() { return DH ? { live: DH.live, reveal: DH.reveal, upto: DH.upto, seated: Object.fromEntries(DH.who.map((w) => [w.p, w.seat])), lamps: Object.assign({}, DH.lamps) } : null; },
   /* v0.8.3 (tests only): an explicit save, as Save and return does, and the Settings save-status line */
   saveNow() { return save(true); }, saveStatus() { return saveStatusText(); },
+  /* v0.8.5 the Symbolic Logic Forge (tests only): the task, its phase, the rows tested and the computed answer */
+  forge() { if (!FG) return null; const k = fgK(); return { i: FG.i, stage: FG.stage, ti: FG.ti, n: FG.st.tasks.length, do: k.do, demo: !!k.demo, phase: FG.phase, busy: fgBusy(), miss: FG.miss, help: fgHelpOn(), pred: FG.pred, tested: Object.keys(FG.tested).map(Number), breakRows: k.do === 'chain' ? ACL.breakRows(k) : null, answer: fgAnswer(k) }; },
   /* v0.8.2 the Cistern (tests only) */
   cistern() { return CI ? { i: CI.i, stage: CI.stage, phase: CI.phase, busy: CI.busy, vi: CI.vi, miss: CI.miss, called: CI.called, ves: CI.ves.state, help: ciHelpOn(), sealed: ACL.sealed(ciV()), tray: ciV().tray.map((x) => [x.id, ACL.pour(ciV(), x.people).fate]) } : null; },
   /* v0.8.1 the Keystone Arch (tests only) */

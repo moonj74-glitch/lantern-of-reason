@@ -5,6 +5,8 @@
    by LOGIC.holds, counterexample cases by the claim's own test, seating puzzles by trying every arrangement. */
 
 /* ---------- exact helpers (tests/academy_content.js checks every authored answer against these) ---------- */
+/* sentences for PROP (content.js): a letter, "not", and "if... then" (a letter may be given as a plain string) */
+const FV = (a) => ({ v: a }), FF = (x) => (typeof x === 'string' ? FV(x) : x), FN = (x) => ({ not: FF(x) }), FI = (a, b) => ({ if: [FF(a), FF(b)] });
 const ACL = {
   /* a case is a counterexample to "every X is Y" exactly when it is an X and is not a Y */
   isCounter(claim, v) { return !!claim.if(v) && !claim.then(v); },
@@ -66,6 +68,20 @@ const ACL = {
     if (seats.some((s) => !(s >= 1 && s <= n)) || new Set(seats).size !== n) return false;
     return pz.clues.every((c) => ACL.seatOk(c, pos, n));
   },
+  /* the Symbolic Logic Forge (v0.8.5). The rack: every row of a truth table, in the usual order (for P, Q: TT, TF, FT, FF) */
+  rack(atoms) { const n = atoms.length, out = []; for (let m = 0; m < (1 << n); m++) { const e = {}; atoms.forEach((a, i) => { e[a] = !(m & (1 << (n - 1 - i))); }); out.push(e); } return out; },
+  /* "A only if B" says: if A, then B */
+  means(s) { return FI(s.only[0], s.only[1]); },
+  /* a chain (an argument) breaks in a row where every premise is true and the conclusion is false */
+  breaks(ch, e) { return ch.p.every((x) => PROP.val(x.f, e)) && !PROP.val(ch.c.f, e); },
+  breakRows(ch) { return ACL.rack(ch.atoms).map((e, r) => (ACL.breaks(ch, e) ? r : -1)).filter((r) => r >= 0); },
+  chainHolds(ch) { return PROP.valid(ch.atoms, ch.p.map((x) => x.f), ch.c.f); },
+  /* two links snap in exactly the same rows */
+  same(atoms, a, b) { return ACL.rack(atoms).every((e) => PROP.val(a, e) === PROP.val(b, e)); },
+  /* is x needed for y, enough for y, both or neither, given what a sentence means */
+  need(atoms, means, x, y) { const needed = PROP.valid(atoms, [means], FI(y, x)), enough = PROP.valid(atoms, [means], FI(x, y)); return needed && enough ? 'both' : needed ? 'needed' : enough ? 'enough' : 'neither'; },
+  /* a sentence in letters: B, ¬B, B → D */
+  sym(F) { return F.v ? F.v : F.not ? '¬' + ACL.sym(F.not) : F.if ? ACL.sym(F.if[0]) + ' → ' + ACL.sym(F.if[1]) : '?'; },
 };
 
 Object.assign(SPEAKERS, {
@@ -74,12 +90,13 @@ Object.assign(SPEAKERS, {
   mira: { n: 'Mira', c: '#e0a3c8' },
   imani: { n: 'Imani', c: '#a6d98f' },
   hob: { n: 'Hob', c: '#e0b070' },
+  petra: { n: 'Petra', c: '#f0a070' },
 });
 
 /* the imagined Socrates scene and the Academy's people. The scene's words are ours; the plaque says what is documented. */
 Object.assign(NODES, {
   'ac.start': { sp: 'oren', t: 'So this is the Academy, or what we’re making of it. Students used to come here just to argue for the fun of it. Look around: there’s an old man in Socrates’ Square who won’t stop asking people questions.', next: 'ac.start.2' },
-  'ac.start.2': { sp: 'oren', t: 'The Argument Workshop and the Deduction Hall are open. The rest is still being built. If you ever want the story of Lowmarket and the wells, the Adventure Gate is south of the fountain.', end: true },
+  'ac.start.2': { sp: 'oren', t: 'The Argument Workshop, the Deduction Hall and Petra’s Forge are open. The rest is still being built. If you ever want the story of Lowmarket and the wells, the Adventure Gate is south of the fountain.', end: true },
 
   'ac.soc.0': { sp: 'narr', t: 'An imagined conversation, in the spirit of Plato’s dialogues. The words here are ours, not Plato’s. A barefoot old man is questioning a young guard, who has just declared: “Courage is never retreating. A brave guard holds the line. Always.”', next: 'ac.soc.1' },
   'ac.soc.1': { sp: 'socrates', t: 'Ah, a student. Help us test Dion’s claim. Which of these would trouble it?',
@@ -132,7 +149,7 @@ Object.assign(NODES, {
 
   'ac.mira': { sp: 'mira', t: () => G.acDone('argument') ? 'You’ve been through every bench in the Workshop. Come back whenever you want to practise again.' : 'Welcome! The Workshop’s through that door. We take arguments apart, find what holds them up, and test them.', end: true },
   'ac.imani': { sp: 'imani', t: () => G.acDone('deduction') ? 'You solved the hall’s bench puzzle on your own. I’ll have harder ones when the next wing opens.' : 'The Deduction Hall is a place for patient people. No guessing: every seat you fill, you can prove.', end: true },
-  'ac.forge': { sp: 'narr', t: 'THE SYMBOLIC LOGIC FORGE. Opening later: propositions, truth tables, conditionals and proofs. Scaffolding still covers the door.', end: true },
+  'ac.petra': { sp: 'petra', t: () => G.acDone('forge') ? 'You’ve pulled every chain on my rack. Come back whenever you want to test an “if” again.' : 'This is the Symbolic Logic Forge. I forge “if”s, and then I try to break them. The door’s right there.', end: true },
   'ac.lab': { sp: 'narr', t: 'THE EVIDENCE LABORATORY. Opening later: causes and correlations, samples, chances, fair tests and sources. The windows are still papered over.', end: true },
   'ac.garden': { sp: 'narr', t: 'THE PARADOX GARDEN. Opening later: puzzles about knowledge, identity, minds and right and wrong. Just inside the hedge, someone has left a little heap of sand.', end: true },
   'ac.board': { sp: 'narr', t: 'The Academy notice board. A map of the grounds is pinned to it.', fx: () => G.acMap(), end: true },
@@ -179,6 +196,7 @@ const ACADEMY = {
     studentA: { robe: '#d7a440', trim: '#f6e2a6', skin: '#e0b090', hair: '#a3542a' },
     studentB: { robe: '#6b4a8f', trim: '#d0b4ee', skin: '#9c6a4c', hair: '#3b2a1c' },
     hob: { robe: '#8a5a2c', trim: '#e6c27a', skin: '#d6a47e', hair: '#7a4a22', apron: '#5b6b3a' },
+    petra: { robe: '#7a3f2c', trim: '#f0a070', skin: '#b07a56', hair: '#2a1a12', apron: '#3a3430' },
   },
   ents: [
     { id: 'socrates', map: 'academy', x: 4, y: 11, kind: 'npc', name: 'Socrates', look: 'socrates', act: () => !G.acHas('socrates') ? 'ac.soc.0' : G.acFlag('socfriend') ? 'ac.soc.more' : 'ac.sf.0' },
@@ -189,7 +207,8 @@ const ACADEMY = {
     { id: 'argdoor', map: 'academy', x: 6, y: 6, kind: 'portal', solid: false, enter: true, name: 'Argument Workshop', act: () => { G.acWorkshop('argument'); return null; } },
     { id: 'imani', map: 'academy', x: 21, y: 7, kind: 'npc', name: 'Imani', look: 'imani', act: () => 'ac.imani' },
     { id: 'dedoor', map: 'academy', x: 23, y: 6, kind: 'portal', solid: false, enter: true, name: 'Deduction Hall', act: () => { G.acWorkshop('deduction'); return null; } },
-    { id: 'forge', map: 'academy', label: 'FORGE', x: 26, y: 13, kind: 'sign', name: 'The Logic Forge (opening later)', act: () => 'ac.forge' },
+    { id: 'forgedoor', map: 'academy', x: 26, y: 13, kind: 'portal', solid: false, enter: true, name: 'Symbolic Logic Forge', act: () => { G.acWorkshop('forge'); return null; } },
+    { id: 'petra', map: 'academy', x: 28, y: 14, kind: 'npc', name: 'Petra, the smith', look: 'petra', act: () => 'ac.petra' },
     { id: 'lab', map: 'academy', label: 'LAB', x: 26, y: 19, kind: 'sign', name: 'The Evidence Laboratory (opening later)', act: () => 'ac.lab' },
     { id: 'garden', map: 'academy', label: 'GARDEN', x: 5, y: 15, kind: 'sign', name: 'The Paradox Garden (opening later)', act: () => 'ac.garden' },
     { id: 'board', map: 'academy', x: 11, y: 8, kind: 'notice', name: 'Notice board and map', act: () => 'ac.board' },
@@ -224,7 +243,7 @@ const ACADEMY = {
       { x: 3, y: 2, w: 7, h: 4, kind: 'books', label: 'ARGUMENT WORKSHOP' },
       { x: 12, y: 2, w: 6, h: 4, kind: 'theatre', label: 'STRAWMAN THEATRE' },
       { x: 20, y: 2, w: 7, h: 4, kind: 'court', label: 'DEDUCTION HALL' },
-      { x: 24, y: 9, w: 5, h: 4, kind: 'station', label: 'LOGIC FORGE' },
+      { x: 24, y: 9, w: 5, h: 4, kind: 'forge', label: 'LOGIC FORGE' },
       { x: 24, y: 15, w: 5, h: 4, kind: 'healer', label: 'EVIDENCE LAB' },
     ];
     MAPS.academy = { id: 'academy', name: 'Lantern Academy', W, H, g, B, dark: false };
@@ -240,6 +259,7 @@ const ACADEMY = {
     if (!G.acDone('argument')) return pointTo('argdoor', 'Mira’s Argument Workshop is the building in the north-west corner. Go in through the door.');
     if (!G.acDone('theatre')) return pointTo('theatredoor', 'There’s a little theatre between the Workshop and the Hall. Two actors keep getting each other’s arguments wrong. Go and see.');
     if (!G.acDone('deduction')) return pointTo('dedoor', 'Imani’s Deduction Hall is the building in the north-east corner, with the pillars.');
+    if (!G.acDone('forge')) return pointTo('forgedoor', 'Petra’s Symbolic Logic Forge is east of the square, with the smoking chimney. She tests “if”s by trying to break them.');
     if (!G.acHas('liar')) return 'You’ve done everything that’s open. People say something is written by the Paradox Garden that you can only see with the lantern up.';
     if (!G.acHas('heap')) return pointTo('sandheap', 'Someone left a heap of sand inside the Paradox Garden’s hedge. I wonder what they were counting.');
     if (!G.acHas('converse')) return pointTo('cat', 'Imani’s cat sits by the Deduction Hall wall. It always looks as if it knows something about that wall.');
@@ -255,7 +275,7 @@ const ACADEMY = {
     validity: { name: 'Valid is not the same as true', where: 'Argument Workshop' },
     deduction: { name: 'Step-by-step deduction', where: 'Deduction Hall' },
     /* later skills, so adventures can name them now; their areas are not built yet */
-    conditionals: { name: 'Conditionals and truth tables', where: 'Symbolic Logic Forge (opening later)', later: true },
+    conditionals: { name: 'Conditionals and truth tables', where: 'Symbolic Logic Forge' },
     causation: { name: 'Cause and correlation', where: 'Evidence Laboratory (opening later)', later: true },
     sampling: { name: 'Fair samples', where: 'Evidence Laboratory (opening later)', later: true },
     sources: { name: 'Weighing sources', where: 'Evidence Laboratory (opening later)', later: true },
@@ -294,6 +314,9 @@ const ACADEMY = {
     { id: 'deduction', name: 'Deduction', kind: 'Tool', how: 'Solve the Deduction Hall’s last puzzle on your own.',
       text: 'Reasoning from fixed facts, one step at a time, ruling out what cannot be true until only what must be true is left.',
       tool: 'Write down what’s fixed first. Rule things out. Combine two clues when one alone isn’t enough.' },
+    { id: 'ifthen', name: 'If… then', kind: 'Tool', how: 'Finish Petra’s bench in the Symbolic Logic Forge.',
+      text: '“If P, then Q” is broken only when P happens and Q doesn’t. “Only if” names what is needed, not what is enough. Q happening doesn’t show that P did; no P doesn’t show no Q. “If P then Q” says the same as “if not Q, then not P.”',
+      tool: 'To test an “if,” look for the one row that breaks it: P true and Q false. “A only if B” means “if A, then B.”' },
     { id: 'heap', name: 'The Heap', kind: 'Paradox', hidden: true, how: 'Somewhere in the Academy, only by lantern light.',
       text: 'A puzzle ancient Greek philosophers already argued about. One grain of sand isn’t a heap, and adding one grain never seems to make the difference. Yet almost everyone thinks heaps exist. It shows how vague words like “heap,” “tall” or “rich” work.',
       tool: 'When someone says “there’s no exact line, so there’s no real difference,” point to the clear cases at each end.' },
@@ -580,6 +603,96 @@ ACADEMY.WORKSHOPS = {
                 { notNextTo: ['Quin', 'Sol'], t: 'Quin does not sit next to Sol.' }] },
             given: 0, target: 5, solve: true,
             hint: 'Start with what’s fixed or nearly fixed. Pia and Ros sit together; Quin is to their left; Tam is at an end.' },
+        ] },
+    ],
+  },
+
+  /* ---------- THE SYMBOLIC LOGIC FORGE (v0.8.5): one bench, SHOW → GUIDE → PRACTICE → APPLY ----------
+     An "if" is a link between two lamps (a lit lamp: that sentence is true). Petra tests links on a rack of moulds, one for
+     each row of the truth table: a link snaps only when its IF lamp is lit and its THEN lamp is dark. An argument is a chain:
+     its premises hooked together and hung from its conclusion; it breaks in a row where every premise is true and the
+     conclusion false. Every verdict is computed by PROP (content.js) and ACL above, never looked up. Each step is a list of
+     tasks: `row` (does this link hold in this row?), `turn` (which way does an "only if" run?), `need` (needed or enough?),
+     `same` (do two links snap in the same rows?) and `chain` (does the argument hold?). `demo` tasks are Petra's. */
+  forge: {
+    title: 'The Symbolic Logic Forge', host: 'petra', leave: 'Forge',
+    welcome: 'I forge “if”s, then I try to break them. One bench for now: links, “only if,” and chains.',
+    benches: [
+      { id: 'conditionals', skill: 'conditionals', card: 'ifthen', title: 'If… then: links and chains',
+        steps: [
+          { kind: 'forge', title: 'The Bellows', atoms: ['P', 'F'], names: { P: 'the bellows are pumped', F: 'the fire glows' }, letters: false,
+            t: 'Watch first. I’ll test this link in three rows; the last row is yours.',
+            say: 'An “if” is a link between two lamps. A lit lamp means that part is true; a dark one means it’s false. The link snaps only when the IF lamp is lit and the THEN lamp is dark.',
+            ask: 'Ask: is the IF lamp lit and the THEN lamp dark? Only that snaps a link.',
+            link: { t: 'If the bellows are pumped, the fire glows.', f: FI('P', 'F') },
+            tasks: [
+              { do: 'row', demo: true, e: { P: true, F: true }, say: 'Both lamps lit: the bellows were pumped, and the fire glows. That’s just what the link says, so I say it holds.', why: 'Holds: the IF happened, and so did the THEN.' },
+              { do: 'row', demo: true, e: { P: true, F: false }, say: 'Pumped, but the fire stays dark. I say it snaps.', why: 'Snaps: the IF happened and the THEN didn’t. That is the only kind of row that breaks a link.' },
+              { do: 'row', demo: true, e: { P: false, F: true }, say: 'Nobody pumped the bellows, yet the fire glows: someone lit it another way. I say it holds.', why: 'Holds: the IF didn’t happen, so this row can’t break the link. In logic, that counts as true. Everyday “if”s often hint at more; this link promises only this.' },
+              { do: 'row', e: { P: false, F: false }, why: 'Holds: the IF didn’t happen, so this row can’t break the link. In logic, that counts as true.' }],
+            lesson: '“If P, then Q” snaps in one row only: P lit and Q dark. The link doesn’t ask whether one lamp lights the other. It only asks whether what it says was broken.' },
+          { kind: 'forge', guided: true, title: 'The Forge Door', atoms: ['D', 'B'], names: { D: 'the door opens', B: 'the bar is lifted' }, letters: true,
+            t: 'Your turn, with help. Letters stand for sentences now, and an arrow is a link: B → D means “if B, then D.”',
+            say: 'There’s a sign on my door: “The forge door opens only if the bar is lifted.” Which way does that link run?',
+            ask: 'Ask: is the IF lamp lit and the THEN lamp dark? Only that snaps a link.',
+            hint: '“Only if” names what is needed. The door can’t open without the bar. That doesn’t mean lifting the bar always opens it.',
+            tasks: [
+              { do: 'turn', s: { t: 'The forge door opens only if the bar is lifted.', only: ['D', 'B'] },
+                options: [{ t: 'If the door opens, the bar was lifted.', f: FI('D', 'B') }, { t: 'If the bar is lifted, the door opens.', f: FI('B', 'D') }],
+                e: { D: false, B: true }, row: 'Petra lifts the bar, but the door is rusted shut.',
+                why: 'The sign allows a door that sticks: it only says the door can’t open without the bar. D → B holds in this row. B → D snaps, so B → D says more than the sign did. And one row that holds proves nothing: a row can break a link, never prove one.' },
+              { do: 'need', of: ['B', 'D'], s: { only: ['D', 'B'] }, q: 'So is lifting the bar needed for the door to open, enough to open it, or both?',
+                whys: { needed: 'Needed, not enough. The door can’t open unless the bar is lifted, but the rusted door shows that lifting the bar doesn’t always open it.',
+                  enough: 'Not enough: the rusted door had its bar lifted and stayed shut. The bar is needed: the door can’t open without it.',
+                  both: 'Only needed: the rusted door had its bar lifted and stayed shut, so lifting it isn’t enough. “Only if” names what is needed, not what is enough.' } },
+              { do: 'same', a: { t: 'If the door is open, the bar was lifted.', f: FI('D', 'B') }, b: { t: 'If the bar isn’t lifted, the door isn’t open.', f: FI(FN('B'), FN('D')) },
+                say: 'Now turn it around and flip both parts. ¬ means “not”: ¬B is lit exactly when B is dark.', q: 'Will these two links snap in exactly the same rows?',
+                why: 'The same rows: each snaps only when the door is open and the bar isn’t lifted. “If P then Q” says the same as “if not Q, then not P.”' }],
+            lesson: '“Only if” names what is needed, not what is enough. And a link turned around and flipped, “if not Q, then not P,” says just what it said before.' },
+          { kind: 'forge', title: 'Chains',
+            t: 'Now with less help. A chain is an argument: its premises are links hooked together and hung from the conclusion.',
+            say: 'A chain breaks if any row has every premise true and the conclusion false. Watch me pull two chains; then four are yours.',
+            ask: 'Ask of each row: is every premise true here? If so, is the conclusion false?',
+            tasks: [
+              { do: 'chain', demo: true, atoms: ['H', 'S'], names: { H: 'the iron is hot', S: 'the iron can be shaped' },
+                p: [{ t: 'If the iron is hot, it can be shaped.', f: FI('H', 'S') }, { t: 'The iron is hot.', f: FV('H') }], c: { t: 'The iron can be shaped.', f: FV('S') },
+                say: 'I say this chain holds. To earn that, I have to try every row.', why: 'Holds: the only row with both premises true has the conclusion true as well.',
+                name: 'If P then Q, and P: so Q. This shape always holds (it’s called modus ponens).' },
+              { do: 'chain', demo: true, atoms: ['M', 'A'], names: { M: 'the hammer strikes', A: 'the anvil rings' },
+                p: [{ t: 'If the hammer strikes, the anvil rings.', f: FI('M', 'A') }], c: { t: 'If the anvil rings, the hammer struck.', f: FI('A', 'M') },
+                say: 'This one turns a link around. I say it snaps, so I have to find the row that breaks it.', why: 'Snaps: the anvil rings but no hammer struck (someone dropped the tongs on it). The premise is true there, and the conclusion is false.',
+                name: 'A link turned around (its converse) says something new, and it can break, as the forge door showed.' },
+              { do: 'chain', atoms: ['T', 'N'], names: { T: 'Petra is at the anvil', N: 'the forge is noisy' },
+                p: [{ t: 'If Petra is at the anvil, the forge is noisy.', f: FI('T', 'N') }, { t: 'The forge is noisy.', f: FV('N') }], c: { t: 'Petra is at the anvil.', f: FV('T') },
+                why: 'Snaps: the forge is noisy and Petra isn’t at the anvil (the apprentice is sawing). Both premises are true there, and the conclusion is false.',
+                name: 'Affirming the consequent: Q can happen for other reasons, so Q doesn’t show P.' },
+              { do: 'chain', atoms: ['C', 'W'], names: { C: 'the coals are lit', W: 'the forge is warm' },
+                p: [{ t: 'If the coals are lit, the forge is warm.', f: FI('C', 'W') }, { t: 'The forge isn’t warm.', f: FN('W') }], c: { t: 'The coals aren’t lit.', f: FN('C') },
+                why: 'Holds: the only row with both premises true has the coals dark, so the conclusion is true there as well.',
+                name: 'If P then Q, and not Q: so not P. This shape always holds too (modus tollens).' },
+              { do: 'chain', atoms: ['E', 'L'], names: { E: 'the apprentice feeds the coals', L: 'the fire stays lit' },
+                p: [{ t: 'If the apprentice doesn’t feed the coals, the fire doesn’t stay lit.', f: FI(FN('E'), FN('L')) }], c: { t: 'If the fire stays lit, the apprentice fed the coals.', f: FI('L', 'E') },
+                why: 'Holds: in every row where the premise holds, so does the conclusion. They snap in the same row.',
+                name: 'Turned around and flipped (the contrapositive): it says just what the premise says, so it always holds.' },
+              { do: 'chain', atoms: ['R', 'K'], names: { R: 'Petra rings the bell', K: 'the work is done' },
+                p: [{ t: 'If Petra rings the bell, the work is done.', f: FI('R', 'K') }, { t: 'Petra didn’t ring the bell.', f: FN('R') }], c: { t: 'The work isn’t done.', f: FN('K') },
+                why: 'Snaps: the work is done and the bell wasn’t rung (Petra forgot). Both premises are true there, and the conclusion is false.',
+                name: 'Denying the antecedent: no P doesn’t show no Q.' }],
+            lesson: 'Two shapes always hold: “if P then Q, and P, so Q” and “if P then Q, and not Q, so not P.” Two tempting ones snap: Q doesn’t show P, and no P doesn’t show no Q.' },
+          { kind: 'forge', apply: true, title: 'The Lamp-Lighter',
+            t: 'A new place, on your own: the lamp-lighter’s round. Careful with “only if.”',
+            say: 'Two chains from the lamp-lighter’s round. Say whether each holds or snaps, then show it.',
+            ask: 'Ask of each row: is every premise true here? If so, is the conclusion false?',
+            tasks: [
+              { do: 'chain', atoms: ['L', 'V'], names: { L: 'the street lamp is lit', V: 'the lamp-lighter has been by' },
+                p: [{ t: 'The street lamp is lit only if the lamp-lighter has been by.', f: FI('L', 'V'), only: true }, { t: 'The lamp-lighter hasn’t been by.', f: FN('V') }], c: { t: 'The street lamp isn’t lit.', f: FN('L') },
+                why: 'Holds: turned the right way round, the first premise is L → V. The only row with both premises true has the lamp dark, so the conclusion is true there as well.',
+                name: '“Only if,” turned the right way round, then “if P then Q, and not Q, so not P.”' },
+              { do: 'chain', atoms: ['L', 'V'], names: { L: 'the street lamp is lit', V: 'the lamp-lighter has been by' },
+                p: [{ t: 'The street lamp is lit only if the lamp-lighter has been by.', f: FI('L', 'V'), only: true }, { t: 'The lamp-lighter has been by.', f: FV('V') }], c: { t: 'The street lamp is lit.', f: FV('L') },
+                why: 'Snaps: the lamp-lighter came by and the lamp is still dark (its wick was wet). Both premises are true there, and the conclusion is false.',
+                name: 'Reading “only if” as “if”: the lamp-lighter is needed for a lit lamp, not enough for one.' }],
+            lesson: 'To show a chain holds, try every row. To show it snaps, find one row with every premise true and the conclusion false. And turn every “only if” the right way round first.' },
         ] },
     ],
   },

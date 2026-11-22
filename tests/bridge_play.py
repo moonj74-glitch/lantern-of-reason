@@ -101,3 +101,36 @@ def ci_quick(r, press):
             k = next(j for j, x in enumerate(c['tray']) if x[1] == 'leak')
             c = ci_pour(r, press, k, 'leak'); ok = ok and c['ves'] == 'leak'
     return False
+
+# ---------- v0.8.5: the Symbolic Logic Forge ----------
+def fg(r): return r.js("() => window.__LR.forge()")
+def fg_idle(r, ms=60000):
+    """wait until the forge is open and nothing is moving (Petra's demonstrations count as moving); returns its state"""
+    for _ in range(ms // 100):
+        f = fg(r)
+        if f and not f['busy']: return f
+        r.page.wait_for_timeout(100)
+    return fg(r)
+def fg_msg(r): return r.js("() => { const m = document.querySelector('#fgMsg'); return m && !m.hidden ? [m.className, m.textContent] : null; }")
+def fg_pred(r): return r.js("() => { const p = document.querySelector('#fgPred'); return p && !p.hidden ? p.textContent : ''; }")
+def fg_say(r, press, p):
+    """answer the open question ('holds'/'snaps', an option's index, 'needed'/'enough'/'both', 'same'/'differ') and wait"""
+    press(f'#fgPred .fgp[data-p="{p}"]'); r.page.wait_for_timeout(150); return fg_idle(r)
+def fg_test(r, press, row):
+    press(f'#fgWork .fgtest[data-r="{row}"]'); r.page.wait_for_timeout(150); return fg_idle(r)
+def fg_quick(r, press, stop=4):
+    """play the remaining forge tasks the right way (chains: test the breaking row, or every row), up to step `stop` (1-4)
+    and open the next one. True if every step ended done."""
+    ok = True
+    for _ in range(80):
+        f = fg_idle(r)
+        if not f: return ok
+        if f['phase'] in ('settled', 'done'):
+            last = f['phase'] == 'done' and f['i'] + 1 >= stop
+            press('#fgNext'); r.page.wait_for_timeout(400)
+            if last: return ok
+            continue
+        if f['do'] == 'chain' and f['phase'] == 'test':
+            f = fg_test(r, press, (f['breakRows'] or [x for x in range(4) if x not in f['tested']])[0]); continue
+        f = fg_say(r, press, f['answer']); ok = ok and (f['pred'] is not None)
+    return False

@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.4';
+const VERSION = '0.8.5';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1587,6 +1587,8 @@ function drawBuilding(g, b) {
   if (b.kind === 'mill') { roof = '#5a6a4a'; wall = '#e0d4b8'; door = '#4a3a26'; }
   if (b.kind === 'bakers') { roof = '#a8553a'; wall = '#f0e2c4'; door = '#6a3a22'; }
   if (b.kind === 'theatre') { roof = '#8e2f3a'; wall = '#efe0c4'; door = '#5a1e24'; }
+  if (b.kind === 'forge') { roof = '#4a3e3a'; wall = '#c9b49a'; door = '#3a2418';   // a smithy: a sooty roof and a chimney with a glow
+    rr(g, px + w - 26, py - 12, 14, 20, 2, '#6a5a52', 1); g.fillStyle = 'rgba(255,150,60,.55)'; g.fillRect(px + w - 23, py - 12, 8, 3); }
   const roofH = h - T;
   // v0.6.6: soft shaded walls, shingled roofs with a lit ridge and a dark eave, framed windows, arched doors
   g.fillStyle = 'rgba(0,0,0,.24)'; g.beginPath(); g.ellipse(px + w / 2 + 3, py + h + 2, w / 2 + 2, 5, 0, 0, 7); g.fill();
@@ -2509,7 +2511,7 @@ const AC_PLACES = [
   { id: 'theatre', name: 'The Strawman Theatre', at: [15, 7], note: 'Juno, Pip and Bram on stage' },
   { id: 'dedoor', name: 'The Deduction Hall', at: [23, 7], note: 'Imani’s seating puzzles' },
   { id: 'gate', name: 'The Adventure Gate', at: [14, 19], note: 'the story campaign' },
-  { id: 'forge', name: 'The Symbolic Logic Forge', at: [26, 14], later: true },
+  { id: 'forgedoor', name: 'The Symbolic Logic Forge', at: [26, 14], note: 'Petra’s links and chains' },
   { id: 'lab', name: 'The Evidence Laboratory', at: [26, 20], later: true },
   { id: 'garden', name: 'The Paradox Garden', at: [5, 14], later: true },
 ];
@@ -2572,7 +2574,7 @@ function openWorkshop(wid) {
     const done = acBenchDone(b.id), at = a.benches[b.id] || 0;
     return '<button class="choice acbench' + (done ? ' done' : '') + '" data-b="' + i + '"><b>' + esc(b.title) + '</b><small>' + (done ? 'Done. Card: ' + esc((ACADEMY.CARDS.find((c) => c.id === b.card) || {}).name || '') + '. Do it again any time.' : at ? 'Step ' + (at + 1) + ' of ' + b.steps.length + ': carry on where you left off' : b.steps.length + ' steps') + (b.place ? ' ' + esc(b.place) : '') + '</small></button>';
   }).join('');
-  openModal('<div class="achead"></div><h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.welcome) + '</p><div class="opts">' + list + '</div><div class="row btns"><button class="btn" id="wsLeave">Leave the ' + (wid === 'argument' ? 'Workshop' : 'Hall') + '</button></div>', 'workshop');
+  openModal('<div class="achead"></div><h2>' + esc(W.title) + '</h2><p class="sub">' + esc(W.welcome) + '</p><div class="opts">' + list + '</div><div class="row btns"><button class="btn" id="wsLeave">Leave the ' + (W.leave || (wid === 'argument' ? 'Workshop' : 'Hall')) + '</button></div>', 'workshop');
   $('#modalBody .achead').appendChild(hostFace(W.host));
   document.querySelectorAll('#modalBody .acbench').forEach((b) => b.onclick = () => { brFrom = 'workshop'; const bench = W.benches[+b.dataset.b]; const at = acBenchDone(bench.id) ? 0 : (a.benches[bench.id] || 0); runStep(wid, bench, at); });
   $('#wsLeave').onclick = () => { WS = null; modalOnClose = null; closeModal(); };
@@ -2616,7 +2618,7 @@ function primaryBtn(btns, label, fn, id) { const b = document.createElement('but
 function runStep(wid, bench, i) {
   WS = { wid, bench: bench.id, step: i };
   const st = bench.steps[i];
-  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge, arch: openArch, cistern: openCistern })[st.kind](wid, bench, i, st);
+  ({ show: stepShow, tag: stepTag, counter: stepPick, pick: stepPick, valid: stepValid, world: stepPick, demo: stepDemo, grid: stepGrid, bridge: openBridge, arch: openArch, cistern: openCistern, forge: openForge })[st.kind](wid, bench, i, st);
 }
 const ROLE_NAMES = { premise: 'Premise', conclusion: 'Conclusion', neither: 'Neither' };
 function sentenceHtml(sents, roles, opts) {
@@ -4128,6 +4130,334 @@ function ciLoop(now) {
     brDrawWho(g, { kind: 'person', look: ACADEMY.looks.mira }, mx + dx, gy + dy, u, t, { dir: 'l' }); }
 }
 
+/* ---------------- The Symbolic Logic Forge (v0.8.5) ----------------
+   The conditionals bench, played as a toy. Every sentence is a lamp (lit: true, dark: false). An "if" is a link between two
+   lamps: it snaps only when its IF lamp is lit and its THEN lamp is dark. An argument is a chain: it breaks in a row where
+   every premise is true and the conclusion is false. The rack under the stage is the truth table itself, filled in as rows
+   are tested, so the canvas is never needed. Every verdict comes from PROP and ACL. The player says first what will happen;
+   wrong calls are played out and explained, never refused; a chain called "holds" is earned only by trying every row, and
+   one called "snaps" only by finding the row that breaks it. Help fades as on the other toys. The `forge` workshop's bench. */
+let FG = null;
+const FG_WORD = { lit: 'lit', dark: 'dark', holds: 'holds', snaps: 'snaps', breaks: 'breaks', notest: 'no test' };
+function fgStop() { if (FG) { cancelAnimationFrame(FG.raf); FG.owner = null; } FG = null; }
+const fgK = () => FG.st.tasks[FG.ti];
+const fgBusy = () => !!(FG.busy || FG.demoing);   // a demonstration or an answer being played out keeps everything locked between rows
+const fgAtoms = () => fgK().atoms || FG.st.atoms;
+const fgNames = () => fgK().names || FG.st.names;
+const fgLetters = () => FG.st.letters !== false;   // the first step uses words only; letters arrive with the second
+const fgSym = (f) => '<span class="fgsym">' + esc(ACL.sym(f)) + '</span>';
+/* what a sentence does in a row: a link holds or snaps; any other sentence is a lamp, lit or dark */
+function fgCell(f, e) { const t = PROP.val(f, e); return f.if ? (t ? 'holds' : 'snaps') : (t ? 'lit' : 'dark'); }
+function fgChainCell(k, e) { return ACL.breaks(k, e) ? 'breaks' : k.p.every((x) => PROP.val(x.f, e)) ? 'holds' : 'notest'; }
+function fgAtomName(a, j) { return fgLetters() ? a : j ? 'THEN' : 'IF'; }
+function fgRowWords(e) { return fgAtoms().map((a, j) => fgAtomName(a, j) + ' ' + (e[a] ? 'lit' : 'dark')).join(', '); }
+/* the answer each task is graded against, always computed */
+function fgAnswer(k) {
+  const A = fgAtoms();
+  if (k.do === 'row') return fgCell(FG.st.link.f, k.e);
+  if (k.do === 'turn') return k.options.findIndex((o) => ACL.same(A, o.f, ACL.means(k.s)));
+  if (k.do === 'need') return ACL.need(A, ACL.means(k.s), k.of[0], k.of[1]);
+  if (k.do === 'same') return ACL.same(A, k.a.f, k.b.f) ? 'same' : 'differ';
+  if (k.do === 'chain') return ACL.chainHolds(k) ? 'holds' : 'snaps';
+  return null;
+}
+const fgRowOf = (e) => ACL.rack(fgAtoms()).findIndex((x) => fgAtoms().every((a) => x[a] === e[a]));
+function openForge(wid, bench, i) {
+  if (!acState()) return;
+  fgStop(); ciStop(); brStop(); arStop();
+  const st = bench.steps[i], stage = stageOf(st, i);
+  WS = { wid, bench: bench.id, step: i }; SFX.door();
+  openModal('<div class="thwrap thc thsolo brwrap ciwrap fgwrap"><h2 class="sr-only">The Symbolic Logic Forge</h2><div class="thtop"><span id="fgTop"></span></div>' +
+    '<div class="thsay"><div class="thbub thA on" id="fgSay" aria-live="off"></div></div>' +
+    '<div class="thstage brstage cistage fgstage"><canvas id="fgCv" aria-hidden="true"></canvas></div>' +
+    '<div class="thcoach" id="fgCoach"><p class="thtask" id="fgTask"></p><p class="pmsg" id="fgMsg" role="status" hidden></p></div>' +
+    '<div class="thwork brwork" id="fgWork"></div><div class="row btns" id="fgBtns"></div></div>', 'bridge forge');
+  FG = { wid, bench, i, st, stage, ti: 0, phase: 'predict', busy: false, miss: 0, pred: null, tested: {}, now: -1, raf: 0,
+    view: { e: null, t: 0 }, petra: { re: null, t: 0 }, sparks: [] };
+  FG.owner = FG;
+  $('#modalClose').setAttribute('aria-label', 'Leave the forge');
+  modalOnClose = () => { fgStop(); WS = null; $('#modalClose').setAttribute('aria-label', 'Close'); };
+  fgSize(); FG.raf = requestAnimationFrame(fgLoop);
+  $('#fgMsg').onclick = () => fgMsg(null);
+  if (!fgSize.wired) { fgSize.wired = true; window.addEventListener('resize', () => { if (FG) fgSize(); }); }
+  $('#fgTop').textContent = (i + 1) + ' of ' + bench.steps.length + ' · ' + st.title + ' · ' + BR_STAGE[stage];
+  fgSay(esc(st.say));
+  announce('The Symbolic Logic Forge. Step ' + (i + 1) + ' of ' + bench.steps.length + ': ' + st.title + '. Petra says: ' + st.say);
+  fgTask(0);
+}
+function fgSize() { const c = $('#fgCv'); if (!c || !FG) return; const r = c.parentNode.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5); c.width = Math.min(2400, Math.max(10, Math.round(r.width * d))); c.height = Math.min(900, Math.max(10, Math.round(r.height * d))); }
+/* on a small screen the stage gives up height first, then Petra's opening line; if that is still not enough while the player
+   is saying what will happen, the rack (nothing in it yet but lamps) steps aside until rows are tested */
+function fgFit() {
+  const wk = $('#fgWork'), wrap = wk && wk.closest('.fgwrap'); if (!wrap || !FG) return; const over = () => wk.scrollHeight > wk.clientHeight + 2;
+  wrap.classList.remove('tight', 'nosay', 'norack');
+  if (over()) { wrap.classList.add('tight'); if (over()) { wrap.classList.add('nosay'); if (over() && FG.phase === 'predict' && fgK().do !== 'row') wrap.classList.add('norack'); } }
+  fgSize();
+}
+function fgSay(html) { const el = $('#fgSay'); if (el) el.innerHTML = '<span class="thwho">Petra</span>' + html; fgFit(); }
+function fgTaskLine(t) { const el = $('#fgTask'); if (el) el.textContent = t; fgFit(); }
+function fgMsg(ok, t) {
+  const m = $('#fgMsg'); if (!m) return; const c = $('#fgCoach'), wk = $('#fgWork'), wr = wk && wk.closest('.fgwrap');
+  if (wk) wk.classList.toggle('hasmsg', t != null); if (wr) wr.classList.toggle('msgon', t != null);
+  if (t == null) { m.hidden = true; c.classList.remove('msg'); fgFit(); return; }
+  m.hidden = false; c.classList.add('msg'); m.className = 'pmsg ' + (ok === true ? 'good' : ok === false ? 'bad' : ''); m.textContent = t; fgFit();
+  announce(t); if (ok === true) SFX.good(); else if (ok === false) SFX.wrong();
+}
+function fgButtons(list) {
+  const box = $('#fgBtns'); if (!box) return; box.innerHTML = '';
+  for (const [label, fn, primary, id] of list) { const b = document.createElement('button'); b.className = 'btn' + (primary ? ' primary' : ''); b.textContent = label; if (id) b.id = id; b.onclick = fn; box.appendChild(b); }
+  const out = document.createElement('button'); out.className = 'btn'; out.id = 'fgLeave'; out.textContent = 'Leave'; out.setAttribute('aria-label', 'Leave the forge, back to the bench list');
+  out.onclick = () => { const wid = FG && FG.wid; modalOnClose && modalOnClose(); modalOnClose = null; if (wid) openWorkshop(wid); else closeModal(); }; box.appendChild(out);
+  box.classList.toggle('only-leave', !list.length);   // like the theatre: while there is nothing else to press, the close button leaves
+  fgFit(); const p = box.querySelector('.primary'); if (p && !isTouch) p.focus({ preventScroll: true });
+}
+function fgSeq(steps) { if (!FG) return; const owner = FG.owner; let j = 0; const next = () => { if (!FG || FG.owner !== owner) return; const f = steps[j++]; if (f) f(next); }; next(); }
+/* help fades: always while watching and with help; after one miss when practising; after two on your own */
+function fgHelpOn() { return FG.stage === 'show' || FG.stage === 'guide' || (FG.stage === 'practice' && FG.miss >= 1) || FG.miss >= 2; }
+function fgCols(k) {
+  const A = fgAtoms(), cols = A.map((a, j) => ({ h: fgAtomName(a, j), f: FV(a), atom: true }));
+  if (k.do === 'row') cols.push({ h: fgLetters() ? ACL.sym(FG.st.link.f) : 'Link', f: FG.st.link.f });
+  if (k.do === 'turn' || k.do === 'need') { const tk = k.do === 'turn' ? k : FG.st.tasks.find((x) => x.do === 'turn'); for (const o of tk.options) cols.push({ h: ACL.sym(o.f), f: o.f }); }
+  if (k.do === 'same') cols.push({ h: ACL.sym(k.a.f), f: k.a.f }, { h: ACL.sym(k.b.f), f: k.b.f });
+  if (k.do === 'chain') { k.p.forEach((x, j) => cols.push({ h: String(j + 1), f: x.f })); cols.push({ h: 'So', f: k.c.f }, { h: 'Chain', chain: true }); }
+  return cols;
+}
+function fgRackHtml(k) {
+  const cols = FG.cols = fgCols(k), test = k.do === 'chain';
+  let h = '<table class="fgrack" aria-label="The rack: one row for each way the lamps can be lit or dark"><thead><tr><th scope="col">' + (test ? '<span class="sr-only">Row</span>' : 'Row') + '</th>' + cols.map((c) => '<th scope="col">' + esc(c.h) + '</th>').join('') + '</tr></thead><tbody>';
+  ACL.rack(fgAtoms()).forEach((e, r) => { h += '<tr data-r="' + r + '"><th scope="row">' + (test ? '<button class="fgtest" data-r="' + r + '" disabled>Test ' + (r + 1) + '</button>' : String(r + 1)) + '</th>' + cols.map((_, j) => '<td data-c="' + j + '"></td>').join('') + '</tr>'; });
+  return h + '</tbody></table>';
+}
+/* fill the rack: the lamps of every row are always shown; links, premises and the chain only in rows that were tested */
+function fgPaint() {
+  if (!FG) return; const rows = ACL.rack(fgAtoms()), k = fgK();
+  document.querySelectorAll('#fgWork .fgrack tbody tr').forEach((tr) => {
+    const r = +tr.dataset.r, e = rows[r], on = !!FG.tested[r];
+    tr.classList.toggle('now', FG.now === r); tr.classList.toggle('done', on);
+    tr.querySelectorAll('td').forEach((td) => {
+      const c = FG.cols[+td.dataset.c], v = c.atom ? fgCell(c.f, e) : !on ? null : c.chain ? fgChainCell(k, e) : fgCell(c.f, e);
+      td.className = v ? 'c-' + v : ''; td.textContent = v ? FG_WORD[v] : '';
+    });
+    const b = tr.querySelector('.fgtest');
+    if (b) { b.disabled = on || FG.phase !== 'test' || fgBusy(); b.setAttribute('aria-label', 'Test row ' + (r + 1) + ': ' + fgRowWords(e) + (on ? ', tested' : '')); }
+  });
+}
+function fgItems(k) {
+  if (k.do === 'row') return [{ f: FG.st.link.f, lab: fgLetters() ? ACL.sym(FG.st.link.f) : 'IF → THEN' }];
+  if (k.do === 'turn' || k.do === 'need') { const tk = k.do === 'turn' ? k : FG.st.tasks.find((x) => x.do === 'turn'); return tk.options.map((o) => ({ f: o.f, lab: ACL.sym(o.f) })); }
+  if (k.do === 'same') return [{ f: k.a.f, lab: ACL.sym(k.a.f) }, { f: k.b.f, lab: ACL.sym(k.b.f) }];
+  return k.p.map((x, j) => ({ f: x.f, lab: String(j + 1) })).concat([{ f: k.c.f, lab: 'So', concl: true }]);
+}
+/* a new task: the sentences, the letters, the rack and what to say first */
+function fgTask(ti) {
+  // the rack keeps its filled rows while the same link is tested row by row, and for the question about the row just tested
+  const st = FG.st, k = st.tasks[ti], keep = k.do === 'need' || (k.do === 'row' && ti > 0);
+  Object.assign(FG, { ti, phase: 'predict', busy: false, pred: null, now: -1 }); if (!keep) FG.tested = {};
+  FG.view = { e: null, t: 0, items: fgItems(k), chain: k.do === 'chain' };
+  const A = fgAtoms(), N = fgNames(), L = fgLetters(), sign = (k.s && k.s.t) || (k.do === 'need' && st.tasks.find((x) => x.do === 'turn').s.t);
+  let top = '';
+  if (k.do === 'row') top = '<div class="ciarg fgarg"><p><span class="cinum">If</span>' + esc(st.link.t) + (L ? fgSym(st.link.f) : '') + '</p></div>';
+  if (sign) top = '<div class="ciarg fgarg"><p><span class="cinum">Sign</span>' + esc(sign) + '</p></div>';
+  if (k.do === 'same') top = '<div class="ciarg fgarg"><p><span class="cinum">A</span>' + esc(k.a.t) + fgSym(k.a.f) + '</p><p><span class="cinum">B</span>' + esc(k.b.t) + fgSym(k.b.f) + '</p></div>';
+  if (k.do === 'chain') top = '<div class="ciarg fgarg" id="fgArg">' + k.p.map((x, j) => '<p><span class="cinum">' + (j + 1) + '</span>' + esc(x.t) + (x.only ? '<span class="fgsym fgq" data-sym="' + esc(ACL.sym(x.f)) + '">?</span>' : fgSym(x.f)) + '</p>').join('') + '<p class="ciso"><span class="cinum">So</span>' + esc(k.c.t) + fgSym(k.c.f) + '</p></div>';
+  // without letters the link's own sentence names its IF and THEN, so the legend is only for letters
+  const legend = L ? '<p class="fglegend">' + A.map((a) => '<b>' + a + '</b> ' + esc(N[a])).join(' · ') + '</p>' : '';
+  $('#fgWork').classList.remove('fgdone');
+  $('#fgWork').innerHTML = top + legend + fgRackHtml(k) + '<div class="brpred fgpred" id="fgPred" hidden></div>';
+  document.querySelectorAll('#fgWork .fgtest').forEach((b) => { b.onclick = () => fgTest(+b.dataset.r); });
+  fgMsg(null); fgPaint(); fgButtons([]);
+  if (k.say && !k.demo) fgSay(esc(k.say));
+  const n = st.tasks.filter((x) => x.do === 'chain' && !x.demo).length, nth = st.tasks.filter((x, j) => j <= ti && x.do === 'chain' && !x.demo).length;
+  announce((k.do === 'chain' ? (k.demo ? 'Petra’s chain. ' : 'Chain ' + nth + ' of ' + n + '. ') + k.p.map((x, j) => 'Premise ' + (j + 1) + ': ' + x.t).join(' ') + ' So: ' + k.c.t : '') + ' ' + legend.replace(/<[^>]+>/g, ''));
+  if (k.demo) return fgDemo();
+  fgAsk();
+}
+/* say first: what will happen? */
+function fgAsk() {
+  const st = FG.st, k = fgK(), pr = $('#fgPred'), help = fgHelpOn();
+  let q = '', opts = [];
+  if (k.do === 'need') FG.now = fgRowOf(st0e());
+  if (k.do === 'row') { FG.now = fgRowOf(k.e); q = 'Your turn. Row ' + (FG.now + 1) + ': ' + fgRowWords(k.e) + '. Will the link hold or snap?'; opts = [['holds', 'Holds'], ['snaps', 'Snaps']]; }
+  if (k.do === 'turn') { q = 'Which link says what the sign says?'; opts = k.options.map((o, j) => [String(j), o.t, ACL.sym(o.f)]); }
+  if (k.do === 'need') { q = k.q; opts = [['needed', 'Needed'], ['enough', 'Enough'], ['both', 'Both']]; }
+  if (k.do === 'same') { q = k.q; opts = [['same', 'Yes, the same rows'], ['differ', 'No, different rows']]; }
+  if (k.do === 'chain') { q = 'Will this chain hold, or snap?'; opts = [['holds', 'It holds'], ['snaps', 'It snaps']]; }
+  fgPaint();
+  const helpLine = help ? (k.do === 'turn' || k.do === 'need' ? st.hint : k.do === 'same' ? '' : st.ask) : '';
+  pr.hidden = false;
+  pr.innerHTML = '<p class="brq">' + esc(q) + '</p>' + (helpLine ? '<p class="brask">' + esc(helpLine) + '</p>' : '') +
+    '<div class="brpreds fgpreds n' + opts.length + (k.do === 'turn' ? ' long' : '') + '">' + opts.map(([v, t, sym]) => '<button class="brp fgp" data-p="' + v + '">' + esc(t) + (sym ? '<span class="fgsym">' + esc(sym) + '</span>' : '') + '</button>').join('') + '</div>';
+  pr.querySelectorAll('.fgp').forEach((b) => { b.onclick = () => fgPick(b.dataset.p); });
+  fgTaskLine('');   // the question says it
+  announce(q + (helpLine ? ' ' + helpLine : ''));
+  const wk = $('#fgWork'); fgFit(); wk.scrollTop = 0;
+  if (!isTouch) { const f = pr.querySelector('.fgp'); if (f) f.focus({ preventScroll: true }); }
+}
+/* light a row's lamps on the stage, then (a moment later) its links hold or snap, and the rack fills in */
+function fgPlayRow(r, then) {
+  const e = ACL.rack(fgAtoms())[r], k = fgK(); FG.busy = true; FG.now = r; fgPaint();
+  FG.view.e = e; FG.view.t = performance.now();
+  const snap = k.do === 'chain' ? ACL.breaks(k, e) : FG.view.items.some((x) => x.f.if && !PROP.val(x.f, e));
+  fgSeq([brWait(600), (next) => {
+    FG.tested[r] = true; fgPaint();
+    if (snap) { SFX.bad(); fgSpark(); FG.petra = { re: 'shake', t: performance.now() }; } else { SFX.note(); FG.petra = { re: 'nod', t: performance.now() }; }
+    next();
+  }, brWait(500), () => { FG.busy = false; fgPaint(); if (then) then(); }]);
+}
+function fgPick(p) {
+  if (!FG || fgBusy() || FG.phase !== 'predict') return;
+  const k = fgK(), ans = fgAnswer(k), pr = $('#fgPred');
+  FG.pred = p; pr.hidden = true; fgMsg(null);
+  if (k.do !== 'chain') FG.demoing = true;   // the answer is being played out; fgSettle ends it
+  if (k.do === 'row') return fgPlayRow(FG.now, () => fgSettle(p === ans, k.why));
+  if (k.do === 'turn') {
+    const right = +p === ans; fgMsg(null, k.row);
+    return fgSeq([brWait(900), (next) => fgPlayRow(fgRowOf(k.e), next), () => fgSettle(right, (right ? 'Yes. ' : 'Not that one. ') + k.why, true)]);
+  }
+  if (k.do === 'need') return fgSettle(p === ans, k.whys[p] || '', true);
+  if (k.do === 'same') {
+    fgTaskLine('Petra tests both links in every row.');
+    const steps = []; ACL.rack(fgAtoms()).forEach((e, r) => steps.push((next) => fgPlayRow(r, next), brWait(400)));
+    return fgSeq(steps.concat([() => fgSettle(p === ans, k.why)]));
+  }
+  if (k.do === 'chain') {
+    FG.phase = 'test'; fgPaint();
+    const help = fgHelpOn();
+    pr.hidden = false; pr.innerHTML = '<p class="brq">You said it ' + (p === 'holds' ? 'holds. To show that, test every row.' : 'snaps. To show that, find the row that breaks it.') + '</p>' + (help ? '<p class="brask">' + esc(FG.st.ask) + '</p>' : '');
+    fgTaskLine(''); announce(pr.textContent);
+    const b = document.querySelector('#fgWork .fgtest:not(:disabled)'); if (b && !isTouch) b.focus({ preventScroll: true });
+    fgFit();
+  }
+}
+const st0e = () => FG.st.tasks.find((x) => x.do === 'turn').e;
+/* test one row of a chain: it can't test the chain (a premise is false), it holds there, or it breaks there */
+function fgTest(r) {
+  if (!FG || fgBusy() || FG.phase !== 'test' || FG.tested[r]) return;
+  const k = fgK(), e = ACL.rack(fgAtoms())[r];
+  fgMsg(null); announce('Testing row ' + (r + 1) + ': ' + fgRowWords(e) + '.');
+  fgPlayRow(r, () => {
+    if (ACL.breaks(k, e)) return fgChainDone();
+    if (ACL.rack(fgAtoms()).every((x, j) => FG.tested[j])) return fgChainDone();
+    fgMsg(null, fgRowSay(k, e, r));
+    const b = document.querySelector('#fgWork .fgtest:not(:disabled)'); if (b && !isTouch) b.focus({ preventScroll: true });
+  });
+}
+function fgRowSay(k, e, r) {
+  const bad = k.p.findIndex((x) => !PROP.val(x.f, e));
+  return 'Row ' + (r + 1) + ': ' + fgRowWords(e) + '. ' + (bad >= 0 ? 'Premise ' + (bad + 1) + ' is false here, so this row can’t break the chain.' : 'Every premise is true here, and so is the conclusion: the chain holds in this row.');
+}
+function fgChainDone() {
+  const k = fgK(), ans = fgAnswer(k), br = ACL.breakRows(k);
+  document.querySelectorAll('#fgArg .fgq').forEach((x) => { x.textContent = x.dataset.sym; x.classList.remove('fgq'); });
+  const tag = ans === 'snaps' ? 'Snaps in row ' + (br[0] + 1) + ': every premise true, the conclusion false.' : 'Holds: no row has every premise true and the conclusion false.';
+  const ar = $('#fgArg'); if (ar) ar.insertAdjacentHTML('afterend', '<p class="citag ' + (ans === 'holds' ? 'c-sealed' : 'c-leaky') + '">' + esc(tag) + '</p>');
+  fgSettle(k.demo ? null : FG.pred === ans, k.why + ' ' + k.name);
+}
+/* a task is settled: right, wrong (played out and explained), or Petra's own */
+function fgSettle(right, why, quiet) {
+  if (!FG) return; const st = FG.st, last = FG.ti + 1 >= st.tasks.length, k = fgK();
+  FG.phase = 'settled'; FG.busy = false; FG.demoing = false; fgPaint();
+  const pr = $('#fgPred'); if (pr) pr.hidden = true;
+  if (right === false) FG.miss++;
+  const pre = right == null || quiet ? '' : right ? 'As you said. ' : 'Not as you said. ';
+  fgMsg(right, pre + why);
+  FG.petra = { re: right === false ? 'shake' : 'cheer', t: performance.now() };
+  if (last) return fgDone();
+  const nx = st.tasks[FG.ti + 1];
+  if (k.demo && nx.demo) { FG.busy = true; return fgSeq([brWait(2600), () => fgTask(FG.ti + 1)]); }
+  fgTaskLine(k.demo ? 'Your turn next.' : 'Settled.');
+  fgButtons([[k.demo ? 'Your turn' : 'Next', () => fgTask(FG.ti + 1), true, 'fgNext']]);
+}
+function fgDone() {
+  const st = FG.st, N = FG.bench.steps.length, i = FG.i, wid = FG.wid, bench = FG.bench;
+  FG.phase = 'done';
+  fgTaskLine('Step ' + (i + 1) + ' done.');
+  const wk = $('#fgWork'); wk.classList.add('fgdone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); fgFit(); wk.scrollTop = wk.scrollHeight; announce(st.lesson);
+  stepMark(bench, i);
+  fgButtons([[i + 1 < N ? 'Next step' : 'Finish', () => { modalOnClose = null; fgStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openForge(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'fgNext']]);
+}
+/* Petra's own turn: she says what will happen first, then plays it out */
+function fgDemo() {
+  const k = fgK(); FG.busy = true; FG.demoing = true; fgButtons([]);
+  fgSay(esc(k.say)); fgTaskLine('Watch Petra.'); announce('Petra says: ' + k.say);
+  const rows = ACL.rack(fgAtoms());
+  if (k.do === 'row') return fgSeq([brWait(1500), (next) => fgPlayRow(fgRowOf(k.e), next), () => fgSettle(null, k.why)]);
+  // a chain: she tests rows in order until one breaks it, or every row has been tried
+  FG.phase = 'test'; const steps = [brWait(1400)];
+  for (let r = 0; r < rows.length; r++) {
+    // a row that breaks the chain settles it, and the sequence stops there
+    steps.push((next) => fgPlayRow(r, next), (next) => { if (ACL.breaks(k, rows[r])) return fgChainDone(); fgMsg(null, fgRowSay(k, rows[r], r)); next(); }, brWait(1500));
+  }
+  steps.push(() => fgChainDone());
+  fgSeq(steps);
+}
+function fgSpark() { if (SET.reduced || !FG) return; const now = performance.now(); for (let j = 0; j < 16; j++) FG.sparks.push({ a: -Math.PI * hash(j, 3, now % 997), v: 0.5 + hash(j, 9, now % 991) * 0.9, t: now + j * 20 }); }
+/* the stage: Petra's forge. Lamps hang from the beam, one per letter; the links (or the chain) hang below them */
+function fgLoop(now) {
+  if (!FG) return; FG.raf = requestAnimationFrame(fgLoop);
+  const c = $('#fgCv'); if (!c) return; const g = c.getContext('2d'), W = c.width, H = c.height, u = H / 200, red = SET.reduced, t = now / 1000, V = FG.view;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = 'round'; g.lineCap = 'round';
+  const gy = H * 0.9, wall = g.createLinearGradient(0, 0, 0, gy); wall.addColorStop(0, '#2e221c'); wall.addColorStop(1, '#4e3a2c'); g.fillStyle = wall; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1 * u;
+  for (let y = 14 * u, row = 0; y < gy; y += 14 * u, row++) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); for (let x = (row % 2) * 13 * u; x < W; x += 26 * u) { g.moveTo(x, y); g.lineTo(x, y - 14 * u); } g.stroke(); }
+  g.fillStyle = '#241a14'; g.fillRect(0, gy, W, H - gy);
+  // the hearth, glowing at the left
+  { const hx = Math.max(22 * u, W * 0.07), fl = red ? 0.5 : 0.5 + 0.25 * Math.sin(t * 7) * Math.sin(t * 3.1);
+    const hg = g.createRadialGradient(hx, gy - 14 * u, 2 * u, hx, gy - 14 * u, 70 * u); hg.addColorStop(0, 'rgba(255,150,50,' + (0.45 + 0.2 * fl) + ')'); hg.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = hg; g.fillRect(0, 0, W, H);
+    rr(g, hx - 20 * u, gy - 40 * u, 40 * u, 40 * u, 6 * u, '#3a2a22', 1.3 * u);
+    for (let j = 0; j < 6; j++) { g.fillStyle = j % 2 ? '#ff9a3a' : '#ffd36a'; g.beginPath(); g.arc(hx - 13 * u + j * 5.2 * u, gy - 8 * u - (j % 3) * 2 * u, 3.2 * u, 0, 7); g.fill(); } }
+  // the beam the lamps hang from
+  const x0 = W * 0.2, x1 = W * 0.76, by = 12 * u; rr(g, x0 - 10 * u, by - 5 * u, x1 - x0 + 20 * u, 8 * u, 2 * u, '#6b4a2e', 1.2 * u);
+  const A = fgAtoms(), n = A.length, ly = 44 * u, e = V.e, lit = (a) => !!(e && e[a]);
+  A.forEach((a, j) => {
+    const x = x0 + (j + 0.5) * (x1 - x0) / n, on = lit(a);
+    g.strokeStyle = '#2a1d14'; g.lineWidth = 1.4 * u; g.beginPath(); g.moveTo(x, by); g.lineTo(x, ly - 12 * u); g.stroke();
+    if (on) { const lg = g.createRadialGradient(x, ly, 2 * u, x, ly, 34 * u); lg.addColorStop(0, 'rgba(255,220,120,.7)'); lg.addColorStop(1, 'rgba(255,200,90,0)'); g.fillStyle = lg; g.beginPath(); g.arc(x, ly, 34 * u, 0, 7); g.fill(); }
+    rr(g, x - 9 * u, ly - 12 * u, 18 * u, 22 * u, 5 * u, on ? '#ffd86a' : e ? '#2f2f38' : '#4a4640', 1.3 * u);
+    rr(g, x - 11 * u, ly - 15 * u, 22 * u, 5 * u, 2 * u, '#3a2a1c', 1 * u);
+    g.fillStyle = on ? '#3a2a10' : '#e8dcc0'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(fgAtomName(a, j), x, ly + 20 * u);
+  });
+  // the links: each one holds or snaps a moment after the lamps light
+  const age = e ? (now - V.t) / 1000 - 0.6 : -1, items = V.items || [], m = items.length, cy = H * 0.66;
+  const link = (cx, cy2, w, state, a2) => {
+    const rx = w * 0.3, ry = w * 0.17, gap = state === 'snaps' ? Math.min(1, red ? 1 : a2 * 3) : 0, col = state === 'slack' ? '#6a625a' : '#c4bcb0';
+    g.lineWidth = 4.5 * u;
+    g.save(); g.translate(cx - w * 0.2 - gap * 5 * u, cy2 + gap * 4 * u); g.rotate(-gap * 0.25); g.strokeStyle = '#1a1410'; g.lineWidth = 6.5 * u; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.stroke(); g.strokeStyle = col; g.lineWidth = 4 * u; g.stroke(); g.restore();
+    g.save(); g.translate(cx + w * 0.2 + gap * 9 * u, cy2 + gap * 12 * u); g.rotate(gap * 0.5); g.strokeStyle = '#1a1410'; g.lineWidth = 6.5 * u; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.stroke(); g.strokeStyle = col; g.lineWidth = 4 * u; g.stroke(); g.restore();
+    if (state === 'holds' && a2 < 0.8 && !red) { g.strokeStyle = 'rgba(255,200,90,' + (0.8 - a2) + ')'; g.lineWidth = 2 * u; g.beginPath(); g.ellipse(cx, cy2, w * 0.55, w * 0.25, 0, 0, 7); g.stroke(); }
+  };
+  if (!V.chain) {
+    items.forEach((it, j) => {
+      const cx = x0 + (j + 0.5) * (x1 - x0) / m, w = Math.min(70 * u, (x1 - x0) / m * 0.8), st2 = age < 0 ? 'idle' : PROP.val(it.f, e) ? 'holds' : 'snaps';
+      link(cx, cy, w, st2, age);
+      g.fillStyle = '#f3e6c8'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.lab, cx, cy + 26 * u);
+    });
+  } else {
+    // a chain: the premises' links hooked together, hung from the conclusion's plate at the right
+    const prem = items.filter((x) => !x.concl), concl = items.find((x) => x.concl), k = fgK();
+    const w = Math.min(56 * u, (x1 - x0) / (prem.length + 1.4)), brk = age >= 0 && ACL.breaks(k, e), drop = brk ? Math.min(1, red ? 1 : age * 2.5) : 0;
+    prem.forEach((it, j) => {
+      const cx = x0 + w * 0.6 + j * w, st2 = age < 0 ? 'idle' : PROP.val(it.f, e) ? 'idle' : 'slack';
+      link(cx, cy + drop * 18 * u, w, st2, age);
+      g.fillStyle = '#f3e6c8'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.lab, cx, cy + 26 * u + drop * 18 * u);
+    });
+    const px = x0 + w * 0.6 + prem.length * w + 10 * u, on = age >= 0 && PROP.val(concl.f, e);
+    rr(g, px - 2 * u, cy - 14 * u, 34 * u, 28 * u, 5 * u, on ? '#e8c76a' : age >= 0 ? '#3b3530' : '#5a5048', 1.3 * u);
+    g.fillStyle = on ? '#3a2a10' : '#e8dcc0'; g.font = 'bold ' + Math.round(10 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('So', px + 15 * u, cy);
+    if (brk) { g.fillStyle = '#ff8a6a'; g.font = 'bold ' + Math.round(10 * u) + 'px sans-serif'; g.fillText('✕ breaks', (x0 + px) / 2, cy - 30 * u); }
+  }
+  // sparks where something snapped
+  FG.sparks = FG.sparks.filter((d) => now - d.t < 700);
+  for (const d of FG.sparks) { const a2 = (now - d.t) / 700; if (a2 < 0) continue; const r = a2 * d.v * 50 * u; g.globalAlpha = 1 - a2; g.fillStyle = '#ffcf6a'; g.beginPath(); g.arc((x0 + x1) / 2 + Math.cos(d.a) * r, cy + Math.sin(d.a) * r + a2 * a2 * 30 * u, 1.8 * u, 0, 7); g.fill(); g.globalAlpha = 1; }
+  // Petra watches from the anvil; she shakes her head at a snap and cheers a settled call
+  { const pp = FG.petra, a2 = (now - pp.t) / 1000; let dx = 0, dy = 0;
+    if (!red) { if (pp.re === 'shake' && a2 < 0.8) dx = Math.sin(a2 * 36) * 2.5 * u * (1 - a2 / 0.8); if (pp.re === 'cheer' && a2 < 2) dy = -Math.abs(Math.sin(a2 * 7)) * 9 * u * (1 - a2 / 2); if (pp.re === 'nod' && a2 < 0.6) dy = Math.sin(a2 / 0.6 * Math.PI) * 3 * u; }
+    const mx = W * 0.88; rr(g, mx - 30 * u, gy - 16 * u, 22 * u, 16 * u, 3 * u, '#4a4a50', 1.2 * u);
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(mx, gy + 1.5 * u, 10 * u, 2.6 * u, 0, 0, 7); g.fill();
+    brDrawWho(g, { kind: 'person', look: ACADEMY.looks.petra }, mx + dx, gy + dy, u, t, { dir: 'l' }); }
+}
+
 /* ---------------- test hooks ---------------- */
 window.__LR = {
   get S() { return S; }, get D() { return D ? { id: D.id, typing: D.typing } : null; }, get screen() { return screen; },
@@ -4163,6 +4493,8 @@ window.__LR = {
   hall() { return DH ? { live: DH.live, reveal: DH.reveal, upto: DH.upto, seated: Object.fromEntries(DH.who.map((w) => [w.p, w.seat])), lamps: Object.assign({}, DH.lamps) } : null; },
   /* v0.8.3 (tests only): an explicit save, as Save and return does, and the Settings save-status line */
   saveNow() { return save(true); }, saveStatus() { return saveStatusText(); },
+  /* v0.8.5 the Symbolic Logic Forge (tests only): the task, its phase, the rows tested and the computed answer */
+  forge() { if (!FG) return null; const k = fgK(); return { i: FG.i, stage: FG.stage, ti: FG.ti, n: FG.st.tasks.length, do: k.do, demo: !!k.demo, phase: FG.phase, busy: fgBusy(), miss: FG.miss, help: fgHelpOn(), pred: FG.pred, tested: Object.keys(FG.tested).map(Number), breakRows: k.do === 'chain' ? ACL.breakRows(k) : null, answer: fgAnswer(k) }; },
   /* v0.8.2 the Cistern (tests only) */
   cistern() { return CI ? { i: CI.i, stage: CI.stage, phase: CI.phase, busy: CI.busy, vi: CI.vi, miss: CI.miss, called: CI.called, ves: CI.ves.state, help: ciHelpOn(), sealed: ACL.sealed(ciV()), tray: ciV().tray.map((x) => [x.id, ACL.pour(ciV(), x.people).fate]) } : null; },
   /* v0.8.1 the Keystone Arch (tests only) */

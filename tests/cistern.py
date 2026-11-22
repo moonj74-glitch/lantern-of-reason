@@ -79,6 +79,7 @@ with sync_playwright() as pw:
         checks.append(('the first cistern opens with the demonstration running and everything locked', bool(c) and c['i'] == 0 and c['stage'] == 'show' and c['busy'] and r.js("() => [...document.querySelectorAll('#ciTray .ciwho, #ciSealed, #ciLeaky')].every((x) => x.disabled)")))
         c = ci_idle(r)
         marks = r.js("() => [...document.querySelectorAll('#ciTray .ciwho')].map((b) => b.className)")
+        r.page.wait_for_timeout(300)   # announcements are batched (150 ms): let the last one land before reading the log
         sr = ' '.join(r.js("() => window.__LR.sr()"))
         checks.append(('SHOW: Mira pours one that won’t pour and one that holds, then tries every way to make it leak, and calls it sealed',
                        c['vi'] == 0 and c['phase'] == 'vdone' and c['ves'] == 'sealed' and c['miss'] == 0 and sum('f-nopour' in m for m in marks) == 1 and sum('f-holds' in m for m in marks) == 1

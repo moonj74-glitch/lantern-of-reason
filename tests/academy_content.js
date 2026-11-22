@@ -10,12 +10,23 @@ const MFILES = fs.readdirSync('src').filter((f) => /^mission\d+\.js$/.test(f)).s
 function load() {
   const G = { acHas: () => false, acFlag: () => false, acSet: () => {}, acDone: () => false, acEarn: () => {}, acWorkshop: () => {}, acMap: () => {}, acGate: () => {}, acTheatre: () => {}, acBridge: () => {} };
   const ctx = vm.createContext({ console, window: {}, G, pointTo: () => {} });
-  vm.runInContext(['content.js'].concat(MFILES, ['academy.js']).map(read).join('\n') + '\n;globalThis.__A = { ACADEMY, ACL, LOGIC, NODES, SPEAKERS };', ctx);
+  vm.runInContext(['content.js'].concat(MFILES, ['academy.js']).map(read).join('\n') + '\n;globalThis.__A = { ACADEMY, ACL, LOGIC, PROP, NODES, SPEAKERS, FV, FI, FN };', ctx);
   return ctx.__A;
 }
 
 function check(A) {
-  const { ACADEMY, ACL, LOGIC, NODES, SPEAKERS } = A, P = [];
+  const { ACADEMY, ACL, LOGIC, PROP, NODES, SPEAKERS } = A, P = [];
+  // v0.8.5 the Forge: what each task teaches. Demonstrations, the "only if" turn and the flip are Petra's to play out.
+  const hasNot = (f) => !!(f.not || (f.if && f.if.some(hasNot)));
+  const fgConcepts = (st, onlyShown) => st.tasks.flatMap((k) => {
+    if (onlyShown && !(k.demo || k.do === 'turn' || k.do === 'same')) return [];
+    if (k.do === 'row') return ['predict', PROP.val(st.link.f, k.e) ? 'holds' : 'snaps'].concat(PROP.val(st.link.f.if[0], k.e) ? [] : ['if-dark']);
+    if (k.do === 'turn') return ['predict', 'only-if'];
+    if (k.do === 'need') return ['needed'];
+    if (k.do === 'same') return ['predict', 'flip', 'not'];
+    if (k.do === 'chain') return ['predict', 'test-rows', ACL.chainHolds(k) ? 'chain-holds' : 'chain-snaps'].concat(k.p.some((x) => x.only) ? ['only-if'] : [], k.p.concat([k.c]).some((x) => hasNot(x.f)) ? ['not'] : []);
+    return [];
+  });
   const fail = (m) => P.push(m);
   // dialogue: every link exists, no dead ends, every speaker is known, the Socrates scene is labelled as imagined
   for (const [id, n] of Object.entries(NODES)) {
@@ -75,7 +86,7 @@ function check(A) {
     const at = (i) => wid + '/' + b.id + ' step ' + (i + 1);
     if (!ACADEMY.SKILLS[b.skill]) fail('bench ' + b.id + ' unknown skill');
     if (!cardIds.includes(b.card)) fail('bench ' + b.id + ' unknown card');
-    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !((k0 === 'bridge' || k0 === 'arch' || k0 === 'cistern') && b.steps[0].demo)) fail(at(0) + ' must show (SHOW comes first)');
+    const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !((k0 === 'bridge' || k0 === 'arch' || k0 === 'cistern') && b.steps[0].demo) && !(k0 === 'forge' && (b.steps[0].tasks || []).some((k) => k.demo))) fail(at(0) + ' must show (SHOW comes first)');
     if (!b.steps[b.steps.length - 1].apply) fail(wid + '/' + b.id + ': last step must be applied on your own');
     if (!b.steps.some((s) => s.guided)) fail(wid + '/' + b.id + ': needs a guided step');
     if (b.steps.some((s, i) => s.apply && i !== b.steps.length - 1)) fail(wid + '/' + b.id + ': only the last step is "on your own"');
@@ -95,10 +106,13 @@ function check(A) {
       if (st.kind === 'cistern') return st.vessels.flatMap((v) => v.tray.map((s) => ACL.pour(v, s.people).fate).concat([ACL.sealed(v) ? 'sealed' : 'leaky'])).concat(['predict']);
       if (st.kind === 'world') return ['invalid'].concat(st.options.map((o) => ACL.breaksArgument(st.terms, st.f.p, st.f.c, o.people) ? 'breaks' : !st.f.p.every((q) => LOGIC.holds(q, ACL.world(st.terms, o.people), st.terms)) ? 'premise-false' : 'conclusion-true'));
       if (st.kind === 'demo' || st.kind === 'grid') { const pz = st.puzzle === 'same' ? prevPz : st.puzzle; return pz ? [...new Set(pz.clues.map((c) => Object.keys(c).find((k) => k !== 't')))] : []; }
+      if (st.kind === 'forge') return st.tasks ? fgConcepts(st) : [];
       return [];
     };
     { let pp = null; const C = b.steps.map((st) => { const c = concepts(st, pp); if (st.puzzle && st.puzzle !== 'same') pp = st.puzzle; return new Set(c); });
-      const last = C[C.length - 1], shown = C[0], earlier = new Set(C.slice(0, -1).flatMap((x) => [...x]));
+      // the Forge shows things across its steps: everything Petra plays out before the final step counts as shown
+      const forge = b.steps.every((st) => st.kind === 'forge');
+      const last = C[C.length - 1], shown = forge ? new Set(b.steps.slice(0, -1).flatMap((st) => fgConcepts(st, true))) : C[0], earlier = new Set(C.slice(0, -1).flatMap((x) => [...x]));
       for (const c of last) {
         if (!shown.has(c)) fail(wid + '/' + b.id + ': "' + c + '" is in the final step but not shown first');
         else if (!earlier.has(c)) fail(wid + '/' + b.id + ': "' + c + '" first appears in the final step');
@@ -222,6 +236,63 @@ function check(A) {
           if (!s.demo.say || !s.demo.resay || !s.demo.sealSay) fail(at(i) + ': the demonstration says what it is doing');
           if (s.vessels.every((v) => ACL.sealed(v))) fail(at(i) + ': after the demonstration, the player finds a leak');
         } else if (i === 0) fail(at(i) + ': the first cistern demonstrates one move of each kind');
+      }
+      if (s.kind === 'forge') {
+        // v0.8.5 the Forge: every verdict computed by PROP/ACL; every word written about a row, a link or a chain must agree
+        if (!s.title || !s.say || !s.lesson || !s.t || !s.ask) fail(at(i) + ': a forge step needs a title, what Petra says, a task, a question to ask and a lesson');
+        if (!(s.tasks && s.tasks.length)) { fail(at(i) + ': no tasks'); return; }
+        const verdict = (why) => (/^Holds: /.test(why) ? 'holds' : /^Snaps: /.test(why) ? 'snaps' : null);
+        const lettersOf = (f, out = new Set()) => { if (f.v) out.add(f.v); if (f.not) lettersOf(f.not, out); if (f.if) f.if.forEach((x) => lettersOf(x, out)); return out; };
+        const saysNot = (t) => /n’t\b|\bnot\b/.test(t);
+        s.tasks.forEach((k, ti) => {
+          const ak = at(i) + ' task ' + (ti + 1) + ' (' + k.do + ')', A = k.atoms || s.atoms, N = k.names || s.names;
+          if (!A || !N || A.some((a) => !N[a])) { fail(ak + ': every letter needs its sentence'); return; }
+          const sents = k.do === 'row' ? [s.link] : k.do === 'turn' ? k.options : k.do === 'same' ? [k.a, k.b] : k.do === 'chain' ? k.p.concat([k.c]) : [];
+          for (const x of sents) {
+            for (const l of lettersOf(x.f)) if (!A.includes(l)) fail(ak + ': “' + x.t + '” uses a letter (' + l + ') that isn’t listed');
+            if (hasNot(x.f) !== saysNot(x.t)) fail(ak + ': “' + x.t + '” and its letters disagree about “not”');
+          }
+          if (k.do === 'row') {
+            const v = PROP.val(s.link.f, k.e) ? 'holds' : 'snaps';
+            if (verdict(k.why || '') !== v) fail(ak + ': feedback must start “' + (v === 'holds' ? 'Holds:' : 'Snaps:') + '” (the link ' + v + ' in this row)');
+            if (k.demo && !new RegExp('I say it ' + v).test(k.say || '')) fail(ak + ': Petra says first what will happen, and is right');
+            if (!PROP.val(s.link.f.if[0], k.e) && !/didn’t happen/.test(k.why)) fail(ak + ': a row with the IF dark says the IF didn’t happen');
+          }
+          if (k.do === 'turn') {
+            const means = ACL.means(k.s), right = k.options.filter((o) => ACL.same(A, o.f, means));
+            if (!/ only if /.test(k.s.t)) fail(ak + ': the turn is about an “only if” sentence');
+            if (right.length !== 1) fail(ak + ': exactly one link says what the sign says (found ' + right.length + ')');
+            if (!PROP.val(means, k.e)) fail(ak + ': the test row must be one the sign allows');
+            if (k.options.some((o) => !ACL.same(A, o.f, means) && PROP.val(o.f, k.e))) fail(ak + ': the link turned the wrong way must snap in the test row');
+            if (!k.row || !k.why) fail(ak + ': the test row is described and explained');
+          }
+          if (k.do === 'need') {
+            const ans = ACL.need(A, ACL.means(k.s), k.of[0], k.of[1]), lead = { needed: /^Needed, not enough\./, enough: /^Enough, not needed\./, both: /^Both needed and enough\./ }[ans];
+            if (!lead || !lead.test((k.whys || {})[ans] || '')) fail(ak + ': the right answer (' + ans + ') must be the one explained as right');
+            for (const w of ['needed', 'enough', 'both']) if (!(k.whys || {})[w]) fail(ak + ': the answer “' + w + '” is never explained');
+              else if (w !== ans && !new RegExp('\\b' + ans + '\\b', 'i').test(k.whys[w])) fail(ak + ': the wrong answer “' + w + '” must name the right one');
+          }
+          if (k.do === 'same') {
+            if (ACL.same(A, k.a.f, k.b.f) !== /^The same rows/.test(k.why || '')) fail(ak + ': feedback must say whether the two links snap in the same rows');
+            if ([k.a, k.b].some((x) => hasNot(x.f)) && !/¬/.test(k.say || '')) fail(ak + ': ¬ is explained where it first appears');
+          }
+          if (k.do === 'chain') {
+            const holds = ACL.chainHolds(k), br = ACL.breakRows(k);
+            if (verdict(k.why || '') !== (holds ? 'holds' : 'snaps')) fail(ak + ': feedback must start “' + (holds ? 'Holds:' : 'Snaps:') + '” (the chain ' + (holds ? 'holds' : 'snaps') + ')');
+            if (holds !== !br.length) fail(ak + ': the rows and the evaluator disagree');
+            if (!holds && br.length !== 1) fail(ak + ': a chain that snaps should break in exactly one row (found ' + br.length + ')');
+            if (!k.name) fail(ak + ': the shape is named once the chain is settled');
+            for (const x of k.p) if (/ only if /.test(x.t) !== !!x.only) fail(ak + ': “' + x.t + '”: an “only if” premise is marked, and only that');
+            if (k.demo && !new RegExp('I say (this chain|it) ' + (holds ? 'holds' : 'snaps')).test(k.say || '')) fail(ak + ': Petra says first what will happen, and is right');
+          }
+        });
+        // SHOW: Petra never tests the player's own row
+        const demoRows = s.tasks.filter((k) => k.demo && k.do === 'row').map((k) => JSON.stringify(k.e));
+        for (const k of s.tasks.filter((x) => !x.demo && x.do === 'row')) if (demoRows.includes(JSON.stringify(k.e))) fail(at(i) + ': the demonstration gives the player’s row away');
+        if (i === 0 && !s.tasks.some((k) => !k.demo)) fail(at(i) + ': after the demonstration, the player tests a row');
+        // the player's chains in a step include one that holds and one that snaps, so the answer is never always the same
+        const mine = s.tasks.filter((k) => k.do === 'chain' && !k.demo);
+        if (mine.length && new Set(mine.map((k) => ACL.chainHolds(k))).size < 2) fail(at(i) + ': the player’s chains need one that holds and one that snaps');
       }
       if (s.kind === 'valid') for (const it of s.items) {
         const v = LOGIC.valid(it.terms, it.f.p, it.f.c);
@@ -358,6 +429,17 @@ if (process.argv.includes('--mutate')) {
     ['a final scene with no honest disagreement', (A) => { A.ACADEMY.THEATRE.scenes[3].lines.forEach((l) => { l.straw = true; }); }],
     ['sorting never practised with help before the final scene', (A) => { delete A.ACADEMY.THEATRE.scenes[1].sort; }],
     ['a visible clue that names the lantern', (A) => { A.NODES['ac.cat'].t = 'Raise your lantern near the wall.'; }],
+    // v0.8.5 the Symbolic Logic Forge
+    ['a forge row whose feedback says it holds when the link snaps', (A) => { const t = W(A).forge.benches[0].steps[0].tasks; t[1].why = t[0].why; }],
+    ['Petra’s demonstration testing the player’s own row', (A) => { W(A).forge.benches[0].steps[0].tasks[2].e = { P: false, F: false }; }],
+    ['an “only if” turned the wrong way round', (A) => { W(A).forge.benches[0].steps[1].tasks[0].s.only = ['B', 'D']; }],
+    ['needed-or-enough explained the wrong way', (A) => { const w = W(A).forge.benches[0].steps[1].tasks[1].whys; w.needed = w.enough; }],
+    ['¬ used without being explained', (A) => { delete W(A).forge.benches[0].steps[1].tasks[2].say; }],
+    ['a chain that snaps whose feedback says it holds', (A) => { const t = W(A).forge.benches[0].steps[2].tasks; t[2].why = t[3].why; }],
+    ['a chain whose letters drop a “not” its words say', (A) => { W(A).forge.benches[0].steps[2].tasks[3].c.f = A.FV('C'); }],
+    ['an “only if” premise that isn’t marked', (A) => { delete W(A).forge.benches[0].steps[3].tasks[0].p[0].only; }],
+    ['a snapping chain never shown before the final step', (A) => { W(A).forge.benches[0].steps[2].tasks.splice(1, 1); }],
+    ['a step whose chains all hold', (A) => { const t = W(A).forge.benches[0].steps[3].tasks; t[1] = t[0]; }],
   ];
   let caught = 0;
   for (const [name, m] of muts) { const A = load(); m(A); const p = check(A); console.log((p.length ? 'caught  ' : 'MISSED  ') + name + (p.length ? '  (' + p[0] + ')' : '')); if (p.length) caught++; }

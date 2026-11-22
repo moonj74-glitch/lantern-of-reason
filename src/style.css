@@ -579,6 +579,32 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 @supports not (inset: 0) { .civerdict > * + * { margin-left: 8px; } }
 @supports not (inset: 0) { .citray > * + * { margin-top: 6px; } .ciarg p > * + * { margin-left: 8px; } }
 
+/* ---------- v0.8.5: the Symbolic Logic Forge (the conditionals bench, played as a toy); it shares the cistern's panel styles ---------- */
+.thwrap.thc .fgstage { border-color: #6e3a22; }
+.fgarg .cinum { min-width: 34px; }
+.fgsym { flex: none; margin-left: auto; padding-left: 8px; font-family: var(--sans); font-weight: 800; color: var(--gold); white-space: nowrap; }
+.fgp .fgsym { display: block; margin: 2px 0 0; padding: 0; }
+.fglegend { margin: 0 2px !important; font-size: 14px; color: var(--ink2); line-height: 1.35; } .fglegend b { color: var(--gold); }
+.fgrack { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; text-align: center; }
+.fgrack th, .fgrack td { border: 1px solid #4a3a2a; padding: 2px 1px; height: 32px; overflow-wrap: anywhere; }
+.fgrack thead th { background: #2c231a; color: var(--gold); font-weight: 800; font-size: 13px; overflow-wrap: normal; }
+.fgrack thead th:first-child { width: 4.3em; } .fgrack tbody th { color: var(--ink2); font-weight: 600; white-space: nowrap; }
+.fgwrap .thtask:empty { display: none; }
+.thwrap.thc #fgBtns.only-leave { display: none; }
+.fgrack tr.now td, .fgrack tr.now th { box-shadow: inset 0 2px 0 var(--teal), inset 0 -2px 0 var(--teal); }
+.fgrack .c-lit { background: #6b5520; color: #ffe9a8; font-weight: 700; } .fgrack .c-dark { background: #1d1814; color: #a2978a; }
+.fgrack .c-holds { background: #24382a; color: #b4e6bb; font-weight: 700; } .fgrack .c-snaps { background: #4a1e18; color: #ffb4a8; font-weight: 800; }
+.fgrack .c-breaks { background: #8a2a1e; color: #fff; font-weight: 800; } .fgrack .c-notest { color: #a2978a; font-style: italic; }
+.fgtest { width: 100%; min-height: 32px; padding: 0 2px; white-space: nowrap; border-radius: 7px; border: 2px solid #8a6a3a; background: #3a2d1f; color: var(--ink); font-size: 13px; font-weight: 700; }
+.fgtest:disabled { border-color: var(--line); background: none; color: var(--ink2); font-weight: 400; }
+.fgpreds.n2 { grid-template-columns: 1fr 1fr; } .fgpreds.long { grid-template-columns: 1fr; }
+.fgpreds.long .fgp { min-height: 48px; text-align: left; padding: 6px 10px; }
+.fgp[data-p="holds"], .fgp[data-p="same"] { border-top: 5px solid #4f9a5f; } .fgp[data-p="snaps"], .fgp[data-p="differ"] { border-top: 5px solid #c0392b; }
+.brwork.fgdone .fgpred, .brwork.fgdone .fglegend { display: none; }
+.fgwrap.tight .fgrack th, .fgwrap.tight .fgrack td { height: 30px; padding: 1px; } .fgwrap.tight .fgrack thead th { height: 24px; font-size: 12px; letter-spacing: -0.02em; } .fgwrap.tight .fgtest { min-height: 30px; }
+.fgwrap.tight .fgpred { padding: 6px 8px 8px; } .fgwrap.tight .fgp { min-height: 46px; }
+.fgwrap.norack .fgrack { display: none; }
+
 /* ---------- v0.8.4: the Seating Bench (the Deduction Hall's stage and clue lamps) ---------- */
 /* the canvas is positioned out of the flow: its pixel size must never widen the panel (that fed back every frame) */
 .dhstage { position: relative; width: 100%; height: 132px; height: clamp(112px, 20vh, 170px); margin: 0 0 8px; border: 2px solid #4a5a44; border-radius: 12px; overflow: hidden; }
