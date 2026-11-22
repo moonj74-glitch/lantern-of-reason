@@ -39,7 +39,8 @@ class Run:
     def shot(self, label):
         self.page.screenshot(path=str(SHOTS / f'{self.name}-{label}.png'))
 
-    def click(self, sel, timeout=5000):
+    # LR_CLICK_MS raises the click limit on a heavily loaded computer (clicks took 3-4 s on Jason's PC on 2026-11-22)
+    def click(self, sel, timeout=int(os.environ.get('LR_CLICK_MS', 5000))):
         self.page.locator(sel).first.click(timeout=timeout)
 
     # ---------- dialogue ----------
