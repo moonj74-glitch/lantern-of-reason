@@ -578,3 +578,11 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 .civerdict .btn { min-height: 44px; padding: 6px 14px; }
 @supports not (inset: 0) { .civerdict > * + * { margin-left: 8px; } }
 @supports not (inset: 0) { .citray > * + * { margin-top: 6px; } .ciarg p > * + * { margin-left: 8px; } }
+
+/* ---------- v0.8.4: the Seating Bench (the Deduction Hall's stage and clue lamps) ---------- */
+/* the canvas is positioned out of the flow: its pixel size must never widen the panel (that fed back every frame) */
+.dhstage { position: relative; width: 100%; height: 132px; height: clamp(112px, 20vh, 170px); margin: 0 0 8px; border: 2px solid #4a5a44; border-radius: 12px; overflow: hidden; }
+.dhstage canvas { position: absolute; left: 0; top: 0; display: block; width: 100%; height: 100%; }
+.aclamp { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; font-family: var(--sans); font-size: 13px; font-weight: 700; vertical-align: 1px; }
+.aclamp:empty { display: none; }
+.aclamp.l-holds { background: #2e5a34; color: #d8f2d2; } .aclamp.l-broken { background: #6a2620; color: #ffd6cc; } .aclamp.l-open { background: #3a3128; color: var(--ink2); font-weight: 600; }

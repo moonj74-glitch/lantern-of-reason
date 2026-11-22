@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.3';
+const VERSION = '0.8.4';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2734,11 +2734,92 @@ function gridHtml(pz, cells, upto, opts) {
 function cellsFrom(pz, poss) {
   const c = {}; for (const p of pz.people) { c[p] = {}; for (let s = 1; s <= pz.people.length; s++) c[p][s] = poss[p].includes(s) ? (poss[p].length === 1 ? 'o' : '') : 'x'; } return c;
 }
+/* ---------------- The Seating Bench (v0.8.4) ----------------
+   The Deduction Hall's puzzles on a real bench: a stage above the grid shows five numbered seats; whoever the grid seats
+   (exactly one ● in their row) walks over and sits, everyone else waits in front. Each clue card has a lamp, computed by
+   ACL.seatOk from the people seated so far: holds (everyone it names is seated and it is true), broken, or can't tell yet.
+   Lamps are live while Imani shows and in the guided step; when practising and on your own they light only at Check, so the
+   bench never replaces the reasoning (the grading is unchanged). The canvas is decorative; the grid stays the controls. */
+let DH = null;
+const DH_LAMP = { holds: '✓ holds', broken: '✕ broken', open: 'can’t tell yet' };
+function dhLook(name) {
+  let h = 7; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+  const pick = (a, k) => a[(h >> k) % a.length];
+  return { robe: pick(['#c4553f', '#3f6fa8', '#6a8f3e', '#8a5aa8', '#c48a2a', '#2f8a8a'], 0), trim: pick(['#f4d58a', '#dfe8f2', '#f1e0a6'], 2),
+    skin: pick(['#e2b48e', '#7a4a32', '#c48a64', '#a86e4a', '#f0c9a4'], 3), hair: pick(['#5a2e1a', '#16100c', '#c9a24e', '#7a7068', '#a8402a'], 5) };
+}
+const cluePeople = (c) => (c.at || c.notAt ? [(c.at || c.notAt)[0]] : c.end || c.notEnd ? [c.end || c.notEnd] : c.rightOf || c.leftOfAny || c.nextTo || c.notNextTo);
+/* who is seated: a person with exactly one ● whose seat nobody else claims */
+function dhSeated(pz, cells) {
+  const n = pz.people.length, pos = {}, taken = {};
+  for (const p of pz.people) { const s = []; for (let k = 1; k <= n; k++) if (cells[p][k] === 'o') s.push(k); if (s.length === 1) { pos[p] = s[0]; taken[s[0]] = (taken[s[0]] || 0) + 1; } }
+  for (const p of Object.keys(pos)) if (taken[pos[p]] > 1) delete pos[p];
+  return pos;
+}
+function clueLamp(c, pos, n) { return cluePeople(c).every((p) => pos[p]) ? (ACL.seatOk(c, pos, n) ? 'holds' : 'broken') : 'open'; }
+const dhStageHtml = () => '<div class="dhstage"><canvas id="dhCv" aria-hidden="true"></canvas></div>';
+function dhStart(pz, cells, live, upto) {
+  const keep = DH && DH.pz === pz ? DH.who : null;
+  if (DH) cancelAnimationFrame(DH.raf);
+  DH = { pz, cells, live, upto, reveal: false, raf: 0, wob: -9e9, lamps: {},
+    who: keep || pz.people.map((p, j) => ({ p, look: dhLook(p), x: (j + 0.5) / pz.people.length, seat: 0 })) };
+  dhRefresh(true); DH.raf = requestAnimationFrame(dhLoop);
+}
+function dhRefresh(quiet) {
+  if (!DH) return; const pz = DH.pz, n = pz.people.length, pos = dhSeated(pz, DH.cells);
+  for (const w of DH.who) w.seat = pos[w.p] || 0;
+  const show = DH.live || DH.reveal; let broke = null;
+  document.querySelectorAll('#modalBody .acclues li').forEach((li, j) => {
+    // a clue not yet in use never lights
+    const c = pz.clues[j], st = show && j < DH.upto ? clueLamp(c, pos, n) : null; let l = li.querySelector('.aclamp');
+    if (!l) { l = document.createElement('b'); l.className = 'aclamp'; li.appendChild(l); }
+    l.className = 'aclamp' + (st ? ' l-' + st : ''); l.textContent = st ? DH_LAMP[st] : '';
+    if (st === 'broken' && DH.lamps[j] !== 'broken') broke = c;
+    DH.lamps[j] = st;
+  });
+  if (broke && !quiet) { DH.wob = performance.now(); SFX.bad(); announce('This seating breaks a clue: ' + broke.t); }
+}
+function dhLoop(now) {
+  const c = $('#dhCv'); if (!DH || !c) { if (DH) DH.raf = 0; return; }
+  DH.raf = requestAnimationFrame(dhLoop);
+  const r = c.parentNode.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2.5), W = Math.min(2400, Math.max(10, Math.round(r.width * d))), H = Math.min(600, Math.max(10, Math.round(r.height * d)));
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const g = c.getContext('2d'), u = H / 140, red = SET.reduced, t = now / 1000, n = DH.pz.people.length;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.lineJoin = 'round';
+  // the Hall: a stone wall, a window of light, a wooden floor
+  const wall = g.createLinearGradient(0, 0, 0, H); wall.addColorStop(0, '#5f6f5a'); wall.addColorStop(1, '#8e9a7c'); g.fillStyle = wall; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,236,170,.18)'; g.beginPath(); g.moveTo(W * 0.62, 0); g.lineTo(W * 0.8, 0); g.lineTo(W * 0.95, H * 0.8); g.lineTo(W * 0.7, H * 0.8); g.closePath(); g.fill();
+  const fy = H * 0.8; g.fillStyle = '#8a6a44'; g.fillRect(0, fy, W, H - fy);
+  // the bench: five numbered seats; it wobbles once when a seating breaks a clue
+  const age = (now - DH.wob) / 1000, wob = !red && age < 0.6 ? Math.sin(age * 40) * 3 * u * (1 - age / 0.6) : 0;
+  const bx0 = W * 0.06, bx1 = W * 0.94, sw = (bx1 - bx0) / n, by = H * 0.6;
+  g.save(); g.translate(wob, 0);
+  rr(g, bx0, by - 30 * u, bx1 - bx0, 9 * u, 3 * u, '#9b6b3c', 1.3 * u);
+  const seatX = (s) => bx0 + (s - 0.5) * sw;
+  // seated people sit behind the seat plank
+  // each person eases toward their seat, or back to their own place in front
+  for (const w of DH.who) { const tx = w.seat ? seatX(w.seat) / W : (DH.pz.people.indexOf(w.p) + 0.5) / n; w.x += red ? tx - w.x : (tx - w.x) * 0.12; }
+  const pos = (w) => w.x * W;
+  for (const w of DH.who) if (w.seat) brDrawWho(g, { kind: 'person', look: w.look }, pos(w) - wob, by + 2 * u, u * 0.95, t, { dir: 'd' });
+  for (let s = 1; s <= n; s++) { rr(g, seatX(s) - sw / 2 + 2 * u, by - 1 * u, sw - 4 * u, 10 * u, 2.5 * u, '#b98248', 1.3 * u);
+    g.fillStyle = '#3a2a18'; g.font = 'bold ' + Math.round(9 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(s), seatX(s), by + 4.5 * u); }
+  for (const x of [bx0 + 6 * u, bx1 - 6 * u]) rr(g, x - 3 * u, by + 9 * u, 6 * u, fy - by - 8 * u, 1.5 * u, '#7a5230', 1.1 * u);
+  g.restore();
+  // everyone not yet seated waits in front, with a name plate
+  g.font = 'bold ' + Math.round(8 * u) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const w of DH.who) {
+    const x = pos(w), y = w.seat ? by + 2 * u : H * 0.99, top = w.seat ? by - 42 * u : H * 0.99 - 44 * u;
+    if (!w.seat) brDrawWho(g, { kind: 'person', look: w.look }, x, y, u * 0.95, t, { dir: 'd' });
+    const tw = g.measureText(w.p).width; rr(g, x - tw / 2 - 3 * u, top - 6 * u, tw + 6 * u, 11 * u, 2.5 * u, w.seat ? '#f8d982' : '#f3ead2', 1 * u);
+    g.fillStyle = '#2a2018'; g.fillText(w.p, x, top - 0.5 * u);
+  }
+}
 function stepDemo(wid, bench, i, st) {
   let k = 0;
   const draw = () => {
-    const poss = ACL.possible(st.puzzle, k + 1);
-    const btns = stepShell(wid, bench, i, gridHtml(st.puzzle, cellsFrom(st.puzzle, poss), k + 1) + '<p class="acframe">' + esc(st.narration[k]) + '</p>');
+    const poss = ACL.possible(st.puzzle, k + 1), cells = cellsFrom(st.puzzle, poss);
+    const btns = stepShell(wid, bench, i, dhStageHtml() + gridHtml(st.puzzle, cells, k + 1) + '<p class="acframe">' + esc(st.narration[k]) + '</p>');
+    dhStart(st.puzzle, cells, true, k + 1);
     announce(st.narration[k]);
     if (k + 1 < st.narration.length) primaryBtn(btns, 'Next clue', () => { k++; draw(); }, 'wsNext');
     else primaryBtn(btns, 'Got it', () => stepDone(wid, bench, i), 'wsNext');
@@ -2750,20 +2831,23 @@ function stepGrid(wid, bench, i, st) {
   const pz = stepPuzzle(bench, i), n = pz.people.length;
   const cells = st.given ? cellsFrom(pz, ACL.possible(pz, st.given)) : cellsFrom(pz, Object.fromEntries(pz.people.map((p) => [p, pz.people.map((_, j) => j + 1)])));
   const locked = {}; if (st.given) for (const p of pz.people) for (let s = 1; s <= n; s++) if (cells[p][s]) locked[p + s] = true;
-  const btns = stepShell(wid, bench, i, gridHtml(pz, cells, st.given || 0, { live: true }) + '<p class="sub small achint">Tap a cell once to cross it out, twice to seat the person there, a third time to clear it.' + (st.given ? ' Cells already filled from the clues used so far stay as they are.' : '') + ' Arrow keys move between cells.</p>' + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : ''));
+  const btns = stepShell(wid, bench, i, dhStageHtml() + gridHtml(pz, cells, st.given || 0, { live: true }) + '<p class="sub small achint">Tap a cell once to cross it out, twice to seat the person there, a third time to clear it.' + (st.given ? ' Cells already filled from the clues used so far stay as they are.' : '') + ' Arrow keys move between cells.</p>' + (st.guided ? '<p class="sub small achint">' + esc(st.hint) + '</p>' : ''));
   const label = (p, s) => p + ', seat ' + s + ': ' + (cells[p][s] === 'x' ? 'ruled out' : cells[p][s] === 'o' ? 'sits here' : 'still possible');
   document.querySelectorAll('#modalBody .acc').forEach((b) => {
     const p = b.dataset.p, s = +b.dataset.s;
     if (locked[p + s]) { b.disabled = true; b.classList.add('given'); }
-    b.onclick = () => { const v = cells[p][s]; cells[p][s] = v === '' ? 'x' : v === 'x' ? 'o' : ''; b.className = 'acc ' + cells[p][s]; b.textContent = cells[p][s] === 'x' ? '✕' : cells[p][s] === 'o' ? '●' : ''; b.setAttribute('aria-label', label(p, s)); SFX.blip(); };
+    b.onclick = () => { const v = cells[p][s]; cells[p][s] = v === '' ? 'x' : v === 'x' ? 'o' : ''; b.className = 'acc ' + cells[p][s]; b.textContent = cells[p][s] === 'x' ? '✕' : cells[p][s] === 'o' ? '●' : ''; b.setAttribute('aria-label', label(p, s)); SFX.blip(); dhRefresh(); };
     b.onkeydown = (e) => {
       const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key]; if (!d) return; e.preventDefault();
       let r = +b.dataset.r, c = s;
       for (let tries = 0; tries < 30; tries++) { r = (r + d[0] + n) % n; c = ((c - 1 + d[1] + n) % n) + 1; const nb = document.querySelector('#modalBody .acc[data-r="' + r + '"][data-s="' + c + '"]'); if (nb && !nb.disabled) { nb.focus(); return; } if (!d[0] && false) break; }
     };
   });
+  dhStart(pz, cells, !!st.guided, st.solve ? pz.clues.length : st.target);
   let tries = 0;
+  const help = () => st.guided || tries >= (st.apply ? 2 : 1);   // help fades: always with help, after one miss practising, after two on your own
   primaryBtn(btns, 'Check', () => {
+    if (DH && !DH.reveal) { DH.reveal = true; dhRefresh(true); }   // practising and on your own, the lamps light only now
     if (st.solve) {
       const pos = {}; let bad = '';
       for (const p of pz.people) { const seats = []; for (let s = 1; s <= n; s++) if (cells[p][s] === 'o') seats.push(s); if (seats.length !== 1) { bad = bad || p; continue; } pos[p] = seats[0]; }
@@ -2772,7 +2856,7 @@ function stepGrid(wid, bench, i, st) {
       if (ACL.arrangementOk(pz, pos)) { wsMsg(true, 'Every clue holds, and because each step followed from the clues, this is the only arrangement that works. Solved.'); swapToNext(wid, bench, i); return; }
       tries++;
       const broken = pz.clues.find((c) => !ACL.seatOk(c, pos, n));
-      return wsMsg(false, 'Not yet: this breaks a clue: “' + broken.t + '”' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
+      return wsMsg(false, 'Not yet: this breaks a clue: “' + broken.t + '”' + (help() ? ' ' + st.hint : ''));
     }
     const poss = ACL.possible(pz, st.target);
     let wrongX = null, missing = null;
@@ -2783,8 +2867,8 @@ function stepGrid(wid, bench, i, st) {
     }
     if (!wrongX && !missing) { wsMsg(true, 'Exactly right: the clues so far rule out those seats and no others.'); swapToNext(wid, bench, i); return; }
     tries++;
-    if (wrongX) return wsMsg(false, 'Careful: the clues don’t rule out ' + wrongX[0] + ' in seat ' + wrongX[1] + ' yet.' + (tries >= 2 || st.guided ? ' ' + st.hint : ''));
-    wsMsg(false, 'There’s still a seat the clues rule out. ' + (tries >= 2 || st.guided ? st.hint : 'Look at the clue you’re using now.'));
+    if (wrongX) return wsMsg(false, 'Careful: the clues don’t rule out ' + wrongX[0] + ' in seat ' + wrongX[1] + ' yet.' + (help() ? ' ' + st.hint : ''));
+    wsMsg(false, 'There’s still a seat the clues rule out. ' + (help() ? st.hint : 'Look at the clue you’re using now.'));
   }, 'wsCheck');
 }
 
@@ -4075,6 +4159,8 @@ window.__LR = {
   hintMark() { return hintMark; },
   /* v0.7.2 Strawman Theatre (tests only): the scene, phase, prop sizes and progress */
   theatre() { return TH ? { n: TH.n, id: TH.sc.id, stage: TH.sc.stage, phase: TH.phase, big: TH.bigT, real: TH.realT, filled: TH.filled || 0, sorted: TH.sorted || 0, found: TH.found || 0, progress: thProgress() } : { progress: thProgress() }; },
+  /* v0.8.4 the Seating Bench (tests only): who sits where on the bench, the lamps, and whether they are live */
+  hall() { return DH ? { live: DH.live, reveal: DH.reveal, upto: DH.upto, seated: Object.fromEntries(DH.who.map((w) => [w.p, w.seat])), lamps: Object.assign({}, DH.lamps) } : null; },
   /* v0.8.3 (tests only): an explicit save, as Save and return does, and the Settings save-status line */
   saveNow() { return save(true); }, saveStatus() { return saveStatusText(); },
   /* v0.8.2 the Cistern (tests only) */
