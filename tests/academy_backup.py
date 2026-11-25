@@ -61,9 +61,11 @@ def choose(r, path):
 def confirm_restore(r):
     r.click('#restoreBackupGo'); r.page.wait_for_timeout(800)
 def matches_file(r, b):
-    """each slot holds exactly the file's part (byte for byte as the game writes it), or is absent where the file has null"""
+    """each slot holds exactly the file's part (byte for byte as the game writes it), or is absent where the file has null.
+    v0.8.6: a file from before Music (no settings.music) keeps the profile's Music level, so only that one key may be added."""
     return r.js("""(b) => Object.entries(b.slots).every(([part, key]) => {
         const v = b.file[part], have = localStorage.getItem(key);
+        if (part === 'settings' && v && !('music' in v) && have) { const h = JSON.parse(have); if (typeof h.music !== 'number') return false; delete h.music; return JSON.stringify(h) === JSON.stringify(v); }
         return v === null ? have === null : have === JSON.stringify(v);
       }) && localStorage.getItem('lantern.restore.recovery.v1') === null""", {'file': b, 'slots': {p: k for p, k in SLOTS.items() if p in b}})
 def enter_academy(r, name):
