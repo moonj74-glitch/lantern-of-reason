@@ -69,12 +69,14 @@ async function main(){
    }
  }
  for(const [label,mutate] of [
- ['HTML tone',b=>b.campaign.refl[0].tone='good"><img src=x>'],['HTML coordinate',b=>b.campaign.x='<img>'],['bad setting',b=>b.settings.sound='0" autofocus'],
+ ['HTML tone',b=>b.campaign.refl[0].tone='good"><img src=x>'],['HTML coordinate',b=>b.campaign.x='<img>'],['bad setting',b=>b.settings.sound='0" autofocus'],['music too loud',b=>b.settings.music=2],['music as text',b=>b.settings.music='0.5'],
  ['prototype',b=>b.campaign.flags=JSON.parse('{"__proto__":true}')],['unknown field',b=>b.campaign.unexpected=true],['unknown map',b=>b.campaign.map='unknown'],
  ['invalid mission',b=>b.campaign.mission=9],['invalid checkpoint',b=>b.starts.snaps[1].mission=8],['replay crossing campaign',b=>b.campaign.replay=8],
  ['unknown clue',b=>b.campaign.clueOrder=['unknown']],['invalid end',b=>b.campaign.ending='unknown'],['huge coordinate',b=>b.campaign.x=1e12],
  ['array settings',b=>b.settings=[]],['oversized log',b=>b.campaign.refl=Array(20001).fill(b.campaign.refl[0])],['nested unknown object',b=>b.campaign.flags.a={nested:1}]
  ]){const b=clone(full);mutate(b);assert.throws(()=>a.validateBackup(b),label);checks++;}
+ // v0.8.6: Music is an optional setting: a backup with it validates and one without it still does
+ {const b=clone(full);b.settings.music=0.3;assert.equal(a.validateBackup(b).settings.music,0.3);const c=clone(full);delete c.settings.music;a.validateBackup(c);checks+=2;}
  const before=new Map(store),writesBefore=writes;let readCount=0;await a.chooseBackup({size:16000001,text:async()=>{readCount++;return'';}});assert.equal(readCount,0);assert.equal(writes,writesBefore);checks++;
  await a.chooseBackup({size:8,text:async()=>'not JSON'});assert.deepEqual(store,before);checks++;
  // Failed replacement rolls every affected key back before reporting failure.

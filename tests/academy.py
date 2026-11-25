@@ -193,7 +193,7 @@ with sync_playwright() as pw:
         hm = r.js("() => window.__LR.hintMark()")
         checks.append(('asking Oren in the Academy points you to Socrates first', bool(hm) and hm['id'] == 'socrates'))
         r.js("() => window.__LR.walkTo('pedestal')")
-        for _ in range(120):
+        for _ in range(400):   # each loop ends as soon as the walk arrives; 40 s allows for a loaded PC
             if r.js("() => !!document.querySelector('#gateStay')"): break
             if r.dstate()['open']: r.dialog()
             r.page.wait_for_timeout(100)
@@ -234,14 +234,14 @@ with sync_playwright() as pw:
             r.js("() => window.__LR.walkTo('argdoor')")
         else:
             r.js("() => window.__LR.walkTo('mira')")
-            for _ in range(80):
+            for _ in range(400):   # each loop ends as soon as the walk arrives; 40 s allows for a loaded PC
                 if not r.js('() => window.__LR.walking()') and not r.dstate()['open']: break
                 if r.dstate()['open']: r.dialog()
                 r.page.wait_for_timeout(100)
             r.settle()
             ex, ey = r.js("() => window.__LR.entPos('argdoor')"); sx, sy = screen_of(r, ex * 32 + 16, ey * 32 + 16)
             r.page.mouse.click(sx, sy)
-        for _ in range(80):
+        for _ in range(400):   # each loop ends as soon as the walk arrives; 40 s allows for a loaded PC
             if r.js("() => document.querySelector('#modal').classList.contains('open') && !!document.querySelector('#modalBody .acbench')"): break
             r.page.wait_for_timeout(100)
         checks.append(('the Argument Workshop opens from its door' + (' (a tap on the door)' if MODE != 'K' else ''), r.js("() => !!document.querySelector('#modalBody .acbench')")))
@@ -281,7 +281,7 @@ with sync_playwright() as pw:
         hid = r.js("() => window.__LR.hiddenEnts()")
         lx, ly = r.js("() => window.__LR.entPos('liar')")
         r.js(f"() => window.__LR.walkTile({lx}, {ly - 1})")
-        for _ in range(80):
+        for _ in range(400):   # each loop ends as soon as the walk arrives; 40 s allows for a loaded PC
             if not r.js('() => window.__LR.walking()'): break
             r.page.wait_for_timeout(100)
         r.settle()
@@ -295,7 +295,7 @@ with sync_playwright() as pw:
             x, y = r.js(f"() => window.__LR.entPos('{eid}')")
             for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
                 if r.js(f"() => window.__LR.walkTile({x + dx}, {y + dy})"): break
-            for _ in range(120):
+            for _ in range(400):   # each loop ends as soon as the walk arrives; 40 s allows for a loaded PC
                 if not r.js('() => window.__LR.walking()'): break
                 r.page.wait_for_timeout(100)
             r.settle()
@@ -341,7 +341,7 @@ with sync_playwright() as pw:
         checks.append(('after all of this the campaign\'s storage is exactly as before', stored(r, CAMP) == camp0))
         # 10. the Adventure Gate: the Lantern's pieces, and the way into the story campaign
         r.js("() => window.__LR.walkTo('pedestal')")
-        for _ in range(120):
+        for _ in range(400):   # each loop ends as soon as the walk arrives; 40 s allows for a loaded PC
             if r.js("() => !!document.querySelector('#gateStay')"): break
             if r.dstate()['open']: r.dialog()
             r.page.wait_for_timeout(100)

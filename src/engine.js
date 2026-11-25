@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.5';
+const VERSION = '0.8.6';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,7 +25,7 @@ function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeI
 
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
-const SET = Object.assign({ text: 'm', instant: false, reduced: reducedPref, left: false, sound: 0.5 }, lsGet(SKEY) || {});
+const SET = Object.assign({ text: 'm', instant: false, reduced: reducedPref, left: false, sound: 0.5, music: 0.5 }, lsGet(SKEY) || {});
 function applySettings() {
   document.documentElement.dataset.text = SET.text;
   document.body.classList.toggle('left', !!SET.left);
@@ -234,7 +234,7 @@ function validateBackup(value) {
     const map=MAPS.academy;if(!map||out.x>=map.W*T||out.y>=map.H*T)bad();
     return out;
   }
-  const settings=rec({text:choice(['s','m','l']),instant:bool,reduced:bool,left:bool,sound:num(0,1)},['text','instant','reduced','left','sound']);
+  const settings=rec({text:choice(['s','m','l']),instant:bool,reduced:bool,left:bool,sound:num(0,1),music:num(0,1)},['text','instant','reduced','left','sound']);
   /* format 1 keeps its original contract exactly (no academy field allowed); format 2 adds a required, nullable academy */
   const parts={app:choice(['lantern-of-reason']),format:choice([1,2]),campaign:nullable(state),previous:nullable(state),replay:nullable(state),
     starts:nullable(rec({seed:integer(0,1e9),snaps:dict(choice(['1','2','3','4','5','6','7','8']),state,8)},['seed','snaps'])),settings};
@@ -367,6 +367,40 @@ const SFX = {
   present() { tone(98, 0.3, 'triangle', 0.16); [392, 494, 587, 784].forEach((f, i) => tone(f, 0.35, 'triangle', 0.1, 0.06 + i * 0.05)); },
   murmur(up) { (up ? [330, 392, 440] : [262, 247, 233]).forEach((f, i) => tone(f, 0.22, 'sine', 0.04, i * 0.06)); },
 };
+
+/* v0.8.6: music. A soft score made on the spot (no audio files): a slow chord and a few pentatonic notes, one mood per place.
+   It has its own volume (Settings, Music), is silent while the tab is hidden, and starts only after a tap, as browsers require. */
+const MOODS = {
+  academy: { root: 293.66, scale: [0, 2, 4, 7, 9], chords: [[0, 7, 16], [5, 12, 21], [-3, 7, 12], [7, 14, 19]], beat: 0.75, rest: 0.4 },
+  town: { root: 220, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 15], [-4, 3, 8], [-2, 5, 10], [-5, 2, 7]], beat: 0.8, rest: 0.45 },
+  hearing: { root: 196, scale: [0, 2, 3, 7, 8], chords: [[0, 7, 15], [-4, 3, 8], [-5, 2, 7], [-4, 3, 8]], beat: 1, rest: 0.6 },
+  night: { root: 174.61, scale: [0, 3, 5, 7, 10], chords: [[0, 7, 15], [-2, 5, 10]], beat: 1.2, rest: 0.7 },
+};
+const MUS = { gain: null, next: 0, beat: 0, step: 2, mood: null, notes: 0 };
+function musicMood() { return !S || S.academy ? 'academy' : S.scene ? 'hearing' : MAPS[S.map] && MAPS[S.map].dark ? 'night' : 'town'; }
+function musicLevel() { return 0.16 * (SET.music || 0); }   // gentle beside the sound effects; the slider's top is still quiet
+function musicVoice(a, freq, t0, dur, peak, type) {
+  const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t0);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(0.9, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(MUS.gain); o.start(t0); o.stop(t0 + dur + 0.05); MUS.notes++;
+}
+function musicTick() {
+  const a = AC, on = !!(a && a.state === 'running' && SET.music > 0 && !document.hidden);
+  if (MUS.gain) MUS.gain.gain.setTargetAtTime(on ? musicLevel() : 0, a.currentTime, 0.4);
+  if (!on) { MUS.next = 0; return; }
+  if (!MUS.gain) { MUS.gain = a.createGain(); MUS.gain.gain.value = 0; MUS.gain.connect(a.destination); }
+  if (MUS.next < a.currentTime) MUS.next = a.currentTime + 0.1;
+  while (MUS.next < a.currentTime + 0.6) {
+    const mood = musicMood(), M = MOODS[mood], t0 = MUS.next, hz = (n) => M.root * Math.pow(2, n / 12);
+    if (mood !== MUS.mood) { MUS.mood = mood; MUS.beat = 0; }
+    if (MUS.beat % 8 === 0) for (const n of M.chords[(MUS.beat / 8) % M.chords.length]) musicVoice(a, hz(n - 12), t0, M.beat * 8.4, 0.05, 'sine');
+    if (Math.random() > M.rest) {
+      MUS.step = clamp(MUS.step + [-2, -1, -1, 1, 1, 2][Math.floor(Math.random() * 6)], 0, M.scale.length * 2 - 1);
+      musicVoice(a, hz(M.scale[MUS.step % M.scale.length] + 12 * Math.floor(MUS.step / M.scale.length)), t0, M.beat * 1.6, 0.07, 'triangle');
+    }
+    MUS.beat++; MUS.next += M.beat;
+  }
+}
 
 /* ---------------- maps ---------------- */
 // tiles: 0 street, 1 grass, 2 water, 3 dock, 4 stone wall, 5 ash, 6 secret hedge, 7 plaza, 8 hedge, 9 floor, 10 inner wall, 11 cistern
@@ -1169,6 +1203,7 @@ function openSettings() {
     '<label class="row"><span>Reduced motion</span><input type="checkbox" id="setReduced"' + (SET.reduced ? ' checked' : '') + '></label>' +
     '<label class="row"><span>Left-handed controls</span><input type="checkbox" id="setLeft"' + (SET.left ? ' checked' : '') + '></label>' +
     '<label class="row"><span>Sound</span><input type="range" id="setSound" min="0" max="1" step="0.1" value="' + SET.sound + '"></label>' +
+    '<label class="row"><span>Music</span><input type="range" id="setMusic" min="0" max="1" step="0.1" value="' + SET.music + '"></label>' +
     (S ? '<div class="row btns"><button id="toTitle" class="btn">Save and return to title</button>' + (S.replay ? '<button id="endReplay" class="btn">End this replay</button>' : '') + '</div>' : '') +
     (S && S.academy ? '<p class="sub small">You are in Lantern Academy. Its progress is saved separately from your story campaign, and is included in save backups.</p>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
@@ -1181,6 +1216,7 @@ function openSettings() {
   $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
+  $('#setMusic').oninput = (e) => { SET.music = +e.target.value; applySettings(); ac(); musicTick(); };
   const db = $('#downloadBackup'); if (db) db.onclick = downloadBackup;
   const bf = $('#backupFile'); if (bf) bf.onchange = (e) => chooseBackup(e.target.files[0]);
   const tt = $('#toTitle'); if (tt) tt.onclick = () => {
@@ -1910,11 +1946,52 @@ function drawIntroArt(t) {
    on the breeze; and small dust puffs at the player's feet when walking on stone. Positions come from a hash over a grid
    in the world, so nothing is stored; none of it is drawn with reduced motion or in the dark. */
 let puffs = [], puffT = 0;
+/* v0.8.6: a livelier world. Pigeons peck on outdoor squares and streets and take off when you come close (back a while
+   later); now and then a flock crosses overhead. Decoration only: they block nothing. Off with reduced motion and in the dark. */
+function pigeonHomes(m) {
+  const near = allEnts().filter((e) => e.map === m.id).map((e) => entPos(e)), out = [];
+  for (let y = 0; y < m.H && out.length < 10; y++) for (let x = 0; x < m.W && out.length < 10; x++) {
+    const v = m.g[y][x]; if ((v !== 7 && v !== 0) || hash(x, y, 71) > 0.06) continue;
+    if (near.some(([ex, ey]) => Math.abs(ex - x) < 2 && Math.abs(ey - y) < 2)) continue;
+    const px = x * T + 6 + hash(x, y, 72) * 20, py = y * T + 10 + hash(x, y, 73) * 18;
+    out.push({ x: px, y: py, fly: 0, back: 0, dir: 1, ph: hash(x, y, 74) * 6 });
+  }
+  return out;
+}
+function drawPigeons(g, t, m, camX, camY) {
+  if (SET.reduced || m.dark || !m.amb || m.amb.indoor) return;   // m.amb is set by drawAmbient on the first frame
+  if (!m.birds) m.birds = pigeonHomes(m);
+  const viewW = vw / zoom, viewH = vh / zoom;
+  for (const b of m.birds) {
+    if (!b.fly && t > b.back && Math.hypot(S.x - b.x, S.y - 8 - b.y) < 40) { b.fly = t; b.dir = S.x < b.x ? 1 : -1; }
+    let x = b.x, y = b.y, k = 0;
+    if (b.fly) { k = t - b.fly; if (k > 2) { b.fly = 0; b.back = t + 15; continue; } x += b.dir * k * 70; y -= k * k * 45 + k * 10; }
+    else if (t < b.back) continue;
+    if (x < camX - 20 || x > camX + viewW + 20 || y < camY - 20 || y > camY + viewH + 20) continue;
+    g.save(); g.translate(x, y); g.scale(b.dir < 0 ? -1.35 : 1.35, 1.35);
+    if (!b.fly) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(0, 2.6, 4, 1.3, 0, 0, 7); g.fill(); }
+    const peck = b.fly ? 0 : Math.max(0, Math.sin(t * 2.2 + b.ph) - 0.6) * 4;
+    g.fillStyle = '#8b8e98'; g.beginPath(); g.ellipse(0, 0, 4, 2.6, -0.15, 0, 7); g.fill();
+    g.fillStyle = '#6c7182'; g.beginPath(); g.arc(3.4, -2.2 + peck, 1.7, 0, 7); g.fill();
+    g.fillStyle = '#d9a441'; g.fillRect(4.8, -2.3 + peck, 1.3, 0.7);
+    if (b.fly) { const w = Math.sin(t * 28) * 4; g.strokeStyle = '#7a7e89'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-1, -1); g.lineTo(-4, -3 - w); g.moveTo(1, -1); g.lineTo(3, -3 - w); g.stroke(); }
+    g.restore();
+  }
+}
+function drawFlock(g, t, m, camX, camY) {
+  if (m.amb.indoor) return;
+  const ph = t % 40; if (ph > 14) return;
+  const viewW = vw / zoom, x0 = camX - 60 + (viewW + 120) * (ph / 14), y0 = camY + 24 + hash(Math.floor(t / 40), 1, 75) * 40;
+  g.strokeStyle = 'rgba(40,36,48,0.55)'; g.lineWidth = 1.2;
+  for (let i = 0; i < 5; i++) { const x = x0 - Math.abs(i - 2) * 12, y = y0 + Math.abs(i - 2) * 7 + (i - 2) * 1.5, w = Math.sin(t * 9 + i) * 2.5;
+    g.beginPath(); g.moveTo(x - 4, y - 1 - w); g.quadraticCurveTo(x - 1.5, y - 2, x, y); g.quadraticCurveTo(x + 1.5, y - 2, x + 4, y - 1 - w); g.stroke(); }
+}
 function drawAmbient(g, t, m, camX, camY) {
   if (SET.reduced || m.dark) { puffs = []; return; }
   const viewW = vw / zoom, viewH = vh / zoom, cell = 96;
   if (!m.amb) { const has = (f) => m.g.some((row) => row.some(f)); const ind = !has((v) => v === 1 || v === 2 || v === 6 || v === 8); m.amb = { indoor: ind, grassy: !ind && has((v) => v === 1) }; }
   const indoor = m.amb.indoor, grassy = m.amb.grassy;
+  drawFlock(g, t, m, camX, camY);
   if (indoor || grassy) {
     for (let cy = Math.floor(camY / cell); cy <= Math.floor((camY + viewH) / cell); cy++) for (let cx = Math.floor(camX / cell); cx <= Math.floor((camX + viewW) / cell); cx++) {
       const h = hash(cx, cy, 61); if (h > (indoor ? 0.55 : 0.28)) continue;
@@ -1988,6 +2065,7 @@ function render(t) {
     ctx.lineCap = 'butt';
   }
   drawTapFx(ctx, t);
+  drawPigeons(ctx, t, m, camX, camY);
   // entities sorted by y
   const list = [];
   for (const e of allEnts()) { if (e.map !== S.map || !entExists(e)) continue; const [, ey] = entPos(e); list.push([ (ey + (e.h || 1)) * T - (e.kind === 'pipe' || e.kind === 'stain' || e.kind === 'roster' ? 64 : 0), 'e', e]); }
@@ -3283,7 +3361,8 @@ function wire() {
   window.addEventListener('blur', () => stopMove());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
   window.addEventListener('pagehide', () => save());
-  ['touchend', 'click'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound) ac(); }, { passive: true }));
+  ['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound || SET.music) ac(); }, { passive: true }));
+  setInterval(musicTick, 200);
   window.addEventListener('pointerup', () => { padDir = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
   // pad
   document.querySelectorAll('#dpad button').forEach((b) => {
@@ -4138,7 +4217,7 @@ function ciLoop(now) {
    wrong calls are played out and explained, never refused; a chain called "holds" is earned only by trying every row, and
    one called "snaps" only by finding the row that breaks it. Help fades as on the other toys. The `forge` workshop's bench. */
 let FG = null;
-const FG_WORD = { lit: 'lit', dark: 'dark', holds: 'holds', snaps: 'snaps', breaks: 'breaks', notest: 'no test' };
+const FG_WORD = { lit: 'lit', dark: 'dark', holds: 'holds', snaps: 'snaps', breaks: 'breaks', notest: 'no test', true: 'true', false: 'false' };
 function fgStop() { if (FG) { cancelAnimationFrame(FG.raf); FG.owner = null; } FG = null; }
 const fgK = () => FG.st.tasks[FG.ti];
 const fgBusy = () => !!(FG.busy || FG.demoing);   // a demonstration or an answer being played out keeps everything locked between rows
@@ -4219,7 +4298,7 @@ function fgCols(k) {
   if (k.do === 'row') cols.push({ h: fgLetters() ? ACL.sym(FG.st.link.f) : 'Link', f: FG.st.link.f });
   if (k.do === 'turn' || k.do === 'need') { const tk = k.do === 'turn' ? k : FG.st.tasks.find((x) => x.do === 'turn'); for (const o of tk.options) cols.push({ h: ACL.sym(o.f), f: o.f }); }
   if (k.do === 'same') cols.push({ h: ACL.sym(k.a.f), f: k.a.f }, { h: ACL.sym(k.b.f), f: k.b.f });
-  if (k.do === 'chain') { k.p.forEach((x, j) => cols.push({ h: String(j + 1), f: x.f })); cols.push({ h: 'So', f: k.c.f }, { h: 'Chain', chain: true }); }
+  if (k.do === 'chain') { k.p.forEach((x, j) => cols.push({ h: String(j + 1), f: x.f, part: true })); cols.push({ h: 'So', f: k.c.f, part: true }, { h: 'Chain', chain: true }); }
   return cols;
 }
 function fgRackHtml(k) {
@@ -4235,7 +4314,7 @@ function fgPaint() {
     const r = +tr.dataset.r, e = rows[r], on = !!FG.tested[r];
     tr.classList.toggle('now', FG.now === r); tr.classList.toggle('done', on);
     tr.querySelectorAll('td').forEach((td) => {
-      const c = FG.cols[+td.dataset.c], v = c.atom ? fgCell(c.f, e) : !on ? null : c.chain ? fgChainCell(k, e) : fgCell(c.f, e);
+      const c = FG.cols[+td.dataset.c], v = c.atom ? fgCell(c.f, e) : !on ? null : c.chain ? fgChainCell(k, e) : c.part ? String(PROP.val(c.f, e)) : fgCell(c.f, e);
       td.className = v ? 'c-' + v : ''; td.textContent = v ? FG_WORD[v] : '';
     });
     const b = tr.querySelector('.fgtest');
@@ -4281,7 +4360,7 @@ function fgAsk() {
   if (k.do === 'turn') { q = 'Which link says what the sign says?'; opts = k.options.map((o, j) => [String(j), o.t, ACL.sym(o.f)]); }
   if (k.do === 'need') { q = k.q; opts = [['needed', 'Needed'], ['enough', 'Enough'], ['both', 'Both']]; }
   if (k.do === 'same') { q = k.q; opts = [['same', 'Yes, the same rows'], ['differ', 'No, different rows']]; }
-  if (k.do === 'chain') { q = 'Will this chain hold, or snap?'; opts = [['holds', 'It holds'], ['snaps', 'It snaps']]; }
+  if (k.do === 'chain') { q = 'Does this chain always hold, or can it snap?'; opts = [['holds', 'Always holds'], ['snaps', 'Can snap']]; }
   fgPaint();
   const helpLine = help ? (k.do === 'turn' || k.do === 'need' ? st.hint : k.do === 'same' ? '' : st.ask) : '';
   pr.hidden = false;
@@ -4323,7 +4402,7 @@ function fgPick(p) {
   if (k.do === 'chain') {
     FG.phase = 'test'; fgPaint();
     const help = fgHelpOn();
-    pr.hidden = false; pr.innerHTML = '<p class="brq">You said it ' + (p === 'holds' ? 'holds. To show that, test every row.' : 'snaps. To show that, find the row that breaks it.') + '</p>' + (help ? '<p class="brask">' + esc(FG.st.ask) + '</p>' : '');
+    pr.hidden = false; pr.innerHTML = '<p class="brq">You said it ' + (p === 'holds' ? 'always holds. To show that, test every row.' : 'can snap. To show that, find the row that breaks it.') + '</p>' + (help ? '<p class="brask">' + esc(FG.st.ask) + '</p>' : '');
     fgTaskLine(''); announce(pr.textContent);
     const b = document.querySelector('#fgWork .fgtest:not(:disabled)'); if (b && !isTouch) b.focus({ preventScroll: true });
     fgFit();
@@ -4339,14 +4418,20 @@ function fgTest(r) {
     if (ACL.breaks(k, e)) return fgChainDone();
     if (ACL.rack(fgAtoms()).every((x, j) => FG.tested[j])) return fgChainDone();
     fgMsg(null, fgRowSay(k, e, r));
+    if (FG.sweep) return fgRest();
+    // v0.8.6 (ChatGPT's critique): once you have said "always holds" and tested a row yourself, the rest can be swept; a
+    // "can snap" call still needs its breaking row found by hand
+    if (FG.pred === 'holds' && !k.demo && !$('#fgRest')) fgButtons([['Test the rest', fgRest, false, 'fgRest']]);
     const b = document.querySelector('#fgWork .fgtest:not(:disabled)'); if (b && !isTouch) b.focus({ preventScroll: true });
   });
 }
+function fgRest() { if (!FG || fgBusy() || FG.phase !== 'test') return; FG.sweep = true; const r = ACL.rack(fgAtoms()).findIndex((x, j) => !FG.tested[j]); if (r >= 0) fgTest(r); }
 function fgRowSay(k, e, r) {
   const bad = k.p.findIndex((x) => !PROP.val(x.f, e));
   return 'Row ' + (r + 1) + ': ' + fgRowWords(e) + '. ' + (bad >= 0 ? 'Premise ' + (bad + 1) + ' is false here, so this row can’t break the chain.' : 'Every premise is true here, and so is the conclusion: the chain holds in this row.');
 }
 function fgChainDone() {
+  FG.sweep = false;
   const k = fgK(), ans = fgAnswer(k), br = ACL.breakRows(k);
   document.querySelectorAll('#fgArg .fgq').forEach((x) => { x.textContent = x.dataset.sym; x.classList.remove('fgq'); });
   const tag = ans === 'snaps' ? 'Snaps in row ' + (br[0] + 1) + ': every premise true, the conclusion false.' : 'Holds: no row has every premise true and the conclusion false.';
@@ -4461,6 +4546,7 @@ function fgLoop(now) {
 /* ---------------- test hooks ---------------- */
 window.__LR = {
   get S() { return S; }, get D() { return D ? { id: D.id, typing: D.typing } : null; }, get screen() { return screen; },
+  walkToXY(x, y) { return walkToTile(Math.floor(x / T), Math.floor(y / T)); },
   walkTo(id) { const e = allEnts().find((x) => x.id === id); if (!e) return false; return walkToTile(0, 0, e); },
   walking() { return !!path; }, near() { const t = nearestTarget(); return t ? t.id : null; },
   pos() { return [Math.floor(S.x / T), Math.floor((S.y - 4) / T), S.map]; },
@@ -4494,6 +4580,8 @@ window.__LR = {
   /* v0.8.3 (tests only): an explicit save, as Save and return does, and the Settings save-status line */
   saveNow() { return save(true); }, saveStatus() { return saveStatusText(); },
   /* v0.8.5 the Symbolic Logic Forge (tests only): the task, its phase, the rows tested and the computed answer */
+  music() { return { ctx: AC ? AC.state : null, mood: MUS.mood, want: musicMood(), notes: MUS.notes, gain: MUS.gain ? MUS.gain.gain.value : null, level: musicLevel() }; },
+  birds() { const m = MAPS[S.map]; return m && m.birds ? m.birds.map((b) => ({ x: b.x, y: b.y, fly: !!b.fly })) : []; },
   forge() { if (!FG) return null; const k = fgK(); return { i: FG.i, stage: FG.stage, ti: FG.ti, n: FG.st.tasks.length, do: k.do, demo: !!k.demo, phase: FG.phase, busy: fgBusy(), miss: FG.miss, help: fgHelpOn(), pred: FG.pred, tested: Object.keys(FG.tested).map(Number), breakRows: k.do === 'chain' ? ACL.breakRows(k) : null, answer: fgAnswer(k) }; },
   /* v0.8.2 the Cistern (tests only) */
   cistern() { return CI ? { i: CI.i, stage: CI.stage, phase: CI.phase, busy: CI.busy, vi: CI.vi, miss: CI.miss, called: CI.called, ves: CI.ves.state, help: ciHelpOn(), sealed: ACL.sealed(ciV()), tray: ciV().tray.map((x) => [x.id, ACL.pour(ciV(), x.people).fate]) } : null; },
@@ -4502,7 +4590,7 @@ window.__LR = {
   /* v0.8.0 the Bridge of Always (tests only) */
   bridge() { return BR ? { i: BR.i, stage: BR.stage, phase: BR.phase, busy: BR.busy, deck: BR.deck.state, pier: !!BR.deck.pier, sel: BR.sel, miss: BR.miss, who: BR.who.map((w) => [w.c.id, w.state, ACL.fate(BR.st.claim, w.c.v)]), tried: Object.keys(BR.tried) } : null; },
   /* v0.7.4 (tests only): what a backup made now would hold, or why none could be made; it never downloads or stores anything */
-  backup() { try { const b = backupSnapshot(); return { ok: true, format: b.format, academy: b.academy, campaign: !!b.campaign }; } catch (e) { return { ok: false, code: e.code || null }; } },
+  backup() { try { const b = backupSnapshot(); return { ok: true, format: b.format, academy: b.academy, campaign: !!b.campaign, music: b.settings ? b.settings.music : null }; } catch (e) { return { ok: false, code: e.code || null }; } },
   /* v0.7.0 Academy (tests only): the open workshop step, its puzzle, and how the page grades each option */
   ws() { return WS ? Object.assign({}, WS) : null; },
   acStep() { if (!WS || WS.bench == null) return null; const b = ACADEMY.WORKSHOPS[WS.wid].benches.find((x) => x.id === WS.bench); return b.steps[WS.step]; },
