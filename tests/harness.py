@@ -93,6 +93,8 @@ class Run:
             c = c[4:]
             if not self.js("() => document.querySelector('#lanternBtnD').classList.contains('raised')"):
                 self.click('#lanternBtnD'); self.page.wait_for_timeout(50)
+        if c.startswith('TOY:'):
+            self.click('#dlgChoices button[data-cid="test"]'); self.page.wait_for_timeout(300); self.toy(c[4:]); return
         clue = None
         if c.startswith('EV:'):
             clue, c = c[3:], 'show'
@@ -107,6 +109,28 @@ class Run:
             if self.page.locator(csel).count() == 0:
                 raise AssertionError(f'{self.name}: evidence {clue} not offered at {nid}')
             self.click(csel); self.page.wait_for_timeout(60)
+
+    def toy_idle(self, ms=40000):
+        for _ in range(ms // 100):
+            c = self.js("() => window.__LR.cistern()")
+            if c and not c['busy']: return c
+            self.page.wait_for_timeout(100)
+        raise AssertionError(f'{self.name}: the story Cistern never settled')
+
+    def toy(self, call):
+        """In a story toy (v0.8.7, one Cistern vessel): make the first call 'sealed' (after pouring one that holds) or 'leaky'
+        (then pour the leak), let it play out, and press Go on."""
+        c = self.toy_idle(); k = {f: j for j, (_, f) in reversed(list(enumerate(c['tray'])))}
+        def pour(f):
+            self.click(f'#ciTray .ciwho[data-k="{k[f]}"]'); self.page.wait_for_timeout(150)
+            self.click(f'#ciPred .cip[data-p="{f}"]'); self.page.wait_for_timeout(150); return self.toy_idle()
+        if call == 'sealed':
+            pour('holds'); self.click('#ciSealed')
+        else:
+            self.click('#ciLeaky'); self.page.wait_for_timeout(200); self.toy_idle(); pour('leak')
+        self.page.wait_for_timeout(200); c = self.toy_idle()
+        if c['phase'] != 'done': raise AssertionError(f'{self.name}: story toy not done after {call}: {c}')
+        self.click('#ciNext'); self.page.wait_for_timeout(300)
 
     LEDGER_OK = {'street': 'several', 'water': 'rates', 'day': 'before'}
 

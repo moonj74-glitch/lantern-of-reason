@@ -136,6 +136,28 @@ if (typeof GRAIN_ !== 'undefined') {
 }
 // each mission's clues: present in its own PRESENT pools only
 for (const M of Object.values(MODS)) for (const cl of M.clueOrder || []) if (!CLUES[cl]) problems.push('mission ' + M.n + ' unknown clue ' + cl);
-console.log([...new Set(problems)].join('\n') || 'CONTENT CHECKS OK', '| nodes', ids.size, '| logic doors', doors);
+// v0.8.7: Academy toys inside the story. Every pour's feedback starts with its computed verdict (ACL.pour), an invalid
+// vessel has exactly one leak beside a hold and a won't-pour, and each call maps to a real choice of that node:
+// the right call ("it leaks") to a choice explained as good, the wrong call to one that isn't.
+let toys = 0;
+{ const ctx = require('vm').createContext({ console, window: {} });
+  require('vm').runInContext(['content.js'].concat(MFILES, ['academy.js']).map((f) => fs.readFileSync('src/' + f, 'utf8')).join('\n') + '\n;globalThis.__ACL = ACL;', ctx);
+  const ACL = ctx.__ACL, tone = (c) => { const w = typeof c.why === 'function' ? c.why() : c.why; return w && w.tone; };
+  for (const [id, n] of Object.entries(NODES)) for (const c of n.ch || []) {
+    if (!c.toy) continue; toys++; const T0 = c.toy, at = id + ' toy: ';
+    if (!T0.step || T0.step.kind !== 'cistern' || (T0.step.vessels || []).length !== 1) { problems.push(at + 'must be one Cistern vessel'); continue; }
+    const v = T0.step.vessels[0], fates = v.tray.map((x) => ACL.pour(v, x.people));
+    if (ACL.sealed(v)) problems.push(at + 'a sealed story vessel is not supported yet');
+    v.tray.forEach((x, j) => { const r = fates[j], lead = r.fate === 'nopour' ? 'Won’t pour: premise ' + (r.premise + 1) + ' is false here.' : r.fate === 'holds' ? 'Holds:' : 'Leaks:';
+      if (!x.why.startsWith(lead)) problems.push(at + x.id + ' should start "' + lead + '"');
+      if (r.fate === 'leak' && !/Invalid\.$/.test(x.why)) problems.push(at + x.id + ' leak should end "Invalid."'); });
+    if (fates.filter((r) => r.fate === 'leak').length !== 1 || !fates.some((r) => r.fate === 'holds') || !fates.some((r) => r.fate === 'nopour')) problems.push(at + 'needs one leak, a hold and a won’t-pour');
+    const right = n.ch.find((x) => x.id === T0.map.leaky), wrong = n.ch.find((x) => x.id === T0.map.sealed);
+    if (!right || !wrong || right.toy || wrong.toy) problems.push(at + 'calls must map to this node’s own choices');
+    for (const k of ['leaky', 'sealed']) if (T0.react && !NODES[T0.react[k]]) problems.push(at + 'reaction to ' + k + ' is not a node');
+    else if (tone(right) !== 'good' || tone(wrong) === 'good') problems.push(at + 'the right call must map to a good choice, the wrong one to a choice that isn’t');
+  }
+}
+console.log([...new Set(problems)].join('\n') || 'CONTENT CHECKS OK', '| nodes', ids.size, '| logic doors', doors, '| story toys', toys);
 console.log(JSON.stringify(tiers));
 process.exit(problems.length ? 1 : 0);
