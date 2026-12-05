@@ -167,12 +167,29 @@ Object.assign(NODES, {
 
   'm4.c.4': { sp: 'voss', crowd: true, t: 'And the orders work. If they work, the Treasury shows a surplus. The year just closed shows a hundred and sixty crowns, the first surplus in a decade. They work, and they should stand.',
     ch: [
+      /* v0.8.8: test the Treasurer's argument in the Cistern, as in Mission 1. "It leaks" -> consequentT (the old 'consequent' choice's
+         effects, explained as found), a first "sealed" -> praise. */
+      { id: 'test', toy: { label: 'Test the Treasurer’s argument', title: 'The Treasurer’s argument', who: 'You', map: { leaky: 'consequentT', sealed: 'praise' }, react: { leaky: 'm4.c.4tL', sealed: 'm4.c.4tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: 'Each situation is one imagined year. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'If they worked, there would be a surplus; a surplus doesn’t show they worked. Money can come from more than one place.',
+          vessels: [{ premises: ['If the orders work, the Treasury shows a surplus.', 'The Treasury shows a surplus.'], conclusion: 'So the orders work.', terms: ['work', 'surplus'], badges: { work: 'orders work', surplus: 'surplus' },
+            f: { p: [{ all: ['work', 'surplus'] }, { is: ['Year', 'surplus'] }], c: { is: ['Year', 'work'] } },
+            tray: [
+              { id: 'worked', t: 'The orders work, a surplus', people: { Year: ['work', 'surplus'] }, why: 'Holds: the orders work and the year shows a surplus. Every premise and the conclusion are true here.' },
+              { id: 'levy', t: 'A surplus from somewhere else', people: { Year: ['surplus'] }, why: 'Leaks: the orders don’t work, so premise 1 has nothing to say against this year, and money from somewhere else makes a surplus. Both premises are true here and the conclusion is false. Invalid.' },
+              { id: 'none', t: 'No surplus', people: { Year: [] }, why: 'Won’t pour: premise 2 is false here. There is no surplus, so this can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'consequent', t: 'A surplus is what you’d see if they worked. It’s also what you’d see if money came from somewhere else.', go: 'm4.c.5', fx: () => { G.crowd(3); G.note('consequent', 'At the Audit, Treasurer Voss: if the orders work, there’s a surplus; there is one; so they work. A surplus could have another source.'); },
         why: { tone: 'ok', t: 'Exactly the flaw. Showing where the money did come from would settle it.' } },
       { id: 'praise', t: 'Then the orders earned their keep.', go: 'm4.c.5', fx: () => G.crowd(2),
         why: { tone: 'bad', t: 'If they worked, there would be a surplus; a surplus doesn’t show they worked. Money can come from more than one place.' } },
+      { id: 'consequentT', if: () => false, t: 'A surplus is what you’d see if they worked. It’s also what you’d see if money came from somewhere else.', go: 'm4.c.5', fx: () => { G.crowd(3); G.note('consequent', 'At the Audit, Treasurer Voss: if the orders work, there’s a surplus; there is one; so they work. A surplus could have another source.'); },
+        why: { tone: 'good', t: 'You found the leak: a surplus is what you’d see if the orders worked, and also if money came from somewhere else. Showing where the money did come from would settle it.' } },
     ] },
+  'm4.c.4tL': { sp: 'quist', crowd: true, t: 'Then the Audit will want to know where the surplus came from.', next: 'm4.c.5' },
+  'm4.c.4tS': { sp: 'voss', crowd: true, t: 'A hundred and sixty crowns, the first surplus in a decade. The orders work.', next: 'm4.c.5' },
   'm4.c.4y': { sp: 'you', crowd: true, t: 'Your own year-book: a hundred and twenty of the hundred and sixty is the year’s Harbor Levy, moved into the general purse. All forty economy orders together saved forty crowns.', next: 'm4.c.4r' },
   'm4.c.4r': { sp: 'voss', crowd: true, t: '...The orders saved money. Forty crowns is money.', next: 'm4.c.4q' },
   'm4.c.4q': { sp: 'quist', crowd: true, t: 'It is. It is not a hundred and sixty.', fx: () => G.set('surplusShown'), next: 'm4.c.5' },

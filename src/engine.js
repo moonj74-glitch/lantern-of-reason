@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.7';
+const VERSION = '0.8.8';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +16,8 @@ const RESTORE_KEY='lantern.restore.recovery.v1';
 /* v0.7.0: Lantern Academy keeps its own slot. Nothing in the Academy ever writes the campaign, its backup, its snapshots or a replay. */
 const AKEY = 'lantern.academy.v1';
 /* the stored slots a backup restore replaces, in order (recovery runs at startup, so these are defined first); a format 1 file (before v0.7.4) never touches the Academy slot */
-const RESTORE_KEYS = [GKEY, BKEY, RKEY, NKEY, SKEY], RESTORE_KEYS_ACADEMY = RESTORE_KEYS.concat([AKEY]);
+const CAMPAIGN_KEYS = [GKEY, BKEY, RKEY, NKEY];   // what starting a new campaign replaces (v0.8.8, with the same rollback record)
+const RESTORE_KEYS = CAMPAIGN_KEYS.concat([SKEY]), RESTORE_KEYS_ACADEMY = RESTORE_KEYS.concat([AKEY]);
 let restoreBlocked=false;
 try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -150,7 +151,6 @@ function snapTake() {
   // if storage is full this mission just can't be replayed; the campaign save is unaffected, and the player is told once
   if (!lsSet(NKEY, out)) toast('This mission\u2019s starting point couldn\u2019t be stored, so it won\u2019t be replayable later. Your campaign still saves.', 'note');
 }
-function clearCampaign() { lsDel(GKEY); lsDel(BKEY); lsDel(NKEY); lsDel(RKEY); }
 
 /* Portable backups: explicit typed validation before any stored progress changes. */
 const BACKUP_LIMIT = 16000000;
@@ -285,25 +285,32 @@ function downloadBackup() {
   }
 }
 function restoreEntries(b){const e=[[GKEY,b.campaign],[BKEY,b.previous],[RKEY,b.replay],[NKEY,b.starts],[SKEY,b.settings]];if(b.format===2)e.push([AKEY,b.academy]);return e;}
-function restoreBackup(bundle) {
-  if(restoreBlocked)throw new Error('Recovery must finish first');
-  const b=validateBackup(bundle),entries=restoreEntries(b);
-  const previous=entries.map(([k])=>[k,localStorage.getItem(k)]);
-  // Store a durable rollback record before the first replacement. Each storage write is atomic.
-  localStorage.setItem(RESTORE_KEY,JSON.stringify(previous));
+/* Replace stored slots as one step: [key, raw or null] rows. A rollback record of the exact old bytes is written first and
+   removed once every slot is verified; if anything fails the old bytes go back. With `expected` (old raw values), a slot
+   that changed since they were read (another tab) stops it before anything is written, and it returns false. */
+function replaceStoredSlots(rows, expected) {
+  if (restoreBlocked || localStorage.getItem(RESTORE_KEY) !== null) throw new Error('Recovery must finish first');
+  const previous = rows.map(([k]) => [k, localStorage.getItem(k)]);
+  if (expected && previous.some(([, raw], i) => raw !== expected[i])) return false;
+  localStorage.setItem(RESTORE_KEY, JSON.stringify(previous));
   try {
-    for(const [k,v] of entries){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}
-    for(const [k,v] of entries)if(localStorage.getItem(k)!==(v===null?null:JSON.stringify(v)))throw new Error('Restore verification failed');
+    for (const [k, raw] of rows) { if (localStorage.getItem(k) === raw) continue; if (raw === null) localStorage.removeItem(k); else localStorage.setItem(k, raw); }
+    if (rows.some(([k, raw]) => localStorage.getItem(k) !== raw)) throw new Error('Slot verification failed');
     localStorage.removeItem(RESTORE_KEY);
-  } catch(e) { try{recoverInterruptedRestore();}catch(recoveryError){restoreBlocked=true;}throw e; }
+  } catch (e) { try { recoverInterruptedRestore(); } catch (recoveryError) { restoreBlocked = true; } throw e; }
+  return true;
+}
+function restoreBackup(bundle) {
+  const b = validateBackup(bundle);
+  replaceStoredSlots(restoreEntries(b).map(([k, v]) => [k, v === null ? null : JSON.stringify(v)]));
   clearTimeout(saveTimer);dropDialog();S=null;Object.assign(SET,b.settings);applySettings();modalOnClose=null;closeModal();showTitle();
 }
-/* A rollback record lists [key, old value or null] for exactly the slots the restore replaced: the five of a format 1 restore
-   (also every record written before v0.7.4), or those five and the Academy slot. Anything else is refused and kept. */
+/* A rollback record lists [key, old value or null] for exactly the slots replaced: the four of a new campaign (v0.8.8), the
+   five of a format 1 restore (also every record written before v0.7.4), or those five and the Academy slot. Anything else is refused and kept. */
 function recoverInterruptedRestore() {
   let raw;try{raw=localStorage.getItem(RESTORE_KEY);}catch(e){return;}if(!raw)return;
-  const rows=JSON.parse(raw),keys=Array.isArray(rows)&&rows.length===RESTORE_KEYS_ACADEMY.length?RESTORE_KEYS_ACADEMY:RESTORE_KEYS;
-  if(!Array.isArray(rows)||rows.length!==keys.length||rows.some((r,i)=>!Array.isArray(r)||r.length!==2||r[0]!==keys[i]||(r[1]!==null&&typeof r[1]!=='string')))throw new Error('Invalid restore recovery record');
+  const rows=JSON.parse(raw),keys=Array.isArray(rows)&&[CAMPAIGN_KEYS,RESTORE_KEYS,RESTORE_KEYS_ACADEMY].find((g)=>g.length===rows.length);
+  if(!keys||rows.some((r,i)=>!Array.isArray(r)||r.length!==2||r[0]!==keys[i]||(r[1]!==null&&typeof r[1]!=='string')))throw new Error('Invalid restore recovery record');
   // a slot that already holds its old bytes (the restore never reached it, or its write was refused) is left alone
   for(const [k,v] of rows){if(localStorage.getItem(k)===v)continue;if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}
   localStorage.removeItem(RESTORE_KEY);
@@ -2229,13 +2236,31 @@ function resumeSaved(sv) {
   if (!sv) return; S = sv; ownSlot(); if (S.done) { delete S.resume; showEnd(); return; }
   const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() >= 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r);
 }
-function newGame() {
-  const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Begin</button></div>' +
-    (loadSave() || savedButUnusable() ? '<p class="sub small">This replaces your saved game.</p>' : '');
+/* v0.8.8 (from the Playtest Hub's reset-guard candidate): starting over says what it replaces and can be cancelled; the four
+   campaign slots are replaced together with a rollback record; a newer save from another tab stops it, before or during. */
+function newGame(fromEnding) {
+  let previous;
+  try { previous = CAMPAIGN_KEYS.map((k) => localStorage.getItem(k)); }
+  catch (e) { toast('Could not read your saved campaign. Check browser storage and try again.', 'bad'); return; }
+  if (fromEnding && (OWN.s !== S || OWN.key !== GKEY || OWN.raw !== previous[0])) { toast(SAVE_CONFLICT, 'bad'); return; }
+  const replacing = previous.some((raw) => raw !== null);
+  const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off">' +
+    (replacing ? '<p class="sub small">Starting over replaces your campaign and mission starting points and ends any saved replay. To keep them, download your backup in Settings first.</p>' : '') +
+    '<p id="newGameError" role="alert" hidden></p><div class="row btns"><button class="btn primary" id="nameGo">' + (replacing ? 'Start new campaign' : 'Begin') + '</button><button class="btn" id="nameCancel">Cancel</button></div>';
   openModal(h, 'name');
-  const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
-  const go = () => { const nm = cleanName(inp.value); modalOnClose = null; closeModal(); clearCampaign(); S = newState(nm); ownSlot(); snapTake(); save(); startIntro(); };
-  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const inp = $('#nameIn'), warn = $('#newGameError'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  const fail = (t) => { warn.textContent = t; warn.hidden = false; };
+  const go = () => {
+    const next = newState(cleanName(inp.value)), saved = lsGet(GKEY), raw = JSON.stringify(next);
+    // the backup copy keeps the last campaign: the main save if it is a campaign, else the existing copy
+    const backup = saveOk(saved) && !saved.replay ? previous[0] : (previous[1] === null ? previous[0] : previous[1]);
+    try {
+      if (!replaceStoredSlots([[GKEY, raw], [BKEY, backup], [RKEY, null], [NKEY, JSON.stringify({ seed: next.seed, snaps: { 1: next } })]], previous)) return fail(SAVE_CONFLICT);
+    } catch (e) { return fail(restoreBlocked ? 'The new campaign could not start. Reload to recover the previous save.' : 'The new campaign could not be saved. Your existing progress was kept. Try again.'); }
+    clearTimeout(saveTimer); S = next; OWN = { key: GKEY, raw, s: S }; SAVEFAIL.camp = null; SAVEFAIL.backup = null;
+    modalOnClose = null; closeModal(); startIntro();
+  };
+  $('#nameGo').onclick = go; $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 /* letters (any script), digits, spaces, apostrophes and hyphens; Unicode property escapes need Safari 11.1, so older engines fall back to a plain list */
 let NAME_RE = null; try { NAME_RE = new RegExp('[^\\p{L}\\p{N} \'\\-]', 'gu'); } catch (e) { NAME_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF \'\-]/g; }
@@ -2301,7 +2326,7 @@ function wireEndButtons() {
     if (!lsDel(RKEY)) { toast('Could not remove the replay save. Try again.', 'bad'); return; }
     S = null; showTitle();
   };
-  const a = $('#endAgain'); if (a) a.onclick = () => { clearCampaign(); S = null; showTitle(); };
+  const a = $('#endAgain'); if (a) a.onclick = () => newGame(true);
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
 function campaignRecord() {
@@ -3362,6 +3387,8 @@ function wire() {
       if (e.key === 'l' || e.key === 'L') toggleDialogLantern();
       return;
     }
+    // v0.8.8 (Playtest Hub keyboard-HUD candidate): a focused HUD button (Map, Album, Settings, Lantern) keeps its own Enter and Space
+    if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) return;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') { e.preventDefault(); interact(); return; }
     if (e.key === 'l' || e.key === 'L') { toggleLantern(); return; }
     if (e.key === 'j' || e.key === 'J') { openJournal(); return; }

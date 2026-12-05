@@ -166,12 +166,28 @@ Object.assign(NODES, {
   'm5.c.1': { sp: 'tessaly', crowd: true, t: 'Lowmarket’s bread has gone sour. I want to know what is wrong with the grain, and what should be done about it. Dockmaster.', next: 'm5.c.2' },
   'm5.c.2': { sp: 'garrow', crowd: true, t: 'Under order nine, my clerks checked twenty sacks this month. All sound. The grain is sound.',
     ch: [
+      /* v0.8.8: test the Dockmaster's argument in the Cistern, as in Mission 1. "It leaks" -> whichT (the old 'which' choice's
+         effects; Garrow's own answer m5.c.2w is the reaction), a first "sealed" -> size. */
+      { id: 'test', toy: { label: 'Test the Dockmaster’s argument', title: 'The Dockmaster’s argument', who: 'You', map: { leaky: 'whichT', sealed: 'size' }, react: { leaky: 'm5.c.2w', sealed: 'm5.c.2tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: '"Twenty" is the twenty sacks his clerks checked; "Rest" is every other sack at the Docks. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'Twenty sound sacks tell you about those twenty. The trouble is where the twenty came from, not how many there were.',
+          vessels: [{ premises: ['My clerks checked twenty sacks.', 'Every sack they checked was sound.'], conclusion: 'So the grain is sound.', terms: ['sack', 'checked', 'sound'], badges: { sack: 'sack', checked: 'checked', sound: 'sound' },
+            f: { p: [{ is: ['Twenty', 'checked'] }, { all: ['checked', 'sound'] }], c: { all: ['sack', 'sound'] } },
+            tray: [
+              { id: 'allsound', t: 'Every sack sound', people: { Twenty: ['sack', 'checked', 'sound'], Rest: ['sack', 'sound'] }, why: 'Holds: the twenty were checked and sound, and so is every other sack. Every premise and the conclusion are true here.' },
+              { id: 'moldy', t: 'Twenty sound, moldy sacks elsewhere', people: { Twenty: ['sack', 'checked', 'sound'], Rest: ['sack'] }, why: 'Leaks: the twenty were checked and all sound, so both premises are true. But sacks nobody checked are moldy, so the conclusion is false. Twenty sound sacks say nothing about the ones nobody checked. Invalid.' },
+              { id: 'unchecked', t: 'Nobody checked', people: { Twenty: ['sack', 'sound'], Rest: ['sack', 'sound'] }, why: 'Won’t pour: premise 1 is false here. Nobody checked any sacks, so this can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'which', t: 'Twenty sacks from where?', go: 'm5.c.2w', fx: () => G.crowd(2),
         why: { tone: 'ok', t: 'The right question. A fairer sample of your own would settle it.' } },
       { id: 'size', t: 'Twenty is too few. Check a thousand.', go: 'm5.c.3', fx: () => G.crowd(3),
         why: { tone: 'bad', t: 'A thousand from the front row would tell you more about the front row. The trouble is where the twenty came from, not how many there were.' } },
+      { id: 'whichT', if: () => false, t: 'Twenty sacks from where?', go: 'm5.c.2w', fx: () => G.crowd(2),
+        why: { tone: 'good', t: 'You found the leak: twenty sound sacks show those twenty are sound, not the rest. Where they came from decides what they can tell you. A fairer sample of your own would settle it.' } },
     ] },
+  'm5.c.2tS': { sp: 'garrow', crowd: true, t: 'Twenty sacks, all sound, as order nine requires. The grain is sound.', next: 'm5.c.3' },
   'm5.c.2w': { sp: 'garrow', crowd: true, t: 'The nearest stack, as order nine requires.', next: 'm5.c.3' },
   'm5.c.2s': { sp: 'you', crowd: true, t: 'I drew twenty sacks by lot from every stack: six front, eight middle, six back. Two were moldy, both from the back. Your twenty all came from the front row, by the door.', next: 'm5.c.2r' },
   'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row looks sound, and the trouble you found is at the back. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },

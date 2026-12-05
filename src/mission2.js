@@ -404,12 +404,28 @@ Object.assign(NODES, {
 
   'm2.c.3': { sp: 'lisle', crowd: true, t: 'And Lowmarket should know why to trust us. Our guild built the Fountain Pump, and in thirty years nobody has fallen sick from the Fountain. What we build gives safe water.',
     ch: [
+      /* v0.8.8: test Lisle's argument in the Cistern, as in Mission 1. "It leaks" -> q_gap's own outcome (gapT), a first "sealed" -> accept. */
+      { id: 'test', toy: { label: 'Test Lisle’s argument', title: 'Lisle’s argument', who: 'You', map: { leaky: 'gapT', sealed: 'accept' }, react: { leaky: 'm2.c.3tL', sealed: 'm2.c.3tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: 'Each pump gets its badges. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'One safe Fountain can’t show that whatever the guild builds gives safe water. His argument needs that step, and never shows it.',
+          vessels: [{ premises: ['Our guild built the Fountain.', 'No one fell sick from it.'], conclusion: 'So our work gives safe water.', terms: ['guild', 'safe'], badges: { guild: 'guild-built', safe: 'safe water' },
+            f: { p: [{ is: ['Fountain', 'guild'] }, { is: ['Fountain', 'safe'] }], c: { all: ['guild', 'safe'] } },
+            tray: [
+              { id: 'good', t: 'Two guild pumps, both safe', people: { Fountain: ['guild', 'safe'], Another: ['guild', 'safe'] }, why: 'Holds: the guild built both pumps and both give safe water. Every premise and the conclusion are true here.' },
+              { id: 'foul', t: 'A second guild pump, foul water', people: { Fountain: ['guild', 'safe'], Another: ['guild'] }, why: 'Leaks: the guild built the Fountain and its water is safe, so both premises are true. But another guild pump gives foul water, so the conclusion is false. One safe pump can’t vouch for the rest. Invalid.' },
+              { id: 'other', t: 'Someone else built the Fountain', people: { Fountain: ['safe'] }, why: 'Won’t pour: premise 1 is false here. The guild didn’t build this Fountain, so it can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'accept', t: 'That’s a strong record.', go: 'm2.c.4', fx: () => G.crowd(2),
         why: { tone: 'bad', t: 'A good building record is a reason to trust the building. Whether the Fountain’s good water is the guild’s doing is exactly what his argument never shows.' } },
       { id: 'motive', t: 'You’d say anything for nine hundred crowns.', go: 'm2.c.4', fx: () => { G.crowd(-5); G.trust(-1); G.note('attack', 'At the hearing you answered Lisle’s Fountain argument with his motive instead of checking it.'); },
         why: { tone: 'bad', t: 'His motive is real and irrelevant to whether the argument holds. Check the argument.' } },
+      { id: 'gapT', if: () => false, t: 'Your argument needs one more step: that whatever your guild builds gives safe water. Is that true?', go: 'm2.c.4', fx: () => { G.set('gapNamed'); G.crowd(4); },
+        why: { tone: 'good', t: 'You found the leak: a safe Fountain doesn’t show that whatever the guild builds gives safe water. Showing whether that step is true takes evidence about where the Fountain’s water comes from.' } },
     ] },
+  'm2.c.3tL': { sp: 'lisle', crowd: true, t: 'It’s been true so far!', next: 'm2.c.4' },
+  'm2.c.3tS': { sp: 'lisle', crowd: true, t: 'Thirty years, and nobody sick from the Fountain. Lowmarket can trust what we build.', next: 'm2.c.4' },
   'm2.c.3s': { sp: 'you', crowd: true, t: () => 'The Fountain draws from a deep spring under the hill. ' + (qf('springFromBook') ? 'The Academy’s survey of the wells says so. ' : 'Your own guild’s old engineer says so. ') + 'Its water was good before your guild touched it. You built the housing.', next: 'm2.c.3r' },
   'm2.c.3r': { sp: 'lisle', crowd: true, t: '...We built it well.', next: 'm2.c.4' },
 

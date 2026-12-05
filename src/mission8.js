@@ -122,12 +122,29 @@ Object.assign(NODES, {
 
   'm8.c.4': { sp: 'hale', crowd: true, t: 'A plan written by masters. Every master on this hill thinks like Sallow. They’ll smile, and shut the doors again.',
     ch: [
+      /* v0.8.8: test Hale's argument in the Cistern, as in Mission 1. "It leaks" -> oneT (the old 'one' choice's effects, explained
+         as found), a first "sealed" -> sallowtoo. */
+      { id: 'test', toy: { label: 'Test Hale’s argument', title: 'Hale’s argument', who: 'You', map: { leaky: 'oneT', sealed: 'sallowtoo' }, react: { leaky: 'm8.c.4tL', sealed: 'm8.c.4tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: '"Another" is any other master on the hill. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'One master isn’t every master. What Sallow would do tells you about Sallow.',
+          vessels: [{ premises: ['Sallow is a master.', 'Sallow would shut the doors.'], conclusion: 'So every master would shut them.', terms: ['master', 'shut'], badges: { master: 'master', shut: 'would shut the doors' },
+            f: { p: [{ is: ['Sallow', 'master'] }, { is: ['Sallow', 'shut'] }], c: { all: ['master', 'shut'] } },
+            tray: [
+              { id: 'all', t: 'Every master like Sallow', people: { Sallow: ['master', 'shut'], Another: ['master', 'shut'] }, why: 'Holds: Sallow is a master who would shut the doors, and so would the other. Every premise and the conclusion are true here.' },
+              { id: 'other', t: 'A master who would open them', people: { Sallow: ['master', 'shut'], Another: ['master'] }, why: 'Leaks: Sallow is a master who would shut the doors, so both premises are true. But another master would keep them open, so the conclusion is false. Invalid.' },
+              { id: 'open', t: 'Sallow keeps them open', people: { Sallow: ['master'], Another: ['master'] }, why: 'Won’t pour: premise 2 is false here. Sallow would keep the doors open, so this can’t test the argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'one', t: 'One master isn’t every master.', go: 'm8.c.5', fx: () => { G.crowd(2); G.note('hasty', 'At the Last Council, Hale: every master thinks like Sallow. One master isn’t all of them.'); },
         why: { tone: 'ok', t: 'The right objection. Naming the masters who did otherwise would make it stick.' } },
       { id: 'sallowtoo', t: 'Sallow’s an old fool. Nobody listens to him.', go: 'm8.c.5', fx: () => { G.crowd(4); G.trust(-1); },
         why: { tone: 'bad', t: 'People did listen to him: he named Ione at the first Inquiry. Mocking him doesn’t answer Hale’s point about the others.' } },
+      { id: 'oneT', if: () => false, t: 'One master isn’t every master.', go: 'm8.c.5', fx: () => { G.crowd(2); G.note('hasty', 'At the Last Council, Hale: every master thinks like Sallow. One master isn’t all of them.'); },
+        why: { tone: 'good', t: 'You found the leak: what one master would do doesn’t show what every master would. Naming the masters who did otherwise would make it stick.' } },
     ] },
+  'm8.c.4tL': { sp: 'hale', crowd: true, t: '...Then name me one who didn’t.', next: 'm8.c.5' },
+  'm8.c.4tS': { sp: 'hale', crowd: true, t: 'Every master on this hill thinks like Sallow. You’ll see.', next: 'm8.c.5' },
   'm8.c.4m': { sp: 'you', crowd: true, t: () => M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' And Master Eudora stood up in front of all of you and said she’d been wrong about the Clamor.' : G.mh(6, 'eudoraRevised') ? ' And Master Eudora changed her mind about the Clamor when she was shown the evidence.' : '') + ' Sallow is one master. He isn’t all of them.', next: 'm8.c.4r' },
   'm8.c.4r': { sp: () => G.mh(6, 'eudoraPublic') ? 'hale' : 'tessaly', crowd: true, t: () => G.mh(6, 'eudoraPublic') ? '...I was there when she said it. I’ll grant you that.' : 'Noted.', fx: () => G.set('hastyShown'), next: 'm8.c.5' },
 

@@ -191,12 +191,29 @@ Object.assign(NODES, {
 
   'm6.c.3': { sp: 'sallow', crowd: true, t: 'Whatever the Steward wrote, we all know who hated the Academy. The Clamor were at that gate the very night of the fire, shouting. They burned it.',
     ch: [
+      /* v0.8.8: test Master Sallow's argument in the Cistern, as in Mission 1. "It leaks" -> whenT (the old 'when' choice's effects,
+         explained as found), a first "sealed" -> agree. */
+      { id: 'test', toy: { label: 'Test Master Sallow’s argument', title: 'Master Sallow’s argument', who: 'You', map: { leaky: 'whenT', sealed: 'agree' }, react: { leaky: 'm6.c.3tL', sealed: 'm6.c.3tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: 'Each situation is one imagined night. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'Hating the Academy and being at the gate earlier don’t put a torch in anyone’s hand.',
+          vessels: [{ premises: ['The Clamor hated the Academy.', 'The Clamor were at the gate the night of the fire.'], conclusion: 'So the Clamor burned it.', terms: ['hated', 'gate', 'burned'], badges: { hated: 'hated the Academy', gate: 'at the gate', burned: 'burned it' },
+            f: { p: [{ is: ['Clamor', 'hated'] }, { is: ['Clamor', 'gate'] }], c: { is: ['Clamor', 'burned'] } },
+            tray: [
+              { id: 'did', t: 'They shouted, then set it', people: { Clamor: ['hated', 'gate', 'burned'] }, why: 'Holds: the Clamor hated the Academy, were at the gate and burned it. Every premise and the conclusion are true here.' },
+              { id: 'went', t: 'They shouted, then went home', people: { Clamor: ['hated', 'gate'] }, why: 'Leaks: the Clamor hated the Academy and were at the gate, so both premises are true. But they went home and someone else’s fire started later, so the conclusion is false. Invalid.' },
+              { id: 'away', t: 'They never came to the gate', people: { Clamor: ['hated'] }, why: 'Won’t pour: premise 2 is false here. The Clamor were never at the gate, so this can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'when', t: 'At the gate when? The fire was seen at the tenth bell.', go: 'm6.c.3e', fx: () => G.crowd(2),
         why: { tone: 'ok', t: 'The right question: being nearby earlier isn’t setting a fire later. A record of when they left would settle it.' } },
       { id: 'agree', t: 'They did hate the Academy. It’s possible.', go: 'm6.c.3e', fx: () => G.crowd(3),
         why: { tone: 'bad', t: 'Possible isn’t supported. Hating the Academy and being at the gate earlier don’t put a torch in anyone’s hand.' } },
+      { id: 'whenT', if: () => false, t: 'At the gate when? The fire was seen at the tenth bell.', go: 'm6.c.3e', fx: () => G.crowd(2),
+        why: { tone: 'good', t: 'You found the leak: hating the Academy and being nearby earlier isn’t setting a fire later. A record of when they left would settle it.' } },
     ] },
+  'm6.c.3tL': { sp: 'sallow', crowd: true, t: '...They were at the gate. That night.', next: 'm6.c.3e' },
+  'm6.c.3tS': { sp: 'sallow', crowd: true, t: 'You see? We all know who hated the Academy.', next: 'm6.c.3e' },
   'm6.c.3w': { sp: 'you', crowd: true, t: 'The Night Watch log: the Clamor crowd left the gate by the eighth bell. The gate was quiet. The smoke came at the tenth. Tull keeps that log, and he has no love for the Clamor.', next: 'm6.c.3r' },
   'm6.c.3r': { sp: 'wyn', crowd: true, t: 'Two bells before the smoke, by a witness with no reason to cover for them. Noted.', fx: () => G.set('clamorShown'), next: 'm6.c.3e' },
   'm6.c.3e': { sp: () => ff('eudoraTestifies') ? 'eudora' : 'narr', crowd: true, t: () => ff('eudoraTestifies')

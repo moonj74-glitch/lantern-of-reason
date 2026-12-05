@@ -213,14 +213,14 @@ with sync_playwright() as pw:
         p3.click('#menuBtn'); p3.page.wait_for_timeout(200); p3.click('#toTitle'); p3.page.wait_for_timeout(400)
         base = everything(p3)
         INJECT = """(mode) => {   // replaces Storage's own setItem while a restore is under way; PUT BACK by the finally below
-          const o = window.__origStore = window.__origStore || { set: Storage.prototype.setItem }; let n = 0;
-          Storage.prototype.setItem = function (k, v) {
-            if (k !== 'lantern.restore.recovery.v1' && Storage.prototype.getItem.call(this, 'lantern.restore.recovery.v1') !== null)
-              if (mode === 'academy' ? k === 'lantern.academy.v1' : ++n >= 2) throw new DOMException('refused', 'QuotaExceededError');
-            return o.set.call(this, k, v);
-          };
+          const o = window.__origStore = window.__origStore || { set: Storage.prototype.setItem, del: Storage.prototype.removeItem }; let n = 0;
+          // v0.8.8: a restore skips slots that already hold their new bytes, so removals count too: the first change goes through, then storage refuses
+          const refuse = (st, k) => k !== 'lantern.restore.recovery.v1' && Storage.prototype.getItem.call(st, 'lantern.restore.recovery.v1') !== null
+            && (mode === 'academy' ? k === 'lantern.academy.v1' : ++n >= 2);
+          Storage.prototype.setItem = function (k, v) { if (refuse(this, k)) throw new DOMException('refused', 'QuotaExceededError'); return o.set.call(this, k, v); };
+          if (mode !== 'academy') Storage.prototype.removeItem = function (k) { if (refuse(this, k)) throw new DOMException('refused', 'QuotaExceededError'); return o.del.call(this, k); };
         }"""
-        PUT_BACK = "() => { const o = window.__origStore; if (o) Storage.prototype.setItem = o.set; return !o || Storage.prototype.setItem === o.set; }"
+        PUT_BACK = "() => { const o = window.__origStore; if (o) { Storage.prototype.setItem = o.set; Storage.prototype.removeItem = o.del; } return !o || (Storage.prototype.setItem === o.set && Storage.prototype.removeItem === o.del); }"
         try:
             pv = choose(p3, tmp / 'academy-only.json')
             p3.js(INJECT, 'academy'); confirm_restore(p3); msg = wait_said(p3, 'Restore could not finish')

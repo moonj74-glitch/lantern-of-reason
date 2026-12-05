@@ -686,7 +686,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.8.7</p>
+      <p class="tfoot">Prototype v0.8.8</p>
     </div>
   </section>
 
@@ -2299,12 +2299,28 @@ Object.assign(NODES, {
 
   'm2.c.3': { sp: 'lisle', crowd: true, t: 'And Lowmarket should know why to trust us. Our guild built the Fountain Pump, and in thirty years nobody has fallen sick from the Fountain. What we build gives safe water.',
     ch: [
+      /* v0.8.8: test Lisle's argument in the Cistern, as in Mission 1. "It leaks" -> q_gap's own outcome (gapT), a first "sealed" -> accept. */
+      { id: 'test', toy: { label: 'Test Lisle’s argument', title: 'Lisle’s argument', who: 'You', map: { leaky: 'gapT', sealed: 'accept' }, react: { leaky: 'm2.c.3tL', sealed: 'm2.c.3tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: 'Each pump gets its badges. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'One safe Fountain can’t show that whatever the guild builds gives safe water. His argument needs that step, and never shows it.',
+          vessels: [{ premises: ['Our guild built the Fountain.', 'No one fell sick from it.'], conclusion: 'So our work gives safe water.', terms: ['guild', 'safe'], badges: { guild: 'guild-built', safe: 'safe water' },
+            f: { p: [{ is: ['Fountain', 'guild'] }, { is: ['Fountain', 'safe'] }], c: { all: ['guild', 'safe'] } },
+            tray: [
+              { id: 'good', t: 'Two guild pumps, both safe', people: { Fountain: ['guild', 'safe'], Another: ['guild', 'safe'] }, why: 'Holds: the guild built both pumps and both give safe water. Every premise and the conclusion are true here.' },
+              { id: 'foul', t: 'A second guild pump, foul water', people: { Fountain: ['guild', 'safe'], Another: ['guild'] }, why: 'Leaks: the guild built the Fountain and its water is safe, so both premises are true. But another guild pump gives foul water, so the conclusion is false. One safe pump can’t vouch for the rest. Invalid.' },
+              { id: 'other', t: 'Someone else built the Fountain', people: { Fountain: ['safe'] }, why: 'Won’t pour: premise 1 is false here. The guild didn’t build this Fountain, so it can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'accept', t: 'That’s a strong record.', go: 'm2.c.4', fx: () => G.crowd(2),
         why: { tone: 'bad', t: 'A good building record is a reason to trust the building. Whether the Fountain’s good water is the guild’s doing is exactly what his argument never shows.' } },
       { id: 'motive', t: 'You’d say anything for nine hundred crowns.', go: 'm2.c.4', fx: () => { G.crowd(-5); G.trust(-1); G.note('attack', 'At the hearing you answered Lisle’s Fountain argument with his motive instead of checking it.'); },
         why: { tone: 'bad', t: 'His motive is real and irrelevant to whether the argument holds. Check the argument.' } },
+      { id: 'gapT', if: () => false, t: 'Your argument needs one more step: that whatever your guild builds gives safe water. Is that true?', go: 'm2.c.4', fx: () => { G.set('gapNamed'); G.crowd(4); },
+        why: { tone: 'good', t: 'You found the leak: a safe Fountain doesn’t show that whatever the guild builds gives safe water. Showing whether that step is true takes evidence about where the Fountain’s water comes from.' } },
     ] },
+  'm2.c.3tL': { sp: 'lisle', crowd: true, t: 'It’s been true so far!', next: 'm2.c.4' },
+  'm2.c.3tS': { sp: 'lisle', crowd: true, t: 'Thirty years, and nobody sick from the Fountain. Lowmarket can trust what we build.', next: 'm2.c.4' },
   'm2.c.3s': { sp: 'you', crowd: true, t: () => 'The Fountain draws from a deep spring under the hill. ' + (qf('springFromBook') ? 'The Academy’s survey of the wells says so. ' : 'Your own guild’s old engineer says so. ') + 'Its water was good before your guild touched it. You built the housing.', next: 'm2.c.3r' },
   'm2.c.3r': { sp: 'lisle', crowd: true, t: '...We built it well.', next: 'm2.c.4' },
 
@@ -3441,12 +3457,29 @@ Object.assign(NODES, {
 
   'm4.c.4': { sp: 'voss', crowd: true, t: 'And the orders work. If they work, the Treasury shows a surplus. The year just closed shows a hundred and sixty crowns, the first surplus in a decade. They work, and they should stand.',
     ch: [
+      /* v0.8.8: test the Treasurer's argument in the Cistern, as in Mission 1. "It leaks" -> consequentT (the old 'consequent' choice's
+         effects, explained as found), a first "sealed" -> praise. */
+      { id: 'test', toy: { label: 'Test the Treasurer’s argument', title: 'The Treasurer’s argument', who: 'You', map: { leaky: 'consequentT', sealed: 'praise' }, react: { leaky: 'm4.c.4tL', sealed: 'm4.c.4tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: 'Each situation is one imagined year. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'If they worked, there would be a surplus; a surplus doesn’t show they worked. Money can come from more than one place.',
+          vessels: [{ premises: ['If the orders work, the Treasury shows a surplus.', 'The Treasury shows a surplus.'], conclusion: 'So the orders work.', terms: ['work', 'surplus'], badges: { work: 'orders work', surplus: 'surplus' },
+            f: { p: [{ all: ['work', 'surplus'] }, { is: ['Year', 'surplus'] }], c: { is: ['Year', 'work'] } },
+            tray: [
+              { id: 'worked', t: 'The orders work, a surplus', people: { Year: ['work', 'surplus'] }, why: 'Holds: the orders work and the year shows a surplus. Every premise and the conclusion are true here.' },
+              { id: 'levy', t: 'A surplus from somewhere else', people: { Year: ['surplus'] }, why: 'Leaks: the orders don’t work, so premise 1 has nothing to say against this year, and money from somewhere else makes a surplus. Both premises are true here and the conclusion is false. Invalid.' },
+              { id: 'none', t: 'No surplus', people: { Year: [] }, why: 'Won’t pour: premise 2 is false here. There is no surplus, so this can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'consequent', t: 'A surplus is what you’d see if they worked. It’s also what you’d see if money came from somewhere else.', go: 'm4.c.5', fx: () => { G.crowd(3); G.note('consequent', 'At the Audit, Treasurer Voss: if the orders work, there’s a surplus; there is one; so they work. A surplus could have another source.'); },
         why: { tone: 'ok', t: 'Exactly the flaw. Showing where the money did come from would settle it.' } },
       { id: 'praise', t: 'Then the orders earned their keep.', go: 'm4.c.5', fx: () => G.crowd(2),
         why: { tone: 'bad', t: 'If they worked, there would be a surplus; a surplus doesn’t show they worked. Money can come from more than one place.' } },
+      { id: 'consequentT', if: () => false, t: 'A surplus is what you’d see if they worked. It’s also what you’d see if money came from somewhere else.', go: 'm4.c.5', fx: () => { G.crowd(3); G.note('consequent', 'At the Audit, Treasurer Voss: if the orders work, there’s a surplus; there is one; so they work. A surplus could have another source.'); },
+        why: { tone: 'good', t: 'You found the leak: a surplus is what you’d see if the orders worked, and also if money came from somewhere else. Showing where the money did come from would settle it.' } },
     ] },
+  'm4.c.4tL': { sp: 'quist', crowd: true, t: 'Then the Audit will want to know where the surplus came from.', next: 'm4.c.5' },
+  'm4.c.4tS': { sp: 'voss', crowd: true, t: 'A hundred and sixty crowns, the first surplus in a decade. The orders work.', next: 'm4.c.5' },
   'm4.c.4y': { sp: 'you', crowd: true, t: 'Your own year-book: a hundred and twenty of the hundred and sixty is the year’s Harbor Levy, moved into the general purse. All forty economy orders together saved forty crowns.', next: 'm4.c.4r' },
   'm4.c.4r': { sp: 'voss', crowd: true, t: '...The orders saved money. Forty crowns is money.', next: 'm4.c.4q' },
   'm4.c.4q': { sp: 'quist', crowd: true, t: 'It is. It is not a hundred and sixty.', fx: () => G.set('surplusShown'), next: 'm4.c.5' },
@@ -3930,12 +3963,28 @@ Object.assign(NODES, {
   'm5.c.1': { sp: 'tessaly', crowd: true, t: 'Lowmarket’s bread has gone sour. I want to know what is wrong with the grain, and what should be done about it. Dockmaster.', next: 'm5.c.2' },
   'm5.c.2': { sp: 'garrow', crowd: true, t: 'Under order nine, my clerks checked twenty sacks this month. All sound. The grain is sound.',
     ch: [
+      /* v0.8.8: test the Dockmaster's argument in the Cistern, as in Mission 1. "It leaks" -> whichT (the old 'which' choice's
+         effects; Garrow's own answer m5.c.2w is the reaction), a first "sealed" -> size. */
+      { id: 'test', toy: { label: 'Test the Dockmaster’s argument', title: 'The Dockmaster’s argument', who: 'You', map: { leaky: 'whichT', sealed: 'size' }, react: { leaky: 'm5.c.2w', sealed: 'm5.c.2tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: '"Twenty" is the twenty sacks his clerks checked; "Rest" is every other sack at the Docks. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'Twenty sound sacks tell you about those twenty. The trouble is where the twenty came from, not how many there were.',
+          vessels: [{ premises: ['My clerks checked twenty sacks.', 'Every sack they checked was sound.'], conclusion: 'So the grain is sound.', terms: ['sack', 'checked', 'sound'], badges: { sack: 'sack', checked: 'checked', sound: 'sound' },
+            f: { p: [{ is: ['Twenty', 'checked'] }, { all: ['checked', 'sound'] }], c: { all: ['sack', 'sound'] } },
+            tray: [
+              { id: 'allsound', t: 'Every sack sound', people: { Twenty: ['sack', 'checked', 'sound'], Rest: ['sack', 'sound'] }, why: 'Holds: the twenty were checked and sound, and so is every other sack. Every premise and the conclusion are true here.' },
+              { id: 'moldy', t: 'Twenty sound, moldy sacks elsewhere', people: { Twenty: ['sack', 'checked', 'sound'], Rest: ['sack'] }, why: 'Leaks: the twenty were checked and all sound, so both premises are true. But sacks nobody checked are moldy, so the conclusion is false. Twenty sound sacks say nothing about the ones nobody checked. Invalid.' },
+              { id: 'unchecked', t: 'Nobody checked', people: { Twenty: ['sack', 'sound'], Rest: ['sack', 'sound'] }, why: 'Won’t pour: premise 1 is false here. Nobody checked any sacks, so this can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'which', t: 'Twenty sacks from where?', go: 'm5.c.2w', fx: () => G.crowd(2),
         why: { tone: 'ok', t: 'The right question. A fairer sample of your own would settle it.' } },
       { id: 'size', t: 'Twenty is too few. Check a thousand.', go: 'm5.c.3', fx: () => G.crowd(3),
         why: { tone: 'bad', t: 'A thousand from the front row would tell you more about the front row. The trouble is where the twenty came from, not how many there were.' } },
+      { id: 'whichT', if: () => false, t: 'Twenty sacks from where?', go: 'm5.c.2w', fx: () => G.crowd(2),
+        why: { tone: 'good', t: 'You found the leak: twenty sound sacks show those twenty are sound, not the rest. Where they came from decides what they can tell you. A fairer sample of your own would settle it.' } },
     ] },
+  'm5.c.2tS': { sp: 'garrow', crowd: true, t: 'Twenty sacks, all sound, as order nine requires. The grain is sound.', next: 'm5.c.3' },
   'm5.c.2w': { sp: 'garrow', crowd: true, t: 'The nearest stack, as order nine requires.', next: 'm5.c.3' },
   'm5.c.2s': { sp: 'you', crowd: true, t: 'I drew twenty sacks by lot from every stack: six front, eight middle, six back. Two were moldy, both from the back. Your twenty all came from the front row, by the door.', next: 'm5.c.2r' },
   'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row looks sound, and the trouble you found is at the back. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },
@@ -4429,12 +4478,29 @@ Object.assign(NODES, {
 
   'm6.c.3': { sp: 'sallow', crowd: true, t: 'Whatever the Steward wrote, we all know who hated the Academy. The Clamor were at that gate the very night of the fire, shouting. They burned it.',
     ch: [
+      /* v0.8.8: test Master Sallow's argument in the Cistern, as in Mission 1. "It leaks" -> whenT (the old 'when' choice's effects,
+         explained as found), a first "sealed" -> agree. */
+      { id: 'test', toy: { label: 'Test Master Sallow’s argument', title: 'Master Sallow’s argument', who: 'You', map: { leaky: 'whenT', sealed: 'agree' }, react: { leaky: 'm6.c.3tL', sealed: 'm6.c.3tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: 'Each situation is one imagined night. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'Hating the Academy and being at the gate earlier don’t put a torch in anyone’s hand.',
+          vessels: [{ premises: ['The Clamor hated the Academy.', 'The Clamor were at the gate the night of the fire.'], conclusion: 'So the Clamor burned it.', terms: ['hated', 'gate', 'burned'], badges: { hated: 'hated the Academy', gate: 'at the gate', burned: 'burned it' },
+            f: { p: [{ is: ['Clamor', 'hated'] }, { is: ['Clamor', 'gate'] }], c: { is: ['Clamor', 'burned'] } },
+            tray: [
+              { id: 'did', t: 'They shouted, then set it', people: { Clamor: ['hated', 'gate', 'burned'] }, why: 'Holds: the Clamor hated the Academy, were at the gate and burned it. Every premise and the conclusion are true here.' },
+              { id: 'went', t: 'They shouted, then went home', people: { Clamor: ['hated', 'gate'] }, why: 'Leaks: the Clamor hated the Academy and were at the gate, so both premises are true. But they went home and someone else’s fire started later, so the conclusion is false. Invalid.' },
+              { id: 'away', t: 'They never came to the gate', people: { Clamor: ['hated'] }, why: 'Won’t pour: premise 2 is false here. The Clamor were never at the gate, so this can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'when', t: 'At the gate when? The fire was seen at the tenth bell.', go: 'm6.c.3e', fx: () => G.crowd(2),
         why: { tone: 'ok', t: 'The right question: being nearby earlier isn’t setting a fire later. A record of when they left would settle it.' } },
       { id: 'agree', t: 'They did hate the Academy. It’s possible.', go: 'm6.c.3e', fx: () => G.crowd(3),
         why: { tone: 'bad', t: 'Possible isn’t supported. Hating the Academy and being at the gate earlier don’t put a torch in anyone’s hand.' } },
+      { id: 'whenT', if: () => false, t: 'At the gate when? The fire was seen at the tenth bell.', go: 'm6.c.3e', fx: () => G.crowd(2),
+        why: { tone: 'good', t: 'You found the leak: hating the Academy and being nearby earlier isn’t setting a fire later. A record of when they left would settle it.' } },
     ] },
+  'm6.c.3tL': { sp: 'sallow', crowd: true, t: '...They were at the gate. That night.', next: 'm6.c.3e' },
+  'm6.c.3tS': { sp: 'sallow', crowd: true, t: 'You see? We all know who hated the Academy.', next: 'm6.c.3e' },
   'm6.c.3w': { sp: 'you', crowd: true, t: 'The Night Watch log: the Clamor crowd left the gate by the eighth bell. The gate was quiet. The smoke came at the tenth. Tull keeps that log, and he has no love for the Clamor.', next: 'm6.c.3r' },
   'm6.c.3r': { sp: 'wyn', crowd: true, t: 'Two bells before the smoke, by a witness with no reason to cover for them. Noted.', fx: () => G.set('clamorShown'), next: 'm6.c.3e' },
   'm6.c.3e': { sp: () => ff('eudoraTestifies') ? 'eudora' : 'narr', crowd: true, t: () => ff('eudoraTestifies')
@@ -5240,12 +5306,29 @@ Object.assign(NODES, {
 
   'm8.c.4': { sp: 'hale', crowd: true, t: 'A plan written by masters. Every master on this hill thinks like Sallow. They’ll smile, and shut the doors again.',
     ch: [
+      /* v0.8.8: test Hale's argument in the Cistern, as in Mission 1. "It leaks" -> oneT (the old 'one' choice's effects, explained
+         as found), a first "sealed" -> sallowtoo. */
+      { id: 'test', toy: { label: 'Test Hale’s argument', title: 'Hale’s argument', who: 'You', map: { leaky: 'oneT', sealed: 'sallowtoo' }, react: { leaky: 'm8.c.4tL', sealed: 'm8.c.4tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: '"Another" is any other master on the hill. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'One master isn’t every master. What Sallow would do tells you about Sallow.',
+          vessels: [{ premises: ['Sallow is a master.', 'Sallow would shut the doors.'], conclusion: 'So every master would shut them.', terms: ['master', 'shut'], badges: { master: 'master', shut: 'would shut the doors' },
+            f: { p: [{ is: ['Sallow', 'master'] }, { is: ['Sallow', 'shut'] }], c: { all: ['master', 'shut'] } },
+            tray: [
+              { id: 'all', t: 'Every master like Sallow', people: { Sallow: ['master', 'shut'], Another: ['master', 'shut'] }, why: 'Holds: Sallow is a master who would shut the doors, and so would the other. Every premise and the conclusion are true here.' },
+              { id: 'other', t: 'A master who would open them', people: { Sallow: ['master', 'shut'], Another: ['master'] }, why: 'Leaks: Sallow is a master who would shut the doors, so both premises are true. But another master would keep them open, so the conclusion is false. Invalid.' },
+              { id: 'open', t: 'Sallow keeps them open', people: { Sallow: ['master'], Another: ['master'] }, why: 'Won’t pour: premise 2 is false here. Sallow would keep the doors open, so this can’t test the argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'one', t: 'One master isn’t every master.', go: 'm8.c.5', fx: () => { G.crowd(2); G.note('hasty', 'At the Last Council, Hale: every master thinks like Sallow. One master isn’t all of them.'); },
         why: { tone: 'ok', t: 'The right objection. Naming the masters who did otherwise would make it stick.' } },
       { id: 'sallowtoo', t: 'Sallow’s an old fool. Nobody listens to him.', go: 'm8.c.5', fx: () => { G.crowd(4); G.trust(-1); },
         why: { tone: 'bad', t: 'People did listen to him: he named Ione at the first Inquiry. Mocking him doesn’t answer Hale’s point about the others.' } },
+      { id: 'oneT', if: () => false, t: 'One master isn’t every master.', go: 'm8.c.5', fx: () => { G.crowd(2); G.note('hasty', 'At the Last Council, Hale: every master thinks like Sallow. One master isn’t all of them.'); },
+        why: { tone: 'good', t: 'You found the leak: what one master would do doesn’t show what every master would. Naming the masters who did otherwise would make it stick.' } },
     ] },
+  'm8.c.4tL': { sp: 'hale', crowd: true, t: '...Then name me one who didn’t.', next: 'm8.c.5' },
+  'm8.c.4tS': { sp: 'hale', crowd: true, t: 'Every master on this hill thinks like Sallow. You’ll see.', next: 'm8.c.5' },
   'm8.c.4m': { sp: 'you', crowd: true, t: () => M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' And Master Eudora stood up in front of all of you and said she’d been wrong about the Clamor.' : G.mh(6, 'eudoraRevised') ? ' And Master Eudora changed her mind about the Clamor when she was shown the evidence.' : '') + ' Sallow is one master. He isn’t all of them.', next: 'm8.c.4r' },
   'm8.c.4r': { sp: () => G.mh(6, 'eudoraPublic') ? 'hale' : 'tessaly', crowd: true, t: () => G.mh(6, 'eudoraPublic') ? '...I was there when she said it. I’ll grant you that.' : 'Noted.', fx: () => G.set('hastyShown'), next: 'm8.c.5' },
 
@@ -6296,7 +6379,7 @@ ACADEMY.THEATRE = {
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.7';
+const VERSION = '0.8.8';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -6310,7 +6393,8 @@ const RESTORE_KEY='lantern.restore.recovery.v1';
 /* v0.7.0: Lantern Academy keeps its own slot. Nothing in the Academy ever writes the campaign, its backup, its snapshots or a replay. */
 const AKEY = 'lantern.academy.v1';
 /* the stored slots a backup restore replaces, in order (recovery runs at startup, so these are defined first); a format 1 file (before v0.7.4) never touches the Academy slot */
-const RESTORE_KEYS = [GKEY, BKEY, RKEY, NKEY, SKEY], RESTORE_KEYS_ACADEMY = RESTORE_KEYS.concat([AKEY]);
+const CAMPAIGN_KEYS = [GKEY, BKEY, RKEY, NKEY];   // what starting a new campaign replaces (v0.8.8, with the same rollback record)
+const RESTORE_KEYS = CAMPAIGN_KEYS.concat([SKEY]), RESTORE_KEYS_ACADEMY = RESTORE_KEYS.concat([AKEY]);
 let restoreBlocked=false;
 try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
@@ -6444,7 +6528,6 @@ function snapTake() {
   // if storage is full this mission just can't be replayed; the campaign save is unaffected, and the player is told once
   if (!lsSet(NKEY, out)) toast('This mission\u2019s starting point couldn\u2019t be stored, so it won\u2019t be replayable later. Your campaign still saves.', 'note');
 }
-function clearCampaign() { lsDel(GKEY); lsDel(BKEY); lsDel(NKEY); lsDel(RKEY); }
 
 /* Portable backups: explicit typed validation before any stored progress changes. */
 const BACKUP_LIMIT = 16000000;
@@ -6579,25 +6662,32 @@ function downloadBackup() {
   }
 }
 function restoreEntries(b){const e=[[GKEY,b.campaign],[BKEY,b.previous],[RKEY,b.replay],[NKEY,b.starts],[SKEY,b.settings]];if(b.format===2)e.push([AKEY,b.academy]);return e;}
-function restoreBackup(bundle) {
-  if(restoreBlocked)throw new Error('Recovery must finish first');
-  const b=validateBackup(bundle),entries=restoreEntries(b);
-  const previous=entries.map(([k])=>[k,localStorage.getItem(k)]);
-  // Store a durable rollback record before the first replacement. Each storage write is atomic.
-  localStorage.setItem(RESTORE_KEY,JSON.stringify(previous));
+/* Replace stored slots as one step: [key, raw or null] rows. A rollback record of the exact old bytes is written first and
+   removed once every slot is verified; if anything fails the old bytes go back. With `expected` (old raw values), a slot
+   that changed since they were read (another tab) stops it before anything is written, and it returns false. */
+function replaceStoredSlots(rows, expected) {
+  if (restoreBlocked || localStorage.getItem(RESTORE_KEY) !== null) throw new Error('Recovery must finish first');
+  const previous = rows.map(([k]) => [k, localStorage.getItem(k)]);
+  if (expected && previous.some(([, raw], i) => raw !== expected[i])) return false;
+  localStorage.setItem(RESTORE_KEY, JSON.stringify(previous));
   try {
-    for(const [k,v] of entries){if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}
-    for(const [k,v] of entries)if(localStorage.getItem(k)!==(v===null?null:JSON.stringify(v)))throw new Error('Restore verification failed');
+    for (const [k, raw] of rows) { if (localStorage.getItem(k) === raw) continue; if (raw === null) localStorage.removeItem(k); else localStorage.setItem(k, raw); }
+    if (rows.some(([k, raw]) => localStorage.getItem(k) !== raw)) throw new Error('Slot verification failed');
     localStorage.removeItem(RESTORE_KEY);
-  } catch(e) { try{recoverInterruptedRestore();}catch(recoveryError){restoreBlocked=true;}throw e; }
+  } catch (e) { try { recoverInterruptedRestore(); } catch (recoveryError) { restoreBlocked = true; } throw e; }
+  return true;
+}
+function restoreBackup(bundle) {
+  const b = validateBackup(bundle);
+  replaceStoredSlots(restoreEntries(b).map(([k, v]) => [k, v === null ? null : JSON.stringify(v)]));
   clearTimeout(saveTimer);dropDialog();S=null;Object.assign(SET,b.settings);applySettings();modalOnClose=null;closeModal();showTitle();
 }
-/* A rollback record lists [key, old value or null] for exactly the slots the restore replaced: the five of a format 1 restore
-   (also every record written before v0.7.4), or those five and the Academy slot. Anything else is refused and kept. */
+/* A rollback record lists [key, old value or null] for exactly the slots replaced: the four of a new campaign (v0.8.8), the
+   five of a format 1 restore (also every record written before v0.7.4), or those five and the Academy slot. Anything else is refused and kept. */
 function recoverInterruptedRestore() {
   let raw;try{raw=localStorage.getItem(RESTORE_KEY);}catch(e){return;}if(!raw)return;
-  const rows=JSON.parse(raw),keys=Array.isArray(rows)&&rows.length===RESTORE_KEYS_ACADEMY.length?RESTORE_KEYS_ACADEMY:RESTORE_KEYS;
-  if(!Array.isArray(rows)||rows.length!==keys.length||rows.some((r,i)=>!Array.isArray(r)||r.length!==2||r[0]!==keys[i]||(r[1]!==null&&typeof r[1]!=='string')))throw new Error('Invalid restore recovery record');
+  const rows=JSON.parse(raw),keys=Array.isArray(rows)&&[CAMPAIGN_KEYS,RESTORE_KEYS,RESTORE_KEYS_ACADEMY].find((g)=>g.length===rows.length);
+  if(!keys||rows.some((r,i)=>!Array.isArray(r)||r.length!==2||r[0]!==keys[i]||(r[1]!==null&&typeof r[1]!=='string')))throw new Error('Invalid restore recovery record');
   // a slot that already holds its old bytes (the restore never reached it, or its write was refused) is left alone
   for(const [k,v] of rows){if(localStorage.getItem(k)===v)continue;if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}
   localStorage.removeItem(RESTORE_KEY);
@@ -8523,13 +8613,31 @@ function resumeSaved(sv) {
   if (!sv) return; S = sv; ownSlot(); if (S.done) { delete S.resume; showEnd(); return; }
   const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() >= 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r);
 }
-function newGame() {
-  const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Begin</button></div>' +
-    (loadSave() || savedButUnusable() ? '<p class="sub small">This replaces your saved game.</p>' : '');
+/* v0.8.8 (from the Playtest Hub's reset-guard candidate): starting over says what it replaces and can be cancelled; the four
+   campaign slots are replaced together with a rollback record; a newer save from another tab stops it, before or during. */
+function newGame(fromEnding) {
+  let previous;
+  try { previous = CAMPAIGN_KEYS.map((k) => localStorage.getItem(k)); }
+  catch (e) { toast('Could not read your saved campaign. Check browser storage and try again.', 'bad'); return; }
+  if (fromEnding && (OWN.s !== S || OWN.key !== GKEY || OWN.raw !== previous[0])) { toast(SAVE_CONFLICT, 'bad'); return; }
+  const replacing = previous.some((raw) => raw !== null);
+  const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off">' +
+    (replacing ? '<p class="sub small">Starting over replaces your campaign and mission starting points and ends any saved replay. To keep them, download your backup in Settings first.</p>' : '') +
+    '<p id="newGameError" role="alert" hidden></p><div class="row btns"><button class="btn primary" id="nameGo">' + (replacing ? 'Start new campaign' : 'Begin') + '</button><button class="btn" id="nameCancel">Cancel</button></div>';
   openModal(h, 'name');
-  const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
-  const go = () => { const nm = cleanName(inp.value); modalOnClose = null; closeModal(); clearCampaign(); S = newState(nm); ownSlot(); snapTake(); save(); startIntro(); };
-  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  const inp = $('#nameIn'), warn = $('#newGameError'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  const fail = (t) => { warn.textContent = t; warn.hidden = false; };
+  const go = () => {
+    const next = newState(cleanName(inp.value)), saved = lsGet(GKEY), raw = JSON.stringify(next);
+    // the backup copy keeps the last campaign: the main save if it is a campaign, else the existing copy
+    const backup = saveOk(saved) && !saved.replay ? previous[0] : (previous[1] === null ? previous[0] : previous[1]);
+    try {
+      if (!replaceStoredSlots([[GKEY, raw], [BKEY, backup], [RKEY, null], [NKEY, JSON.stringify({ seed: next.seed, snaps: { 1: next } })]], previous)) return fail(SAVE_CONFLICT);
+    } catch (e) { return fail(restoreBlocked ? 'The new campaign could not start. Reload to recover the previous save.' : 'The new campaign could not be saved. Your existing progress was kept. Try again.'); }
+    clearTimeout(saveTimer); S = next; OWN = { key: GKEY, raw, s: S }; SAVEFAIL.camp = null; SAVEFAIL.backup = null;
+    modalOnClose = null; closeModal(); startIntro();
+  };
+  $('#nameGo').onclick = go; $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
 }
 /* letters (any script), digits, spaces, apostrophes and hyphens; Unicode property escapes need Safari 11.1, so older engines fall back to a plain list */
 let NAME_RE = null; try { NAME_RE = new RegExp('[^\\p{L}\\p{N} \'\\-]', 'gu'); } catch (e) { NAME_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF \'\-]/g; }
@@ -8595,7 +8703,7 @@ function wireEndButtons() {
     if (!lsDel(RKEY)) { toast('Could not remove the replay save. Try again.', 'bad'); return; }
     S = null; showTitle();
   };
-  const a = $('#endAgain'); if (a) a.onclick = () => { clearCampaign(); S = null; showTitle(); };
+  const a = $('#endAgain'); if (a) a.onclick = () => newGame(true);
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
 function campaignRecord() {
@@ -9656,6 +9764,8 @@ function wire() {
       if (e.key === 'l' || e.key === 'L') toggleDialogLantern();
       return;
     }
+    // v0.8.8 (Playtest Hub keyboard-HUD candidate): a focused HUD button (Map, Album, Settings, Lantern) keeps its own Enter and Space
+    if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) return;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') { e.preventDefault(); interact(); return; }
     if (e.key === 'l' || e.key === 'L') { toggleLantern(); return; }
     if (e.key === 'j' || e.key === 'J') { openJournal(); return; }

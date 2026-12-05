@@ -80,7 +80,8 @@ async function main(){
  const before=new Map(store),writesBefore=writes;let readCount=0;await a.chooseBackup({size:16000001,text:async()=>{readCount++;return'';}});assert.equal(readCount,0);assert.equal(writes,writesBefore);checks++;
  await a.chooseBackup({size:8,text:async()=>'not JSON'});assert.deepEqual(store,before);checks++;
  // Failed replacement rolls every affected key back before reporting failure.
- failAt=writes+3;assert.throws(()=>a.restoreBackup(full));failAt=0;assert.deepEqual(store,before);checks++;
+ // v0.8.8: a restore skips slots already holding the same bytes, so the file must differ for the third write to be reached
+ {const diff=clone(full);diff.campaign.name='Rollback';diff.settings.text=full.settings.text==='l'?'m':'l';failAt=writes+3;assert.throws(()=>a.restoreBackup(diff));failAt=0;assert.deepEqual(store,before);checks++;}
  // Fresh-browser recovery: file contains all eight mission-entry checkpoints.
  store.clear();a.restoreBackup(full);assert.deepEqual(JSON.parse(store.get(a.keys.GKEY)),full.campaign);assert.deepEqual(JSON.parse(store.get(a.keys.NKEY)),full.starts);assert(!store.has(a.keys.RESTORE_KEY));checks++;
  // Simulate a crash after one replacement and recover on the next startup.
@@ -227,7 +228,8 @@ async function academyBackups(full){
   ['Academy replacement',()=>{F.set=k=>k===K.AKEY;}],
   ['a later replacement after earlier writes',()=>{F.set=k=>k===K.NKEY;}],
   ['deleting a slot the backup lacks',()=>{F.remove=k=>k===K.AKEY;},true],
-  ['read-back check',()=>{let n=0;F.read=(k,v)=>k===K.AKEY&&++n===2?'tampered':v;}],
+  // v0.8.8: the read after the Academy slot is written (a restore now also reads each slot before writing it)
+  ['read-back check',()=>{let w=false;F.set=k=>{if(k===K.AKEY)w=true;return false;};F.read=(k,v)=>k===K.AKEY&&w?'tampered':v;}],
  ];
  for(const [label,arm,useNull] of faults){
   seed();const p=snapshotOf();arm();const file=useNull?f2null:combined;
@@ -241,8 +243,11 @@ async function academyBackups(full){
  // the old 5-slot record (from v0.6.x-v0.7.3) still recovers and leaves the Academy alone
  seed();const p5=snapshotOf(),rows5=ALL.slice(0,5).map(k=>[k,store.has(k)?store.get(k):null]);
  store.set(K.RESTORE_KEY,JSON.stringify(rows5));store.set(K.GKEY,'partial');page=boot();ok(!page.api.restoreBlocked,'5-slot interruption recovered at startup');assert.deepEqual(store,p5);checks++;
+ // v0.8.8: the 4-slot record of a new campaign (campaign, backup copy, replay, mission starts) recovers and leaves settings and the Academy alone
+ seed();const p4=snapshotOf(),rows4=ALL.slice(0,4).map(k=>[k,store.has(k)?store.get(k):null]);
+ store.set(K.RESTORE_KEY,JSON.stringify(rows4));store.set(K.GKEY,'partial');store.set(K.NKEY,'partial');page=boot();ok(!page.api.restoreBlocked,'4-slot new-campaign interruption recovered at startup');assert.deepEqual(store,p4);checks++;
  // malformed records are refused and kept, and nothing is written while they wait
- for(const [label,rows] of [['unordered',[rows6[1],rows6[0],...rows6.slice(2)]],['unrelated target',rows6.slice(0,5).concat([['lantern.playtest.v1',null]])],['seven rows',rows6.concat([rows6[0]])],['four rows',rows6.slice(0,4)],['number value',rows6.map((r,i)=>i?r:[r[0],5])],['not rows',{a:1}]]){
+ for(const [label,rows] of [['unordered',[rows6[1],rows6[0],...rows6.slice(2)]],['unrelated target',rows6.slice(0,5).concat([['lantern.playtest.v1',null]])],['seven rows',rows6.concat([rows6[0]])],['four rows, not the campaign four',rows6.slice(1,5)],['number value',rows6.map((r,i)=>i?r:[r[0],5])],['not rows',{a:1}]]){
   seed();store.set(K.RESTORE_KEY,JSON.stringify(rows));const p=snapshotOf();page=boot();ok(page.api.restoreBlocked,'malformed record ('+label+') blocks');
   page.api.S=academyFixture('Blocked','some');ok(page.api.save(true)===false,label+': an Academy save is refused');page.api.S=clone(full.campaign);ok(page.api.save(true)===false,label+': a campaign save is refused');
   assert.deepEqual(store,p,label+': record and every slot kept');checks++;
