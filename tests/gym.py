@@ -4,8 +4,7 @@ Usage (from the repo root):
     C:\Users\jason\AppData\Local\Python\bin\python.exe tests/gym.py [path-to-index.html]
 
 Defaults to dist/lantern-of-reason/index.html. Override with argv[1] or the LR_GYM_BUILD
-environment variable (point it at a scratch build outside the repo while the parent is still
-wiring build.py). If chromium.launch() fails, set:
+environment variable (for example a scratch build outside the repo). If chromium.launch() fails, set:
     PLAYWRIGHT_BROWSERS_PATH=C:\Users\jason\pw-browsers
 
 What it checks:
