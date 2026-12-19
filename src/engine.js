@@ -1592,6 +1592,7 @@ function showTitle() {
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
   if (window.LR_GYM) window.LR_GYM.attachTitleButton();
+  if (window.LR_CURRICULUM) window.LR_CURRICULUM.attachTitleButton();
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
 function replayList(sv) {
