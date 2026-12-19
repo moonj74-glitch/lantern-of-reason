@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.6.4';
+const VERSION = '0.7.0';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1591,6 +1591,7 @@ function showTitle() {
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
+  if (window.LR_GYM) window.LR_GYM.attachTitleButton();
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
 function replayList(sv) {
