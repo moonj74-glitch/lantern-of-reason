@@ -8,7 +8,7 @@ const ctx=vm.createContext({console,Blob,Date,Math,performance:{now:()=>0},navig
  document:{querySelector:()=>node,querySelectorAll:()=>[],addEventListener:noop,documentElement:node,body:node,createElement:()=>({click(){downloads++;},remove:noop,getContext:()=>({})})},
  localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>{if(++writes===failAt)throw Error('quota');store.set(k,v);},removeItem:k=>store.delete(k)},
  URL:{createObjectURL:b=>{blob=b;return'blob:test';},revokeObjectURL:noop},setTimeout:()=>1,clearTimeout:noop,requestAnimationFrame:noop,addEventListener:noop,confirm:()=>true});ctx.window=ctx;
-const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0]),'steelman-gym.js','curriculum.js'].map(read).join('\n');
+const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0]),'steelman-gym.js','curriculum.js'].map(read).join(read('index.html').includes('\r\n')?'\r\n':'\n');
 let engine=read('engine.js');assert(engine.includes('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);'));
 engine=engine.replace('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);',`
 globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,fillName,speakerName,
@@ -112,7 +112,7 @@ async function main(){
  assert.deepEqual(clone(a.journalWindow(0,-1)),{page:0,pages:1,start:0,end:0});checks++;
  a.S=clone(full.campaign);
  const html=fs.readFileSync(path.join(root,'dist/lantern-of-reason/index.html'),'utf8');for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);checks++;
- assert.equal(html,read('index.html').replace('/*CSS*/',()=>read('style.css')).replace('/*JS*/',()=>data+'\n'+read('engine.js')),'bundle exactly matches source');checks++;
+ assert.equal(html,read('index.html').replace('/*CSS*/',()=>read('style.css')).replace('/*JS*/',()=>data+(read('index.html').includes('\r\n')?'\r\n':'\n')+read('engine.js')),'bundle exactly matches source');checks++;
  console.log(JSON.stringify({status:'PASS',checks,missions:8,scope:'Typed backups, exact progress round trips, malformed input and interrupted/quota restore in Node VM; no browser/device tests'}));
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
