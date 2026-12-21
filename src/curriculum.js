@@ -913,7 +913,7 @@ function currEsc(s) {
 }
 
 /* transient view state (not persisted): 'practice' rounds or 'study' cards, and the open family */
-let currView = { mode: 'practice', fam: null };
+let currView = { mode: 'practice', fam: null, roundId: null, note: null };
 
 function currCardHtml(e) {
   let h = '<div class="currCard">';
@@ -928,12 +928,18 @@ function currCardHtml(e) {
 }
 
 function currRender(stats, fb) {
+  // Remember which round this render displays, so a stale click can be refused (below).
+  currView.roundId = currCurrentRound(stats).id;
   const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
   if (!m || !body) return false;
+  const note = currView.note || null;
+  currView.note = null;
   let h = '<div id="currRound">';
   h += '<h2>The Lantern Academy</h2>';
   h += '<p class="sub">Study and practice only. Nothing here touches your campaign, its notebook or its save. Every card is DRAFT WORDING, awaiting review.</p>';
   h += '<p class="sub small">' + currEsc(currStatsLine(stats)) + '</p>';
+  // DRAFT WORDING — awaiting review. Transient status line (stale round refreshed, save failed, unknown format).
+  if (note) h += '<p class="pmsg bad" role="status" id="currNote">' + currEsc(note) + '</p>';
   h += '<div class="row btns">' +
        '<button class="btn ' + (currView.mode === 'study' ? 'primary' : 'ghost') + '" id="currModeStudy">Study the cards</button>' +
        '<button class="btn ' + (currView.mode === 'practice' ? 'primary' : 'ghost') + '" id="currModePractice">Practice rounds</button>' +
@@ -967,6 +973,7 @@ function currRender(stats, fb) {
   }
   h += '</div>';
   m.className = 'open gym';
+  currHookEscapeFocus();
   body.innerHTML = h;
   m.scrollTop = 0; body.scrollTop = 0;
   const h2 = body.querySelector('h2');
@@ -992,14 +999,51 @@ function currRender(stats, fb) {
   return true;
 }
 
+/* Raw-storage kind for CURR_KEY: 'missing' | 'v1' | 'unknown' (corrupt or a newer format) |
+   'unreadable'. Unknown/corrupt raw data is never overwritten — see currChoose. */
+function currRawKind(store) {
+  if (!store) return 'missing';
+  let raw = null;
+  try { raw = store.getItem(CURR_KEY); } catch (e) { return 'unreadable'; }
+  if (!raw) return 'missing';
+  try {
+    const o = JSON.parse(raw);
+    return (o && typeof o === 'object' && o.v === 1) ? 'v1' : 'unknown';
+  } catch (e) { return 'unknown'; }
+}
+
 function currChoose(choiceId) {
   const store = currStore();
   const stats = currLoadStats(store);
   const r = currCurrentRound(stats);
+  // Refuse a stale displayed round: if the storage snapshot moved on (another tab/window
+  // answered), the shown question is no longer the current one — refresh instead of grading,
+  // so nothing is graded unseen or double-counted.
+  if (currView.mode === 'practice' && currView.roundId != null && currView.roundId !== r.id) {
+    // DRAFT WORDING — awaiting review.
+    currView.note = 'This round changed in another tab or window, so the view was refreshed and nothing was counted.';
+    currRender(stats, null);
+    return false;
+  }
   const g = currGrade(r, choiceId);
   if (!g) return false;
+  // Never overwrite corrupt or unknown future-format raw data.
+  if (currRawKind(store) === 'unknown') {
+    // DRAFT WORDING — awaiting review.
+    currView.note = 'The saved academy data uses a format this version does not recognize, so it was left untouched and this round was not counted.';
+    currRender(stats, g);
+    return false;
+  }
   const next = currScoreRound(stats, g.ok);
-  currSaveStats(store, next);
+  const saved = currSaveStats(store, next);
+  if (!saved) {
+    // Storage refused the write (e.g. quota): show the truthful PERSISTED stats plus an
+    // explicit recovery note — never claim progress that was not kept.
+    // DRAFT WORDING — awaiting review.
+    currView.note = 'Storage is unavailable right now, so this round was not kept. Close and reopen the academy to retry.';
+    currRender(currLoadStats(store), g);
+    return false;
+  }
   return currRender(next, g);
 }
 
@@ -1012,12 +1056,41 @@ function currOpen() {
    from here): clear the modal. The engine's own Escape/backdrop handlers call its closeModal,
    which also clears this academy's DOM — either path leaves no academy state behind but the
    stats, which are already saved under CURR_KEY. */
+/* Return keyboard focus to the visible Academy launcher after the modal closes, so a hidden
+   #modalClose never keeps focus after an explicit close or Escape. */
+function currFocusLauncher() {
+  if (typeof document === 'undefined') return false;
+  const b = document.getElementById('currBtn');
+  if (!b) return false;
+  const visible = b.offsetParent !== null || (b.getClientRects && b.getClientRects().length > 0);
+  if (!visible) return false;
+  try { b.focus({ preventScroll: true }); } catch (e) { try { b.focus(); } catch (e2) {} }
+  return true;
+}
+
+/* The engine's own Escape/backdrop handlers call its closeModal, which also clears this academy's
+   DOM. Hook Escape once so that when the academy was open and the modal closes, focus moves off
+   the now-hidden #modalClose back to the Academy launcher. */
+let currEscHooked = false;
+function currHookEscapeFocus() {
+  if (currEscHooked || typeof document === 'undefined' || !document.addEventListener) return;
+  currEscHooked = true;
+  document.addEventListener('keydown', (e) => {
+    if (!e || e.key !== 'Escape') return;
+    const wasOpen = currIsOpen();
+    setTimeout(() => {
+      if (wasOpen && !currIsOpen() && !document.querySelector('#modal.open')) currFocusLauncher();
+    }, 0);
+  });
+}
+
 function currClose() {
   if (typeof document === 'undefined') return false;
   const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
   if (!m || !body) return false;
   m.className = '';
   body.innerHTML = '';
+  currFocusLauncher();
   return true;
 }
 
@@ -1066,6 +1139,7 @@ const LR_CURRICULUM = {
   open: currOpen,
   close: currClose,
   isOpen: currIsOpen,
+  choose: currChoose,
   attachTitleButton: currAttachTitleButton,
 };
 if (typeof window !== 'undefined') window.LR_CURRICULUM = LR_CURRICULUM;
