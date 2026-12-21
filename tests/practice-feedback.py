@@ -65,6 +65,27 @@ def run_module(pw, launcher, key, round_sel, note_id, label):
     focused = b.evaluate("() => (document.activeElement && document.activeElement.id) || ''")
     assert focused == launcher.lstrip('#'), f'{label}: focus after Escape = {focused!r}'
     print(f'PASS {label}: Escape restores focus to {launcher}')
+
+    # engine top #modalClose click also restores focus to the launcher
+    p2 = ctx.new_page()
+    p2.on('pageerror', lambda e: errs.append(str(e)))
+    seed(p2, key)
+    p2.locator(launcher).click()
+    p2.wait_for_selector(round_sel)
+    p2.locator('#modalClose').click()
+    p2.wait_for_timeout(300)
+    focused2 = p2.evaluate("() => (document.activeElement && document.activeElement.id) || ''")
+    assert focused2 == launcher.lstrip('#'), f'{label}: focus after top-close = {focused2!r}'
+    print(f'PASS {label}: top #modalClose click restores focus to {launcher}')
+
+    # backdrop click as well
+    p2.locator(launcher).click()
+    p2.wait_for_selector(round_sel)
+    p2.locator('#modal').click(position={'x': 5, 'y': 5})
+    p2.wait_for_timeout(300)
+    focused3 = p2.evaluate("() => (document.activeElement && document.activeElement.id) || ''")
+    assert focused3 == launcher.lstrip('#'), f'{label}: focus after backdrop = {focused3!r}'
+    print(f'PASS {label}: backdrop dismissal restores focus to {launcher}')
     assert not errs, f'{label} page errors: ' + '; '.join(errs)
     browser.close()
 

@@ -868,32 +868,54 @@ function currCurrentRound(stats) {
   return CURR_ROUNDS[i < 0 ? i + CURR_ROUNDS.length : i];
 }
 
+/* One single raw read, so the displayed/graded stats and the snapshot binding can never come from
+   two incoherent reads. kind: 'missing' (key absent) | 'unreadable' (getItem threw — DISTINCT
+   from missing) | 'unknown' (present but corrupt/empty/foreign/newer format) | 'v1' (supported). */
+function currRead(store) {
+  const d = currNewStats();
+  if (!store) return { kind: 'missing', raw: null, stats: d };
+  let raw = null;
+  try { raw = store.getItem(CURR_KEY); } catch (e) { return { kind: 'unreadable', raw: null, stats: d }; }
+  if (raw === null) return { kind: 'missing', raw: null, stats: d };
+  let o = null;
+  try { o = JSON.parse(raw); } catch (e) { return { kind: 'unknown', raw, stats: d }; }
+  // v1 explicitly, or a legacy object without a version field; any other v is a future format.
+  if (!o || typeof o !== 'object' || (o.v !== undefined && o.v !== 1)) return { kind: 'unknown', raw, stats: d };
+  const num = (v) => { const n = Math.floor(Number(v)); return isFinite(n) && n > 0 ? n : 0; };
+  return {
+    kind: 'v1', raw,
+    stats: {
+      v: 1,
+      rounds: num(o.rounds),
+      correct: num(o.correct),
+      streak: num(o.streak),
+      best: Math.max(num(o.best), num(o.streak)),
+      idx: num(o.idx) % CURR_ROUNDS.length,
+    },
+  };
+}
+
 /* storage round-trip. `store` is any localStorage-like { getItem, setItem }; pass null to get
    in-memory defaults. Load coerces and clamps so a corrupt or foreign value can never break the
    academy or leak into campaign state. Writes go ONLY to CURR_KEY. */
 function currLoadStats(store) {
-  const d = currNewStats();
-  if (!store) return d;
-  let raw = null;
-  try { raw = store.getItem(CURR_KEY); } catch (e) { return d; }
-  if (!raw) return d;
-  let o = null;
-  try { o = JSON.parse(raw); } catch (e) { return d; }
-  if (!o || typeof o !== 'object') return d;
-  const num = (v) => { const n = Math.floor(Number(v)); return isFinite(n) && n > 0 ? n : 0; };
-  return {
-    v: 1,
-    rounds: num(o.rounds),
-    correct: num(o.correct),
-    streak: num(o.streak),
-    best: Math.max(num(o.best), num(o.streak)),
-    idx: num(o.idx) % CURR_ROUNDS.length,
-  };
+  return currRead(store).stats;
+}
+
+/* Save with exact readback: 'saved' only when the stored bytes equal the serialized write;
+   'unverified' when the write returned but readback is unavailable or differs (silent no-op
+   write); 'failed' when setItem threw. Never claims kept progress without a verified match. */
+function currSaveStatsVerified(store, stats) {
+  if (!store) return 'failed';
+  const s = JSON.stringify(stats);
+  try { store.setItem(CURR_KEY, s); } catch (e) { return 'failed'; }
+  let back = null;
+  try { back = store.getItem(CURR_KEY); } catch (e) { return 'unverified'; }
+  return back === s ? 'saved' : 'unverified';
 }
 
 function currSaveStats(store, stats) {
-  if (!store) return false;
-  try { store.setItem(CURR_KEY, JSON.stringify(stats)); return true; } catch (e) { return false; }
+  return currSaveStatsVerified(store, stats) === 'saved';
 }
 
 function currStatsLine(stats) {
@@ -929,8 +951,7 @@ function currCardHtml(e) {
 
 /* The exact raw string of CURR_KEY right now (null when missing/unreadable). */
 function currRaw(store) {
-  if (!store) return null;
-  try { return store.getItem(CURR_KEY); } catch (e) { return null; }
+  return currRead(store).raw;
 }
 
 function currRender(stats, fb, round) {
@@ -982,7 +1003,7 @@ function currRender(stats, fb, round) {
   }
   h += '</div>';
   m.className = 'open gym';
-  currHookEscapeFocus();
+  currHookDismissFocus();
   body.innerHTML = h;
   m.scrollTop = 0; body.scrollTop = 0;
   const h2 = body.querySelector('h2');
@@ -1008,27 +1029,20 @@ function currRender(stats, fb, round) {
   return true;
 }
 
-/* Raw-storage kind for CURR_KEY: 'missing' | 'v1' | 'unknown' (corrupt or a newer format) |
-   'unreadable'. Unknown/corrupt raw data is never overwritten — see currChoose. */
+/* Raw-storage kind for CURR_KEY, from a single read: 'missing' | 'v1' | 'unknown' | 'unreadable'.
+   Unknown/corrupt/unreadable raw data is never overwritten — see currChoose. */
 function currRawKind(store) {
-  if (!store) return 'missing';
-  let raw = null;
-  try { raw = store.getItem(CURR_KEY); } catch (e) { return 'unreadable'; }
-  if (!raw) return 'missing';
-  try {
-    const o = JSON.parse(raw);
-    return (o && typeof o === 'object' && o.v === 1) ? 'v1' : 'unknown';
-  } catch (e) { return 'unknown'; }
+  return currRead(store).kind;
 }
 
 function currChoose(choiceId) {
   const store = currStore();
-  const stats = currLoadStats(store);
+  const read = currRead(store); // ONE read: kind, raw and graded stats stay coherent
+  const stats = read.stats;
   const r = currCurrentRound(stats);
   // Refuse a stale or already-consumed click: the exact raw snapshot bound at render time must
-  // still match storage. Matching raw alone proves the displayed round was not answered elsewhere
-  // (round ids can wrap, so the id check alone is not enough).
-  if (currView.mode === 'practice' && currView.snapSet && currRaw(store) !== currView.snapRaw) {
+  // still match storage (round ids can wrap, so the id check alone is not enough).
+  if (currView.mode === 'practice' && currView.snapSet && read.raw !== currView.snapRaw) {
     // DRAFT WORDING — awaiting review.
     currView.note = 'This round changed in another tab or window, so the view was refreshed and nothing was counted.';
     currRender(stats, null);
@@ -1036,22 +1050,30 @@ function currChoose(choiceId) {
   }
   const g = currGrade(r, choiceId);
   if (!g) return false;
-  // Never overwrite corrupt or unknown future-format raw data.
-  if (currRawKind(store) === 'unknown') {
+  // Never write over unreadable, corrupt, empty-string, or unknown future-format raw data.
+  if (read.kind !== 'v1' && read.kind !== 'missing') {
     // DRAFT WORDING — awaiting review.
-    currView.note = 'The saved academy data uses a format this version does not recognize, so it was left untouched and this round was not counted.';
+    currView.note = 'The saved academy data could not be read or uses a format this version does not recognize, so it was left untouched and this round was not counted.';
     currRender(stats, g, r);
     return false;
   }
-  const next = currScoreRound(stats, g.ok);
-  const saved = currSaveStats(store, next);
-  if (!saved) {
-    // Storage refused the write (e.g. quota): show the truthful PERSISTED stats plus an
-    // explicit recovery note — never claim progress that was not kept. Readback failure must not
-    // imply progress kept: the stats line comes from storage, not from the unsaved object.
+  // Recheck the exact raw right before writing; refuse if anything changed since the read above.
+  if (currRead(store).raw !== read.raw) {
     // DRAFT WORDING — awaiting review.
-    currView.note = 'Storage is unavailable right now, so this round was not kept. Close and reopen the academy to retry.';
-    currRender(currLoadStats(store), g, r);
+    currView.note = 'This round changed in another tab or window, so the view was refreshed and nothing was counted.';
+    currRender(currRead(store).stats, null);
+    return false;
+  }
+  const next = currScoreRound(stats, g.ok);
+  const res = currSaveStatsVerified(store, next);
+  if (res !== 'saved') {
+    // 'failed' (quota) or 'unverified' (silent no-op write): show the truthful PERSISTED stats
+    // plus an explicit recovery note — never claim progress that was not verified as kept.
+    // DRAFT WORDING — awaiting review.
+    currView.note = res === 'unverified'
+      ? 'The save could not be verified, so this round was not counted as kept. Close and reopen the academy to retry.'
+      : 'Storage is unavailable right now, so this round was not kept. Close and reopen the academy to retry.';
+    currRender(currRead(store).stats, g, r);
     return false;
   }
   // Feedback render keeps the answered round (and its speaker text) on screen; Next advances.
@@ -1079,20 +1101,27 @@ function currFocusLauncher() {
   return true;
 }
 
-/* The engine's own Escape/backdrop handlers call its closeModal, which also clears this academy's
-   DOM. Hook Escape once so that when the academy was open and the modal closes, focus moves off
-   the now-hidden #modalClose back to the Academy launcher. */
-let currEscHooked = false;
-function currHookEscapeFocus() {
-  if (currEscHooked || typeof document === 'undefined' || !document.addEventListener) return;
-  currEscHooked = true;
-  document.addEventListener('keydown', (e) => {
-    if (!e || e.key !== 'Escape') return;
-    const wasOpen = currIsOpen();
+/* The engine's own closeModal runs on Escape, on the top #modalClose click, and on backdrop
+   clicks, and it also clears this academy's DOM. Hook those dismissals ONCE (flag-guarded, so no
+   listeners leak): whenever the academy was open and the shared modal has just closed, move
+   focus off the now-hidden #modalClose back to the visible Academy launcher. */
+let currDismissHooked = false;
+function currHookDismissFocus() {
+  if (currDismissHooked || typeof document === 'undefined' || !document.addEventListener) return;
+  currDismissHooked = true;
+  let currWasOpen = false;
+  const afterDismiss = () => {
+    const wasOpen = currWasOpen;
     setTimeout(() => {
       if (wasOpen && !currIsOpen() && !document.querySelector('#modal.open')) currFocusLauncher();
     }, 0);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (!e || e.key !== 'Escape') return;
+    currWasOpen = currIsOpen();
+    afterDismiss();
   });
+  document.addEventListener('click', () => { currWasOpen = currIsOpen(); afterDismiss(); }, true);
 }
 
 function currClose() {

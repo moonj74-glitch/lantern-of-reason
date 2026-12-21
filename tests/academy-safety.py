@@ -64,10 +64,14 @@ def main():
         print('PASS stale displayed round refused, refreshed with status, no double-count')
 
         # --- quota-denied save: truthful persisted stats + recovery note ---
+        b.keyboard.press('Escape')  # close the still-open modal from the stale check first
+        b.wait_for_timeout(300)
         b.evaluate("k => localStorage.removeItem(k)", KEY)
+        b.reload()  # fresh page so no modal/view state carries over
+        b.wait_for_timeout(300)
         open_academy(b)
-        b.evaluate("""k => { const orig = Storage.prototype.setItem;
-            Storage.prototype.setItem = function(kk, vv){ if (kk === k) throw new Error('synthetic quota denied'); return orig.call(this, kk, vv); }; }""", KEY)
+        b.evaluate("""k => { window.__origSetItem = Storage.prototype.setItem;
+            Storage.prototype.setItem = function(kk, vv){ if (kk === k) throw new Error('synthetic quota denied'); return window.__origSetItem.call(this, kk, vv); }; }""", KEY)
         ans = b.evaluate("() => LR_CURRICULUM.answerKey(LR_CURRICULUM.currentRound(LR_CURRICULUM.loadStats(localStorage)))")
         b.locator(f'.opts .choice[data-curr="{ans}"]').click()
         b.wait_for_selector('#currNext')
@@ -75,7 +79,7 @@ def main():
         line = b.locator('#modalBody').inner_text()
         assert 'Rounds played: 0' in line, 'stats line must show persisted (zero) rounds: ' + line[:200]
         assert 'not kept' in line, 'explicit recovery status expected'
-        b.evaluate("() => { delete Storage.prototype.setItem; }")  # restore prototype (own assignment removed)
+        b.evaluate("() => { Storage.prototype.setItem = window.__origSetItem; delete window.__origSetItem; }")  # restore the native method
         print('PASS quota-denied save stays truthful with retry status')
 
         # --- Escape restores focus to the visible Academy launcher ---
