@@ -413,15 +413,42 @@ function gymSpeakerName(r) {
   return r.who;
 }
 
-function gymRender(stats, fb) {
+/* The exact raw string of GYM_KEY right now (null when missing/unreadable). */
+function gymRaw(store) {
+  if (!store) return null;
+  try { return store.getItem(GYM_KEY); } catch (e) { return null; }
+}
+/* Raw-storage kind for GYM_KEY: 'missing' | 'v1' | 'unknown' (corrupt or newer format) | 'unreadable'. */
+function gymRawKind(store) {
+  const raw = gymRaw(store);
+  if (raw === null) return store ? 'missing' : 'missing';
+  if (!raw) return 'missing';
+  try {
+    const o = JSON.parse(raw);
+    return (o && typeof o === 'object' && o.v === 1) ? 'v1' : 'unknown';
+  } catch (e) { return 'unknown'; }
+}
+
+/* transient view state (not persisted): the exact raw snapshot + displayed round bound at render */
+let gymView = { roundId: null, snapRaw: null, snapSet: false, fbRoundId: null, note: null };
+
+function gymRender(stats, fb, round) {
+  // A fresh question display binds the exact raw storage snapshot + displayed round, so a stale
+  // or already-consumed click can be refused (below) even when the round id wraps around.
+  const r = round || gymCurrentRound(stats);
+  if (!fb) { gymView.roundId = r.id; gymView.snapRaw = gymRaw(gymStore()); gymView.snapSet = true; }
+  if (fb) gymView.fbRoundId = r.id; // feedback keeps the ANSWERED round and speaker on screen until Next
   const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
   if (!m || !body) return false;
-  const r = gymCurrentRound(stats);
+  const note = gymView.note || null;
+  gymView.note = null;
   const name = gymSpeakerName(r);
   let h = '<div id="gymRound">';
   h += '<h2>The Steelman Gym</h2>';
   h += '<p class="sub">Practice only. Nothing here touches your campaign, its notebook or its save. State each person’s case the way they would want it said — then answer it.</p>';
   h += '<p class="sub small">' + gymEsc(gymStatsLine(stats)) + '</p>';
+  // DRAFT WORDING — awaiting review. Transient status line (stale round refreshed, save failed, unknown format).
+  if (note) h += '<p class="pmsg bad" role="status" id="gymNote">' + gymEsc(note) + '</p>';
   h += '<p class="lask"><b>' + gymEsc(name) + '.</b> \u201C' + gymEsc(r.claim) + '\u201D</p>';
   h += '<p>' + gymEsc(r.ask) + '</p>';
   if (!fb) {
@@ -435,6 +462,7 @@ function gymRender(stats, fb) {
   }
   h += '</div>';
   m.className = 'open gym';
+  gymHookEscapeFocus();
   body.innerHTML = h;
   m.scrollTop = 0; body.scrollTop = 0;
   const h2 = body.querySelector('h2');
@@ -451,17 +479,39 @@ function gymRender(stats, fb) {
   return true;
 }
 
-let gymStatsCache = null;
 function gymChoose(choiceId) {
   const store = gymStore();
   const stats = gymLoadStats(store);
   const r = gymCurrentRound(stats);
+  // Refuse a stale or already-consumed click: the exact raw snapshot bound at render time must
+  // still match storage (round ids can wrap, so the id check alone is not enough).
+  if (gymView.snapSet && gymRaw(store) !== gymView.snapRaw) {
+    // DRAFT WORDING — awaiting review.
+    gymView.note = 'This round changed in another tab or window, so the view was refreshed and nothing was counted.';
+    gymRender(stats, null);
+    return false;
+  }
   const g = gymGrade(r, choiceId);
   if (!g) return false;
+  // Never overwrite corrupt or unknown future-format raw data.
+  if (gymRawKind(store) === 'unknown') {
+    // DRAFT WORDING — awaiting review.
+    gymView.note = 'The saved gym data uses a format this version does not recognize, so it was left untouched and this round was not counted.';
+    gymRender(stats, g, r);
+    return false;
+  }
   const next = gymScoreRound(stats, g.ok);
-  gymSaveStats(store, next);
-  gymStatsCache = next;
-  return gymRender(next, g);
+  const saved = gymSaveStats(store, next);
+  if (!saved) {
+    // Storage refused the write (e.g. quota): show the truthful PERSISTED stats plus an
+    // explicit recovery note — never claim progress that was not kept.
+    // DRAFT WORDING — awaiting review.
+    gymView.note = 'Storage is unavailable right now, so this round was not kept. Close and reopen the gym to retry.';
+    gymRender(gymLoadStats(store), g, r);
+    return false;
+  }
+  // Feedback render keeps the answered round and its speaker on screen; Next advances.
+  return gymRender(next, g, r);
 }
 
 function gymOpen() {
@@ -473,12 +523,40 @@ function gymOpen() {
    from here): clear the modal. The engine's own Escape/backdrop handlers call its closeModal,
    which also clears this gym's DOM — either path leaves no gym state behind but the stats,
    which are already saved under GYM_KEY. */
+/* Return keyboard focus to the visible Gym launcher after the modal closes, so a hidden
+   #modalClose never keeps focus after an explicit close or Escape. */
+function gymFocusLauncher() {
+  if (typeof document === 'undefined') return false;
+  const b = document.getElementById('gymBtn');
+  if (!b) return false;
+  const visible = b.offsetParent !== null || (b.getClientRects && b.getClientRects().length > 0);
+  if (!visible) return false;
+  try { b.focus({ preventScroll: true }); } catch (e) { try { b.focus(); } catch (e2) {} }
+  return true;
+}
+
+/* One-time Escape hook (flag-guarded, never leaks listeners): when the gym was open and the
+   engine's closeModal clears the shared modal, move focus off the hidden #modalClose. */
+let gymEscHooked = false;
+function gymHookEscapeFocus() {
+  if (gymEscHooked || typeof document === 'undefined' || !document.addEventListener) return;
+  gymEscHooked = true;
+  document.addEventListener('keydown', (e) => {
+    if (!e || e.key !== 'Escape') return;
+    const wasOpen = gymIsOpen();
+    setTimeout(() => {
+      if (wasOpen && !gymIsOpen() && !document.querySelector('#modal.open')) gymFocusLauncher();
+    }, 0);
+  });
+}
+
 function gymClose() {
   if (typeof document === 'undefined') return false;
   const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
   if (!m || !body) return false;
   m.className = '';
   body.innerHTML = '';
+  gymFocusLauncher();
   return true;
 }
 
@@ -523,6 +601,8 @@ const LR_GYM = {
   open: gymOpen,
   close: gymClose,
   isOpen: gymIsOpen,
+  choose: gymChoose,
+  view: () => ({ roundId: gymView.roundId, snapRaw: gymView.snapRaw, fbRoundId: gymView.fbRoundId, note: gymView.note }),
   attachTitleButton: gymAttachTitleButton,
 };
 if (typeof window !== 'undefined') window.LR_GYM = LR_GYM;

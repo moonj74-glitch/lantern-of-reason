@@ -913,7 +913,7 @@ function currEsc(s) {
 }
 
 /* transient view state (not persisted): 'practice' rounds or 'study' cards, and the open family */
-let currView = { mode: 'practice', fam: null, roundId: null, note: null };
+let currView = { mode: 'practice', fam: null, roundId: null, snapRaw: null, snapSet: false, fbRoundId: null, note: null };
 
 function currCardHtml(e) {
   let h = '<div class="currCard">';
@@ -927,9 +927,18 @@ function currCardHtml(e) {
   return h;
 }
 
-function currRender(stats, fb) {
-  // Remember which round this render displays, so a stale click can be refused (below).
-  currView.roundId = currCurrentRound(stats).id;
+/* The exact raw string of CURR_KEY right now (null when missing/unreadable). */
+function currRaw(store) {
+  if (!store) return null;
+  try { return store.getItem(CURR_KEY); } catch (e) { return null; }
+}
+
+function currRender(stats, fb, round) {
+  // A fresh question display binds the exact raw storage snapshot + displayed round, so a stale
+  // or already-consumed click can be refused (below) even when the round id wraps around.
+  const r0 = round || currCurrentRound(stats);
+  if (!fb) { currView.roundId = r0.id; currView.snapRaw = currRaw(currStore()); currView.snapSet = true; }
+  if (fb) currView.fbRoundId = r0.id; // feedback keeps the ANSWERED round on screen until Next
   const m = document.querySelector('#modal'), body = document.querySelector('#modalBody');
   if (!m || !body) return false;
   const note = currView.note || null;
@@ -956,7 +965,7 @@ function currRender(stats, fb) {
       h += '<div class="row btns"><button class="btn ghost" id="currBackFams">All families</button></div>';
     }
   } else {
-    const r = currCurrentRound(stats);
+    const r = r0;
     h += '<p class="lask">' + currEsc(r.scene) + '</p>';
     h += '<p>' + currEsc(r.ask) + '</p>';
     if (!fb) {
@@ -1016,10 +1025,10 @@ function currChoose(choiceId) {
   const store = currStore();
   const stats = currLoadStats(store);
   const r = currCurrentRound(stats);
-  // Refuse a stale displayed round: if the storage snapshot moved on (another tab/window
-  // answered), the shown question is no longer the current one — refresh instead of grading,
-  // so nothing is graded unseen or double-counted.
-  if (currView.mode === 'practice' && currView.roundId != null && currView.roundId !== r.id) {
+  // Refuse a stale or already-consumed click: the exact raw snapshot bound at render time must
+  // still match storage. Matching raw alone proves the displayed round was not answered elsewhere
+  // (round ids can wrap, so the id check alone is not enough).
+  if (currView.mode === 'practice' && currView.snapSet && currRaw(store) !== currView.snapRaw) {
     // DRAFT WORDING — awaiting review.
     currView.note = 'This round changed in another tab or window, so the view was refreshed and nothing was counted.';
     currRender(stats, null);
@@ -1031,20 +1040,22 @@ function currChoose(choiceId) {
   if (currRawKind(store) === 'unknown') {
     // DRAFT WORDING — awaiting review.
     currView.note = 'The saved academy data uses a format this version does not recognize, so it was left untouched and this round was not counted.';
-    currRender(stats, g);
+    currRender(stats, g, r);
     return false;
   }
   const next = currScoreRound(stats, g.ok);
   const saved = currSaveStats(store, next);
   if (!saved) {
     // Storage refused the write (e.g. quota): show the truthful PERSISTED stats plus an
-    // explicit recovery note — never claim progress that was not kept.
+    // explicit recovery note — never claim progress that was not kept. Readback failure must not
+    // imply progress kept: the stats line comes from storage, not from the unsaved object.
     // DRAFT WORDING — awaiting review.
     currView.note = 'Storage is unavailable right now, so this round was not kept. Close and reopen the academy to retry.';
-    currRender(currLoadStats(store), g);
+    currRender(currLoadStats(store), g, r);
     return false;
   }
-  return currRender(next, g);
+  // Feedback render keeps the answered round (and its speaker text) on screen; Next advances.
+  return currRender(next, g, r);
 }
 
 function currOpen() {
@@ -1140,6 +1151,7 @@ const LR_CURRICULUM = {
   close: currClose,
   isOpen: currIsOpen,
   choose: currChoose,
+  view: () => ({ mode: currView.mode, roundId: currView.roundId, snapRaw: currView.snapRaw, fbRoundId: currView.fbRoundId, note: currView.note }),
   attachTitleButton: currAttachTitleButton,
 };
 if (typeof window !== 'undefined') window.LR_CURRICULUM = LR_CURRICULUM;
