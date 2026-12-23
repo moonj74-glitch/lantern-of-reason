@@ -104,10 +104,10 @@ function validateBackup(value) {
     const spec={v:choice([1]),name:text(100),map:known(MAPS),x:num(),y:num(),dir:choice(['u','d','l','r']),
       flags,clues:dict(known(CLUES),bool),clueOrder:array(known(CLUES)),notes:dict(known(NOTES),array(text(),1000)),noteOrder:array(known(NOTES)),picked,
       trust:num(0,10),crowd:num(0,100),hcrowd:num(0,100),bond:num(-3,5),scene:nullable(choice(['hearing','harbor','court'])),hearing:bool,done:bool,
-      stats:rec({good:integer(0,1e9),ok:integer(0,1e9),bad:integer(0,1e9)},['good','ok','bad']),started:num(0,1e14),tm:timing,seed:integer(0,1e9),
+      stats:rec({good:integer(0,1e9),ok:integer(0,1e9),bad:integer(0,1e9),trade:integer(0,1e9)},['good','ok','bad']),started:num(0,1e14),tm:timing,seed:integer(0,1e9),
       ledger:dict(id,bool),tried:dict(known(NODES),array(known(CLUES),1000)),mission:integer(1,8),history,purse:integer(0,1e9),
       noteMis:dict(known(NOTES),integer(1,8)),replay:integer(1,8),resume:known(NODES),ending:nullable(id),wb:dict(id,integer(0,100)),lg:dict(id,bool),lgTry:dict(id,integer(0,1e9)),
-      refl:array(rec({p:text(),c:text(),tone:choice(['good','ok','bad']),t:text()},['p','c','tone','t']),20000),reflNew:bool};
+      refl:array(rec({p:text(),c:text(),tone:choice(['good','ok','bad','trade']),t:text()},['p','c','tone','t']),20000),reflNew:bool};
     const out=object(v,spec,['v','name','map','x','y','dir','flags','clues','clueOrder','notes','noteOrder','picked','trust','crowd','hcrowd','bond','scene','hearing','done','stats','started','tm','seed','ledger','tried','mission','history','purse']);
     const map=MAPS[out.map];if(out.x>=map.W*T||out.y>=map.H*T)bad();
     if(out.replay&&out.replay!==out.mission)bad();
