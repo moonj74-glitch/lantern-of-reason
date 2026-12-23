@@ -144,7 +144,11 @@ function backupSnapshot() {
   if(S&&D&&D.ck){current=JSON.parse(D.ck.json);current.resume=D.ck.node;current.tm=S.tm;}
   const campaign=current&&!current.replay?current:loadSave();
   const previous=lsGet(BKEY),replay=current&&current.replay?current:loadReplay();
-  return validateBackup(JSON.parse(JSON.stringify({app:'lantern-of-reason',format:1,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET})));
+  const out=JSON.parse(JSON.stringify({app:'lantern-of-reason',format:1,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET}));
+  // Older saves' timing records predate these counters; the game reads a missing one as 0, so the backup writes 0. Storage is not changed.
+  const fillTm=s=>{if(!s||typeof s!=='object')return;for(const t of [s.tm].concat(s.history&&typeof s.history==='object'?Object.values(s.history).map(h=>h&&h.tm):[]))if(t&&typeof t==='object'&&!Array.isArray(t))for(const k of ['shown','missed','ledgerMiss'])if(!Object.prototype.hasOwnProperty.call(t,k))t[k]=0;};
+  [out.campaign,out.previous,out.replay].concat(out.starts&&out.starts.snaps&&typeof out.starts.snaps==='object'?Object.values(out.starts.snaps):[]).forEach(fillTm);
+  return validateBackup(out);
 }
 function downloadBackup() {
   try {
