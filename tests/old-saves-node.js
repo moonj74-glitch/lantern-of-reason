@@ -66,6 +66,16 @@ for(const fx of fixtures){
     assert.equal(store.has(KEYS.RKEY),false);sameProgress(a.loadSave(),fx.backupWithoutReplay.campaign,tag);
   });
 }
+test('a damaged main save never replaces the good backup copy, even when the new save fails',()=>{
+  const S0=fixtures[0].storage,good=S0[KEYS.BKEY]||S0[KEYS.GKEY];
+  for(const bad of ['{"v":1,"map":7}','{broken']){
+    const store=storageOf(Object.assign({},S0,{[KEYS.GKEY]:bad,[KEYS.BKEY]:good})),{a}=boot(store),sv=a.loadSave();
+    assert.equal(J(sv),good);a.resumeSaved(sv);
+    const set=store.set;store.set=(k,v)=>{if(k===KEYS.GKEY)throw Error('quota');return set.call(store,k,v);};
+    assert.equal(a.save(true),false);assert.equal(store.get(KEYS.BKEY),good,'backup copy kept after a failed save: '+bad);
+    store.set=set;assert.equal(a.save(true),true);sameProgress(P(store.get(KEYS.GKEY)),P(good),bad);assert.equal(store.get(KEYS.BKEY),good,'backup copy kept: '+bad);
+  }
+});
 const base=fixtures.find(f=>f.commit==='ec46c70');assert(base&&base.version==='0.6.0','v0.6.0 storage fixture');
 const derive=(edit)=>{const st=clone(base.storage),c=P(st[KEYS.GKEY]),p=P(st[KEYS.BKEY]),r=P(st[KEYS.RKEY]),n=P(st[KEYS.NKEY]);edit({st,c,p,r,n});
   st[KEYS.GKEY]=J(c);st[KEYS.BKEY]=J(p);if(st[KEYS.RKEY]!==undefined)st[KEYS.RKEY]=J(r);if(st[KEYS.NKEY]!==undefined)st[KEYS.NKEY]=J(n);return st;};

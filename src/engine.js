@@ -139,7 +139,8 @@ function save(explicit = false) {
     catch (e) { const r = savePrimary(slot, false, ctx, explicit); refreshSaveStatus(); return r; }
   }
   let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
-  if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
+  // a stored save the game can't continue from never replaces a backup copy it can
+  if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev && (usableCampaign(GKEY) || !usableCampaign(BKEY))) backupOk = lsSet(BKEY, prev); }
   const ok = lsSet(key, out);
   if (ok) OWN = { key, raw: JSON.stringify(out), s: S };
   savePrimary(slot, ok, ctx, explicit);
@@ -193,10 +194,9 @@ const REPAIRED = new WeakSet();
 function repaired(s) { if (repairSave(s)) REPAIRED.add(s); return s; }
 function loadSave() {
   if(restoreBlocked)return null;
-  const a = repaired(lsGet(GKEY)); if (saveOk(a) && !a.replay) return a;
-  const b = repaired(lsGet(BKEY)); if (saveOk(b) && !b.replay) return b;
-  return null;
+  return usableCampaign(GKEY) || usableCampaign(BKEY);
 }
+function usableCampaign(k) { const s = repaired(lsGet(k)); return saveOk(s) && !s.replay ? s : null; }
 function loadReplay() { if(restoreBlocked)return null;const r = repaired(lsGet(RKEY)); return saveOk(r) && r.replay ? r : null; }
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
