@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.14';
+const VERSION = '0.8.15';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -139,7 +139,8 @@ function save(explicit = false) {
     catch (e) { const r = savePrimary(slot, false, ctx, explicit); refreshSaveStatus(); return r; }
   }
   let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
-  if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev) backupOk = lsSet(BKEY, prev); }
+  /* v0.8.15: a stored save the game could not load is not copied over a backup it can load */
+  if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev && (loadable(prev) || !loadable(lsGet(BKEY)))) backupOk = lsSet(BKEY, prev); }
   const ok = lsSet(key, out);
   if (ok) OWN = { key, raw: JSON.stringify(out), s: S };
   savePrimary(slot, ok, ctx, explicit);
@@ -197,6 +198,8 @@ function loadSave() {
   const b = repaired(lsGet(BKEY)); if (saveOk(b) && !b.replay) return b;
   return null;
 }
+/* would loadSave take it? (asked of a copy: the check may repair what it looks at) */
+function loadable(s) { if (!s) return false; try { const c = JSON.parse(JSON.stringify(s)); repairSave(c); return saveOk(c) && !c.replay; } catch (e) { return false; } }
 function loadReplay() { if(restoreBlocked)return null;const r = repaired(lsGet(RKEY)); return saveOk(r) && r.replay ? r : null; }
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }

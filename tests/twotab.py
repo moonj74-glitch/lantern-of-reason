@@ -73,7 +73,10 @@ with sync_playwright() as pw:
         q0 = r.js(POS)
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             if r.js("(a) => window.__LR.walkTile(a[0], a[1])", [q0[0] + dx, q0[1] + dy]): break
-        r.page.wait_for_timeout(1500); hide(r.page)
+        for _ in range(100):   # until the walk is over (a busy computer needs more than a fixed pause)
+            r.page.wait_for_timeout(100)
+            if r.js(POS) != q0 and not r.js("() => window.__LR.walking()"): break
+        r.page.wait_for_timeout(300); hide(r.page)
         checks.append(('the window in use then still saves', r.js(POS) != q0 and stored(r.page, GKEY)[:3] == r.js(POS)))
         checks.append(('no page errors', not r.errors and not berr))
         ok = report(r, checks)

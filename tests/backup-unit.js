@@ -277,5 +277,14 @@ async function academyBackups(full){
  a.S=academyFixture('Late','some');ok(a.save(true)===false,'rollback failure: Academy save refused');a.S=null;
  page=boot();ok(!page.api.restoreBlocked,'next load recovers');assert.deepEqual(store,pb);checks++;
  ok(store.get('lantern.playtest.v1')==='{"m1":{"fun":"yes"}}'&&store.get('lantern.playtest.replay.v1')==='{}','playtest answers never touched');
+ // v0.8.15 (Codex, Round 6 rerun): a main save that reads but cannot be loaded is not copied over the good backup
+ {store.clear();page=boot();const b=page.api,G=b.keys.GKEY,B=b.keys.BKEY;b.S=b.newState('Tester');b.save(true);b.S.flags.one=1;b.save(true);const good=store.get(B);assert(JSON.parse(good).name==='Tester');
+  for(const spoil of [s=>{s.flags=[];},s=>{s.x='left';},s=>{s.v=9;},s=>{s.replay=3;}]){
+   store.set(B,good);const bad=JSON.parse(good);spoil(bad);store.set(G,JSON.stringify(bad));page=boot();const c=page.api;c.S=JSON.parse(good);c.S.flags.two=1;
+   F.set=k=>k===G;ok(c.save(true)===false,'the save itself is refused');ok(store.get(B)===good,'the good backup is still the good one: '+spoil);F.set=null;
+   ok(c.save(true)===true&&JSON.parse(store.get(G)).flags.two===1&&store.get(B)===good,'the next save works, the good backup stays');
+   ok(c.save(true)===true&&JSON.parse(store.get(B)).flags.two===1,'from then on the backup follows again');}
+  // no good backup to protect: what is there is kept, as before
+  store.clear();const odd=JSON.parse(good);odd.v=9;store.set(G,JSON.stringify(odd));page=boot();page.api.S=page.api.newState('New');ok(page.api.save(true)===true&&JSON.parse(store.get(B)).v===9,'a save this version cannot load is still kept when there is no better backup');}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
