@@ -481,6 +481,10 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
 .thcoach { flex: none; }
 .thcoach.msg .thtask { display: none; }
 .thcoach #thMsg { margin: 6px 0 6px; font-size: 15px; line-height: 1.35; padding: 6px 10px; cursor: pointer; }
+.thwrap.thtight .thaside { display: none; }
+.thwrap.thtight .thbub { font-size: 15px; line-height: 1.25; padding: 4px 9px 5px; }
+.thwrap.thtight .thframe { line-height: 1.7; padding: 4px 8px; }
+.thwrap.thtight2 .thtask { display: none; }
 .thbins { flex-direction: row; }
 @media (max-width: 420px) { .thbins { flex-direction: row; } .thbin { min-height: 64px; padding: 8px; } .thbin b { font-size: 15px; } }
 .thwork > .thframe, .thwork > .thbins { position: -webkit-sticky; position: sticky; top: 0; z-index: 1; box-shadow: 0 6px 8px -4px rgba(0,0,0,.6); }

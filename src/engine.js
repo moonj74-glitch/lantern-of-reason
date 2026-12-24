@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.11';
+const VERSION = '0.8.12';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3269,7 +3269,7 @@ function openTheatre(n) {
   modalOnClose = () => { if (TH) cancelAnimationFrame(TH.raf); TH = null; thDropGhost(); $('#modalClose').setAttribute('aria-label', 'Close'); };
   thSize(); TH.raf = requestAnimationFrame(thLoop);
   $('#thMsg').onclick = () => thMsg(null);   // a tap on the caption puts it away
-  if (!thSize.wired) { thSize.wired = true; window.addEventListener('resize', () => { if (TH) thSize(); }); }
+  if (!thSize.wired) { thSize.wired = true; window.addEventListener('resize', () => { if (TH) { thSize(); thRoom(); } }); }
   announce('The Strawman Theatre. Scene ' + (n + 1) + ' of ' + N + ': ' + sc.title + '. ' + sc.intro);
   thPhase('claim');
 }
@@ -3312,6 +3312,14 @@ function thLayout(compact, solo) {
   const w = $('#modalBody .thwrap'); if (!w) return;
   w.classList.toggle('thc', !!compact); w.classList.toggle('thsolo', !!solo); thSize();
 }
+/* v0.8.12: the filled sentence grows, and on a very small phone it covered the last piece. While pieces are left, keep a
+   piece's height free under it: first the smaller bubble without its aside, then (once a piece is placed) without the instruction */
+function thRoom() {
+  const w = $('#modalBody .thwrap'), work = $('#thWork'), f = $('#thFrame'); if (!w || !work) return;
+  w.classList.remove('thtight', 'thtight2'); if (!f || !document.querySelector('#thTray .thcard')) return;
+  const short = () => work.getBoundingClientRect().bottom - f.getBoundingClientRect().bottom < 72;
+  if (short()) w.classList.add('thtight'); if (TH && TH.filled && short()) w.classList.add('thtight2');
+}
 function thPhase(ph) {
   if (!TH) return; TH.phase = ph; TH.tries = 0; thMsg(null); const sc = TH.sc, show = sc.stage === 'show';
   $('#thWork').innerHTML = ''; $('#thWork').scrollTop = 0;
@@ -3330,6 +3338,7 @@ function thPhase(ph) {
   else if (ph === 'rebuild') thRebuild();
   else if (ph === 'sort') thSort();
   else if (ph === 'end') thEnd();
+  thRoom();
 }
 /* APPLY: Pip's three answers arrive one by one, as cards; the strawman one brings the giant prop with it */
 function thLines() {
@@ -3361,7 +3370,12 @@ function thSpot() {
   thButtons([]);
   // SHOW (v0.8.0): one demonstrated move, then the player's turn
   if (show) { TH.turn = false; const first = [...document.querySelectorAll('#thB .thtok')].find((b) => toks[+b.dataset.i].bad);
-    setTimeout(() => thDemo([() => { first.classList.add('demohl'); hit(first); }], () => { TH.turn = true; if (TH.found < nBad) thTask('Your turn. Tap the other words ' + thName(sc.a) + ' never said.'); }), SET.reduced ? 100 : 700); }
+    thDemoSoon(() => TH.found < nBad, [() => { first.classList.add('demohl'); hit(first); }], () => { TH.turn = true; if (TH.found < nBad) thTask('Your turn. Tap the other words ' + thName(sc.a) + ' never said.'); }); }
+}
+/* v0.8.12: a demonstration waits a moment before it starts. If the player has moved on by then, or already finished the step,
+   it must not start: it cleared the buttons, and "Next" with them, so the theatre could only be closed */
+function thDemoSoon(left, steps, then) {
+  const at = TH, ph = TH.phase; setTimeout(() => { if (TH && TH === at && TH.phase === ph && left()) thDemo(steps, then); }, SET.reduced ? 100 : 700);
 }
 /* SHOW: the game does each move itself, slowly, highlighting what it touches */
 function thDemo(steps, then) {
@@ -3383,7 +3397,7 @@ function thRebuild() {
       slot.classList.add('ok'); slot.textContent = p.t; slot.disabled = true; slot.setAttribute('aria-label', 'Gap ' + (s + 1) + ': ' + p.t);
       card.remove(); TH.filled++; thSelect(null); SFX.good(); thReact(sc.a, 'nod'); thPuff(); $('#thWork').scrollTop = 0;   // the remaining pieces come back up under the gaps
       if (s < nSlots - 1) TH.bigT = Math.max(0.12, TH.bigT - 0.18);
-      if (TH.filled === nSlots) { thMsg(null); thRebuilt(); } else thMsg(null);
+      if (TH.filled === nSlots) { thMsg(null); thRebuilt(); } else thMsg(null); thRoom();
     } else {
       TH.tries++; card.classList.remove('shakeit'); void card.offsetWidth; card.classList.add('shakeit'); thSelect(null);
       if (p.ok != null) thMsg(false, 'Those are fair words, but they belong in a different gap.' + (TH.tries >= 2 ? ' Read the sentence aloud with it in each gap.' : ''));
@@ -3393,7 +3407,7 @@ function thRebuild() {
   thWire('#thTray .thcard', '#thFrame .thslot', place, guide ? (card) => { const p = card ? R.pieces[+card.dataset.i] : {}; document.querySelectorAll('#thFrame .thslot').forEach((sl) => sl.classList.toggle('glow', p.ok != null && +sl.dataset.s === p.ok && !sl.classList.contains('ok'))); } : null);
   if (show) {   // the first piece is placed for you; the rest are yours, with the gaps labelled
     const step = () => { const i = R.pieces.findIndex((p) => p.ok === 0); const card = document.querySelector('#thTray .thcard[data-i="' + i + '"]'), slot = document.querySelector('#thFrame .thslot[data-s="0"]'); if (card && slot && !slot.classList.contains('ok')) { card.classList.add('demohl'); place(card, slot); } };
-    thButtons([]); setTimeout(() => thDemo([step], () => { if (TH.filled < nSlots) thTask('Your turn. Tap a piece, then the gap it belongs in.'); }), SET.reduced ? 100 : 700);
+    thButtons([]); thDemoSoon(() => TH.filled < nSlots, [step], () => { if (TH.filled < nSlots) thTask('Your turn. Tap a piece, then the gap it belongs in.'); });
   } else thButtons([]);
 }
 function thRebuilt() {
@@ -3423,7 +3437,7 @@ function thSort() {
   };
   thWire('#thTray .thcard', '.thbins .thbin', place, null);
   thButtons([]);
-  if (show) setTimeout(() => thDemo([() => { const l = L[0], c = document.querySelector('#thTray .thcard[data-i="0"]'), b = document.querySelector('.thbin.' + (l.straw ? 'straw' : 'honest')); if (c && b) { c.classList.add('demohl'); place(c, b); } }], () => { if (TH.sorted < L.length) thTask('Your turn. Sort the other line.'); }), SET.reduced ? 100 : 700);
+  if (show) thDemoSoon(() => TH.sorted < L.length, [() => { const l = L[0], c = document.querySelector('#thTray .thcard[data-i="0"]'), b = document.querySelector('.thbin.' + (l.straw ? 'straw' : 'honest')); if (c && b) { c.classList.add('demohl'); place(c, b); } }], () => { if (TH.sorted < L.length) thTask('Your turn. Sort the other line.'); });
 }
 function thEnd() {
   const sc = TH.sc, N = ACADEMY.THEATRE.scenes.length, n = TH.n, a = acState(), first = (a.benches.theatre || 0) <= n;
