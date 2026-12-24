@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.13';
+const VERSION = '0.8.14';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4879,4 +4879,10 @@ window.__LR = {
 };
 
 applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);
+/* v0.8.14: after one visit the game opens without a connection (sw.js keeps a copy of the page and nothing else; saves are not
+   touched). Only on a website or this computer's own test address, never from a file; if the browser refuses, nothing changes. */
+try {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) && window.top === window)
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+} catch (e) { /* offline play is an extra */ }
 })();
