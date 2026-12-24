@@ -134,7 +134,8 @@ with sync_playwright() as pw:
         if which == 'S':
             new_game(r); bg(r)
             open_settings(r); s0 = status(r)
-            fail(r, "k === 'lantern.save.v1'"); bg(r)
+            # from v0.8.13 a save with nothing new to keep is not attempted, so each failure needs something to lose
+            fail(r, "k === 'lantern.save.v1'"); r.js("() => { window.__LR.S.flags.__a = 1; }"); bg(r)
             n1 = srn(r, 'Could not save your progress'); s1 = status(r); ep1 = r.js('() => window.__LR.saveEpisodes()')
             bg(r); bg(r); n1b = srn(r, 'Could not save your progress')
             r.click('.seg button[data-t="l"]'); r.page.wait_for_timeout(200); s_set = status(r)    # a successful Settings write is not recovery
@@ -146,7 +147,7 @@ with sync_playwright() as pw:
             r.click('#toTitle'); r.page.wait_for_timeout(500); at_title = r.js('() => window.__LR.screen') == 'title'
             stored = r.js("() => JSON.parse(localStorage.getItem('lantern.save.v1'))")
             r.click('#continueBtn'); r.page.wait_for_timeout(600)
-            fail(r, "k === 'lantern.save.v1'"); bg(r); n4 = srn(r, 'Could not save your progress'); heal(r); bg(r)       # a new failure after recovery is a new episode
+            fail(r, "k === 'lantern.save.v1'"); r.js("() => { window.__LR.S.flags.__d = 1; }"); bg(r); n4 = srn(r, 'Could not save your progress'); heal(r); bg(r)       # a new failure after recovery is a new episode
             # circular state: serialization failure
             r.js("() => { const S = window.__LR.S; S.__loop = S; }"); bg(r); n5 = srn(r, 'Could not save your progress'); epc = r.js('() => window.__LR.saveEpisodes()')
             r.js("() => { delete window.__LR.S.__loop; }"); bg(r); epc2 = r.js('() => window.__LR.saveEpisodes()')
