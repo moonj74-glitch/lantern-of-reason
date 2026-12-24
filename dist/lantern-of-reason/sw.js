@@ -2,7 +2,7 @@
    3 seconds, the copy kept from the last visit is used. Only the game's own page is kept. Saves live in the page's own storage
    and are never read or changed here. Other games on the same website share this browser's cache list, so only names that
    start with this game's own prefix are ever removed. */
-const PREFIX = 'lantern-of-reason-', CACHE = PREFIX + 'fd07013c7b9b', PAGE = './';
+const PREFIX = 'lantern-of-reason-', CACHE = PREFIX + '8d5defc0f9aa', PAGE = './';
 const keep = (res) => { const copy = res.clone(); return caches.open(CACHE).then((c) => c.put(PAGE, copy)).catch(() => {}); };
 const usable = (res) => res && res.ok && !res.redirected && /text\/html/.test(res.headers.get('content-type') || '');
 self.addEventListener('install', (e) => {
