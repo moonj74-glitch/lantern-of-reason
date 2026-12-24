@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.12';
+const VERSION = '0.8.13';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,6 +112,11 @@ function savePrimary(slot, ok, ctx, explicit) {
   if (warn) toast('Could not save ' + (slot === 'replay' ? 'replay progress' : slot === 'academy' ? 'your Academy progress' : 'your progress') + '. Keep this page open and try again.', 'bad');
   return false;
 }
+/* v0.8.13: the time counters (tm) alone are not progress. A window nobody plays in used to save them when it was closed or
+   hidden, and the window in use then found a changed save and stopped saving. This is a game's text without them. */
+function workOf(s) { return JSON.stringify(Object.assign({}, s, { tm: 0 })); }
+function ownWork() { if (OWN.work === undefined) { try { OWN.work = OWN.raw ? workOf(JSON.parse(OWN.raw)) : null; } catch (e) { OWN.work = null; } } return OWN.work; }
+function outNow() { if (D && D.ck) { try { const o = JSON.parse(D.ck.json); o.resume = D.ck.node; if (S.tm) o.tm = S.tm; return o; } catch (e) { return null; } } return S; }
 function save(explicit = false) {
   if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
   const slot = S.academy ? 'academy' : S.replay ? 'replay' : 'camp', key = S.academy ? AKEY : S.replay ? RKEY : GKEY, ctx = saveCtx();
@@ -121,6 +126,7 @@ function save(explicit = false) {
     if (explicit || !cur || !cur.conflict) toast(SAVE_CONFLICT, 'bad');
     refreshSaveStatus(); return false;
   }
+  if (!explicit && OWN.s === S && OWN.key === key && !SAVEFAIL[slot]) { const o = outNow(); if (o && ownWork() === workOf(o)) return true; }   // nothing new to keep
   let out = S;
   if (D && D.ck) {
     // prepare from the active checkpoint before touching storage; a malformed checkpoint must not fall back to the later live state

@@ -66,6 +66,15 @@ with sync_playwright() as pw:
         # the stale tab, reloaded, continues the newest game and can save again
         r.load(); r.page.locator('#continueBtn').click(); r.page.wait_for_timeout(900)
         checks.append(('the stale tab, once reloaded, continues the newest game and saves normally', r.js(POS) == p2 and r.js("() => window.__LR.saveNow ? window.__LR.saveNow() : null") is True))
+        # v0.8.13: a window nobody plays in is hidden, then closed: it must write nothing, and the window in use goes on saving
+        r.page.wait_for_timeout(2500); idle = r.ctx.new_page(); idle.goto(URL); idle.wait_for_timeout(400); idle.locator('#continueBtn').click(); idle.wait_for_timeout(6000)
+        at = raw(r.page, GKEY); hide(idle); same = raw(r.page, GKEY) == at; idle.close(run_before_unload=True); r.page.wait_for_timeout(500)
+        checks.append(('an unused window, hidden and then closed, writes nothing', same and raw(r.page, GKEY) == at))
+        q0 = r.js(POS)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            if r.js("(a) => window.__LR.walkTile(a[0], a[1])", [q0[0] + dx, q0[1] + dy]): break
+        r.page.wait_for_timeout(1500); hide(r.page)
+        checks.append(('the window in use then still saves', r.js(POS) != q0 and stored(r.page, GKEY)[:3] == r.js(POS)))
         checks.append(('no page errors', not r.errors and not berr))
         ok = report(r, checks)
     finally:
