@@ -5,10 +5,10 @@ const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,'src
 const store=new Map();let failAt=0,writes=0,checks=0,blob,downloads=0;const toasts=[];
 // injectable faults (v0.7.4): setFault(key,value) -> true throws; removeFault(key) -> true throws; readFault(key,value) -> replacement read
 const F={set:null,remove:null,read:null};
-const noop=()=>{},node={classList:{add:noop,remove:noop,toggle:noop},style:{},dataset:{},setAttribute:noop,addEventListener:noop,getContext:()=>({}),getBoundingClientRect:()=>({width:640,height:480}),querySelector:()=>node,querySelectorAll:()=>[],appendChild:noop,focus:noop};
+const noop=()=>{},pen=new Proxy(()=>pen,{get:(o,k)=>k===Symbol.toPrimitive?()=>0:pen,set:()=>true}),node={classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},style:{},dataset:{},setAttribute:noop,addEventListener:noop,getContext:()=>pen,getBoundingClientRect:()=>({width:640,height:480}),querySelector:()=>node,querySelectorAll:()=>[],appendChild:noop,focus:noop};
 const storage={getItem:k=>{const v=store.has(k)?store.get(k):null;return F.read?F.read(k,v):v;},setItem:(k,v)=>{v=String(v);if(++writes===failAt||F.set&&F.set(k,v))throw Error('quota');store.set(k,v);},removeItem:k=>{if(F.remove&&F.remove(k))throw Error('blocked');store.delete(k);}};
-const env=()=>({console,Blob,Date,Math,performance:{now:()=>0},navigator:{},matchMedia:()=>({matches:false,addEventListener:noop}),
- document:{querySelector:()=>node,querySelectorAll:()=>[],addEventListener:noop,documentElement:node,body:node,createElement:()=>({click(){downloads++;},remove:noop,getContext:()=>({})})},
+const env=()=>({console,Blob,Path2D:function(){return pen;},Date,Math,performance:{now:()=>0},navigator:{},matchMedia:()=>({matches:false,addEventListener:noop}),
+ document:{querySelector:()=>node,querySelectorAll:()=>[],addEventListener:noop,documentElement:node,body:node,createElement:()=>({click(){downloads++;},remove:noop,getContext:()=>pen})},
  localStorage:storage,
  URL:{createObjectURL:b=>{blob=b;return'blob:test';},revokeObjectURL:noop},setTimeout:()=>1,clearTimeout:noop,setInterval:()=>1,clearInterval:noop,requestAnimationFrame:noop,addEventListener:noop,confirm:()=>true});
 const data=['content.js',...fs.readdirSync(path.join(root,'src')).filter(n=>/^mission\d+\.js$/.test(n)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0]),'academy.js'].map(read).join('\n');
@@ -16,7 +16,7 @@ let engine=read('engine.js');assert(engine.includes('applySettings(); resize(); 
 engine=engine.replace('applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);',`
 globalThis.api={validateBackup,backupSnapshot,downloadBackup,restoreBackup,recoverInterruptedRestore,chooseBackup,newState,newTm,snapTake,save,openJournal,journalWindow,JOURNAL_PAGE_SIZE,fillName,speakerName,
 get S(){return S},set S(v){S=v},keys:{GKEY,BKEY,RKEY,NKEY,SKEY,RESTORE_KEY,AKEY},MAPS,NOTES,CLUES,NODES,ENDING_TITLES,MODS,
-ACADEMY,acNew,loadAcademy,academyOk,restorePlan,applySettings,get restoreBlocked(){return restoreBlocked},get D(){return D},T};
+pick,setD:v=>{D=v},ACADEMY,acNew,loadAcademy,academyOk,restorePlan,applySettings,get restoreBlocked(){return restoreBlocked},get D(){return D},T};
 enterWorld=()=>{};showTitle=()=>{};toast=(t)=>{globalThis.toasts.push(t)};closeModal=()=>{};dropDialog=()=>{D=null};
 `);
 // boot(): a page load. The real engine runs from the top, including its startup recovery of an interrupted restore.
@@ -122,6 +122,18 @@ async function main(){
  a.S=clone(full.campaign);
  const html=fs.readFileSync(path.join(root,'dist/lantern-of-reason/index.html'),'utf8');for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);checks++;
  assert.equal(html,read('index.html').replace('/*CSS*/',()=>read('style.css')).replace('/*JS*/',()=>data+'\n'+read('engine.js')),'bundle exactly matches source');checks++;
+ // Trade-off choices (Mission 1 rebuild, Mission 2 recommendation) record tone 'trade' through the real pick():
+ // the campaign must still back up and restore after one is made. (Claude Duet, ff72b22; brought to this line in v0.8.11)
+ for(const [nodeId,mission] of [['rebuild',1],['m2.c.rec',2]]){
+   a.S=clone(full.starts.snaps[mission]);delete a.S.resume;const n=a.NODES[nodeId],c=n.ch.find(x=>x.why&&x.why.tone==='trade');assert(c,nodeId+' has a trade-off choice');
+   a.setD({id:nodeId,node:Object.assign({},n,{key:false})}); // key:false skips the verdict card (DOM only); stats and refl are recorded first either way
+   try{a.pick(c);}finally{a.setD(null);}
+   assert.equal(a.S.stats.trade,1);assert.equal(a.S.refl[a.S.refl.length-1].tone,'trade');
+   const b=a.backupSnapshot();assert.deepEqual(clone(a.validateBackup(clone(b))),clone(b));assert.equal(b.campaign.stats.trade,1);checks++;
+ }
+ a.S=clone(full.campaign);
+ for(const bad of [-1,1.5,'1'])assert.throws(()=>{const b=clone(full);b.campaign.stats.trade=bad;a.validateBackup(b);});
+ assert.throws(()=>{const b=clone(full);b.campaign.refl[0].tone='other';a.validateBackup(b);});checks++;
  await academyBackups(full);
  console.log(JSON.stringify({status:'PASS',checks,missions:8,scope:'Typed backups (formats 1 and 2, Lantern Academy included), exact progress round trips, malformed input and interrupted/quota restore in Node VM; no browser/device tests'}));
 }
@@ -157,7 +169,7 @@ async function academyBackups(full){
  let b=a.backupSnapshot();ok(b.format===2&&b.campaign===null&&b.replay===null&&b.starts===null,'Academy-only backup is format 2 with no campaign');
  assert.deepEqual(clone(b.academy),onlyStored);checks++;
  const dl0=downloads,before=snapshotOf();a.downloadBackup();ok(downloads===dl0+1,'Academy-only download is made');
- const fileA=JSON.parse(await blob.text());assert.deepEqual(fileA.academy,onlyStored);assert.deepEqual(store,before,'download changes no storage');checks++;
+ const fileA=JSON.parse(await blob.text());assert.deepEqual(fileA.academy,onlyStored);assert(JSON.parse(store.get('lantern.backupnote.v1')).lastBackupAt>0,'the date of the last backup is noted');store.delete('lantern.backupnote.v1');assert.deepEqual(store,before,'download changes no other storage');checks++;
  assert.deepEqual(clone(a.S),onlyStored,'download changes no live state');checks++;
  // the stored Academy is exported when another slot (a campaign) is the active game
  a.S=clone(full.campaign);b=a.backupSnapshot();assert.deepEqual(clone(b.academy),onlyStored);assert.deepEqual(clone(b.campaign),clone(full.campaign));checks++;

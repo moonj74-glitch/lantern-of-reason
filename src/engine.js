@@ -2,10 +2,10 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.8';
+const VERSION = '0.8.11';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
 
 /* ---------------- storage ---------------- */
@@ -15,18 +15,47 @@ const RKEY = 'lantern.replay.v1', NKEY = 'lantern.starts.v1', PRKEY = 'lantern.p
 const RESTORE_KEY='lantern.restore.recovery.v1';
 /* v0.7.0: Lantern Academy keeps its own slot. Nothing in the Academy ever writes the campaign, its backup, its snapshots or a replay. */
 const AKEY = 'lantern.academy.v1';
+/* v0.8.8: when this device last downloaded a backup and last showed the reminder. Not part of a backup, a restore or a new game. */
+const BNKEY = 'lantern.backupnote.v1';
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ignore */ }
 /* the stored slots a backup restore replaces, in order (recovery runs at startup, so these are defined first); a format 1 file (before v0.7.4) never touches the Academy slot */
 const CAMPAIGN_KEYS = [GKEY, BKEY, RKEY, NKEY];   // what starting a new campaign replaces (v0.8.8, with the same rollback record)
 const RESTORE_KEYS = CAMPAIGN_KEYS.concat([SKEY]), RESTORE_KEYS_ACADEMY = RESTORE_KEYS.concat([AKEY]);
-let restoreBlocked=false;
-try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; }
+let restoreBlocked=false, restoreRecordBad=false;
+try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; restoreRecordBad = e instanceof SyntaxError || (e && e.message === 'Invalid restore recovery record'); }
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function lsSet(k, v) { if (restoreBlocked) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
 
 let reducedPref = false;
 try { reducedPref = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* ignore */ }
-const SET = Object.assign({ text: 'm', instant: false, reduced: reducedPref, left: false, sound: 0.5, music: 0.5 }, lsGet(SKEY) || {});
+const SET = Object.assign({ text: 'm', instant: reducedPref, reduced: reducedPref, left: false, sound: 0.5, music: 0.5 }, lsGet(SKEY) || {});
+/* v0.8.10: when the system's reduced-motion setting changes while the game is open, Reduced motion and Instant text follow
+   it, unless the player set that box in Settings. Those choices are kept in their own key, so the settings record and save
+   backups keep their exact shape. A box that already differs from the old system setting counts as the player's choice. */
+const MCKEY = 'lantern.motionchoice.v1';
+function markMotionChoice(k) { const mc = lsGet(MCKEY) || {}; mc[k] = true; lsSet(MCKEY, mc); }
+function watchReducedMotion() {
+  let mq = null; try { mq = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { return; }
+  if (!mq) return;
+  let was = reducedPref;
+  const follow = () => {
+    const now = !!mq.matches; if (now === was) return;
+    const mc = lsGet(MCKEY) || {}; let changed = false, marked = false;
+    ['reduced', 'instant'].forEach((k) => {
+      if (mc[k]) return;
+      if (SET[k] === was) { SET[k] = now; changed = true; } else { mc[k] = true; marked = true; }   // differed: the player's choice, kept from now on
+    });
+    was = now;
+    if (marked) lsSet(MCKEY, mc);
+    if (!changed) return;
+    applySettings();
+    const r = document.getElementById('setReduced'), i = document.getElementById('setInstant');
+    if (r) r.checked = !!SET.reduced; if (i) i.checked = !!SET.instant;
+  };
+  try { if (mq.addEventListener) mq.addEventListener('change', follow); else if (mq.addListener) mq.addListener(follow); } catch (e) { /* ignore */ }
+}
+watchReducedMotion();
 function applySettings() {
   document.documentElement.dataset.text = SET.text;
   document.body.classList.toggle('left', !!SET.left);
@@ -134,13 +163,30 @@ function savedButUnusable() {
   const raw = (k) => { try { return localStorage.getItem(k) !== null; } catch (e) { return false; } };
   return (raw(GKEY) || raw(BKEY)) && !loadSave();
 }
+/* v0.8.8: a later build may rename or remove a checkpoint or a map. Repair such a save instead of rejecting it: an unknown
+   checkpoint is dropped, and an unknown map puts the player at the start of their mission's area. Returns true if it changed. */
+function repairSave(s) {
+  if (!isObj(s)) return false;
+  let fixed = false;
+  if (s.resume != null && !(typeof s.resume === 'string' && Object.prototype.hasOwnProperty.call(NODES, s.resume))) { delete s.resume; fixed = true; }
+  if (typeof s.map !== 'string' || !Object.prototype.hasOwnProperty.call(MAPS, s.map)) {
+    const n = s.mission == null ? 1 : s.mission, M = Number.isInteger(n) && n >= 2 ? MODS[n] : null;
+    let st = null;
+    if (M && M.start) st = { map: M.map, x: M.start.x * T + 16, y: M.start.y * T + 26, dir: M.start.dir || 'u' };
+    else if (n === 1) { const b = newState(); st = { map: b.map, x: b.x, y: b.y, dir: b.dir }; }
+    if (st) { Object.assign(s, st); fixed = true; }
+  }
+  return fixed;
+}
+const REPAIRED = new WeakSet();
+function repaired(s) { if (repairSave(s)) REPAIRED.add(s); return s; }
 function loadSave() {
   if(restoreBlocked)return null;
-  const a = lsGet(GKEY); if (saveOk(a) && !a.replay) return a;
-  const b = lsGet(BKEY); if (saveOk(b) && !b.replay) return b;
+  const a = repaired(lsGet(GKEY)); if (saveOk(a) && !a.replay) return a;
+  const b = repaired(lsGet(BKEY)); if (saveOk(b) && !b.replay) return b;
   return null;
 }
-function loadReplay() { if(restoreBlocked)return null;const r = lsGet(RKEY); return saveOk(r) && r.replay ? r : null; }
+function loadReplay() { if(restoreBlocked)return null;const r = repaired(lsGet(RKEY)); return saveOk(r) && r.replay ? r : null; }
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
 function snapTake() {
@@ -154,7 +200,9 @@ function snapTake() {
 
 /* Portable backups: explicit typed validation before any stored progress changes. */
 const BACKUP_LIMIT = 16000000;
+let backupRepaired = false;
 function validateBackup(value) {
+  backupRepaired = false;
   const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
   const bad = () => { throw new Error('Invalid Lantern backup'); };
   const num = (lo=0,hi=1e12) => v => { if(typeof v!=='number'||!Number.isFinite(v)||v<lo||v>hi)bad();return v; };
@@ -179,12 +227,14 @@ function validateBackup(value) {
   const stateSpec = () => ({v:choice([1]),name:text(100),map:known(MAPS),x:num(),y:num(),dir:choice(['u','d','l','r']),
       flags,clues:dict(known(CLUES),bool),clueOrder:array(known(CLUES)),notes:dict(known(NOTES),array(text(),1000)),noteOrder:array(known(NOTES)),picked,
       trust:num(0,10),crowd:num(0,100),hcrowd:num(0,100),bond:num(-3,5),scene:nullable(choice(['hearing','harbor','court'])),hearing:bool,done:bool,
-      stats:rec({good:integer(0,1e9),ok:integer(0,1e9),bad:integer(0,1e9)},['good','ok','bad']),started:num(0,1e14),tm:timing,seed:integer(0,1e9),
+      stats:rec({good:integer(0,1e9),ok:integer(0,1e9),bad:integer(0,1e9),trade:integer(0,1e9)},['good','ok','bad']),started:num(0,1e14),tm:timing,seed:integer(0,1e9),
       ledger:dict(id,bool),tried:dict(known(NODES),array(known(CLUES),1000)),mission:integer(1,8),history,purse:integer(0,1e9),
       noteMis:dict(known(NOTES),integer(1,8)),replay:integer(1,8),resume:known(NODES),ending:nullable(id),wb:dict(id,integer(0,100)),lg:dict(id,bool),lgTry:dict(id,integer(0,1e9)),
-      refl:array(rec({p:text(),c:text(),tone:choice(['good','ok','bad']),t:text()},['p','c','tone','t']),20000),reflNew:bool});
+      refl:array(rec({p:text(),c:text(),tone:choice(['good','ok','bad','trade']),t:text()},['p','c','tone','t']),20000),reflNew:bool});
   const STATE_REQUIRED=['v','name','map','x','y','dir','flags','clues','clueOrder','notes','noteOrder','picked','trust','crowd','hcrowd','bond','scene','hearing','done','stats','started','tm','seed','ledger','tried','mission','history','purse'];
   function state(v) {
+    // v0.8.8: a checkpoint removed by a later build is dropped on a copy (never on the file's own data); an unknown map is still refused
+    if(isObj(v)&&v.resume!=null&&!(typeof v.resume==='string'&&own(NODES,v.resume))){v=Object.assign({},v);delete v.resume;backupRepaired=true;}
     const spec=stateSpec();
     const out=object(v,spec,STATE_REQUIRED);
     const map=MAPS[out.map];if(out.x>=map.W*T||out.y>=map.H*T)bad();
@@ -264,6 +314,9 @@ function backupSnapshot() {
   const previous=lsGet(BKEY),replay=current&&current.replay&&!current.academy?current:loadReplay();
   const academy=current&&current.academy?current:storedAcademy();
   const bundle=JSON.parse(JSON.stringify({app:'lantern-of-reason',format:2,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET,academy}));
+  // Older saves' timing records predate these counters; the game reads a missing one as 0, so the backup writes 0. Storage is not changed.
+  const fillTm=s=>{if(!isObj(s))return;for(const t of [s.tm].concat(isObj(s.history)?Object.values(s.history).map(h=>h&&h.tm):[]))if(isObj(t))for(const k of ['shown','missed','ledgerMiss'])if(!Object.prototype.hasOwnProperty.call(t,k))t[k]=0;};
+  [bundle.campaign,bundle.previous,bundle.replay,bundle.academy].concat(bundle.starts&&isObj(bundle.starts.snaps)?Object.values(bundle.starts.snaps):[]).forEach(fillTm);
   try { return validateBackup(bundle); }
   catch(e) {
     // name the Academy when it is the part that can't be backed up
@@ -277,6 +330,7 @@ function downloadBackup() {
     if(blob.size>BACKUP_LIMIT)throw new Error('Too large');
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Lantern-of-Reason-save-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    { const bn = lsGet(BNKEY) || {}; bn.lastBackupAt = Date.now(); lsSet(BNKEY, bn); }
     toast('Backup download requested. Keep the file outside the browser.');
   } catch(e) {
     toast(e.code==='academy'?'Your Academy progress on this device could not be read, so no backup file was made. Nothing has changed.':
@@ -301,9 +355,10 @@ function replaceStoredSlots(rows, expected) {
   return true;
 }
 function restoreBackup(bundle) {
-  const b = validateBackup(bundle);
+  const b = validateBackup(bundle), fixed = backupRepaired;
   replaceStoredSlots(restoreEntries(b).map(([k, v]) => [k, v === null ? null : JSON.stringify(v)]));
   clearTimeout(saveTimer);dropDialog();S=null;Object.assign(SET,b.settings);applySettings();modalOnClose=null;closeModal();showTitle();
+  if (fixed) toast('Part of this backup pointed at a checkpoint that has changed. You will resume in the same area, without that checkpoint.', 'note');
 }
 /* A rollback record lists [key, old value or null] for exactly the slots replaced: the four of a new campaign (v0.8.8), the
    five of a format 1 restore (also every record written before v0.7.4), or those five and the Academy slot. Anything else is refused and kept. */
@@ -775,7 +830,7 @@ NODES['dock.idle'] = { sp: 'narr', t: 'The dockhand shrugs. "Gorran does the tal
 let srQ = [], srT = 0;
 function announce(t) {
   if (!t) return; srQ.push(String(t)); clearTimeout(srT);
-  srT = setTimeout(() => { const el = $('#sr'); if (!el) return; const line = srQ.join(' '); srQ = []; (window.__LR_sr = window.__LR_sr || []).push(line); el.textContent = ''; setTimeout(() => { el.textContent = line; }, 40); }, 150);
+  srT = setTimeout(() => { const el = $('#sr'); if (!el) return; const line = srQ.join(' '); srQ = []; { const sl = window.__LR_sr = window.__LR_sr || []; sl.push(line); if (sl.length > 300) sl.shift(); } el.textContent = ''; setTimeout(() => { el.textContent = line; }, 40); }, 150);
 }
 
 /* ---------------- toast & hud ---------------- */
@@ -794,9 +849,11 @@ function updateHud() {
   lamps.innerHTML = h; lamps.setAttribute('aria-label', 'Trust: ' + S.trust + ' of 10');
   const rt = $('#rtag'); if (rt) { rt.hidden = !S.replay; rt.textContent = S.replay ? 'Replay \u00b7 Mission ' + S.replay : ''; }
   const ht = $('#hintTag'); if (ht) { ht.hidden = !hintMark || S.hearing; ht.textContent = hintMark ? 'Oren pointed: ' + hintMark.name : ''; }
+  { const hb = $('#hereBtn'); if (hb) hb.hidden = !!S.hearing; }
   { const tr = document.querySelector('#hud .trust'); if (tr) tr.hidden = !!S.academy; const mb = $('#mapBtn'); if (mb) mb.hidden = !S.academy; $('#journalBtn').textContent = S.academy ? 'Album' : 'Journal'; }
   const ph = dayPhase();
   $('#place').textContent = S.hearing ? (MIS() >= 2 ? MOD().court.label : 'The hearing, at dusk') : MAPS[S.map].name + (daylit() ? ' \u00b7 ' + PHASES[ph] : '');
+  cv.setAttribute('aria-label', $('#place').textContent);
   const pu = $('#purse'); if (pu) { pu.hidden = !(MIS() >= 2 && MOD().purse); pu.textContent = (S.purse || 0) + (S.purse === 1 ? ' crown' : ' crowns'); }
   $('#journalBtn').classList.toggle('badge', !!S.reflNew);
   if (lastPhase == null || S.hearing || S.done) lastPhase = ph;
@@ -860,7 +917,7 @@ function fillName(t) { return String(t).replace(/\{name\}/g, () => S.name); }
 function startDialog(id, onEnd) {
   if (!NODES[id]) { console.warn('missing node', id); return; }
   if (id === 'oren.hint' && S && S.tm) S.tm.hints++;
-  stopMove();
+  stopMove(); nearSaid = null;   // v0.8.10: say what is in reach again after the conversation
   D = { onEnd: onEnd || null };
   document.body.classList.add('talking');
   $('#dlg').classList.add('open');
@@ -872,7 +929,7 @@ function showNode(id) {
   const n = NODES[id];
   if (!n) { console.warn('missing node', id); return endDialog(); }
   if (!D.ck || n.ckpt) { const live = Object.assign({}, S); delete live.resume; D.ck = { node: id, json: JSON.stringify(live) }; }
-  D.id = id; D.node = n; D.lantern = false; D.locked = false; (window.__LR_log = window.__LR_log || []).push(id);
+  D.id = id; D.node = n; D.lantern = false; D.locked = false; { const lg = (window.__LR_log = window.__LR_log || []); lg.push(id); if (lg.length > 300) lg.shift(); }
   const text = fillName(resolve(n.t));
   if (n.fx) n.fx();
   // A long line is shown in pages so it fits a phone screen. Only plain lines: a line with choices or a lantern
@@ -923,15 +980,22 @@ function typeText(text) {
   typeTimer = setInterval(step, 22);
 }
 function finishTyping() { if (D && D.typing) { clearInterval(typeTimer); D.typing = false; $('#dlgText').innerHTML = renderText(D.full); afterTyped(); } }
+/* v0.8.9: a lantern word is marked only as a whole word or phrase, never inside a longer word ("safe" in "unsafe").
+   No lookbehind: Safari before 16.4 can't parse it. The character before the word is captured and put back. */
+const LW_EDGE = 'A-Za-z0-9\u00C0-\u024F';
+/* v0.8.10: words are marked on the raw text with two control characters, then the text is escaped and the marks put in,
+   so a word can never match inside an escaped character or inside a mark tag. */
 function renderText(text) {
-  let h = esc(text);
+  let raw = String(text);
   if (D && D.lantern && D.node.lantern) {
+    raw = raw.replace(/[\u0001\u0002]/g, '');
     for (const w of D.node.lantern.words) {
-      const re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
-      h = h.replace(re, '<mark class="lw">$1</mark>');
+      const re = new RegExp('(^|[^' + LW_EDGE + '])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![' + LW_EDGE + '])', 'gi');
+      raw = raw.replace(re, '$1\u0001$2\u0002');
     }
+    return esc(raw).replace(/\u0001/g, '<mark class="lw">').replace(/\u0002/g, '</mark>');
   }
-  return h;
+  return esc(raw);
 }
 function afterTyped() {
   const n = D.node;
@@ -1107,14 +1171,54 @@ function checkTriggers() {
 
 /* ---------------- modals ---------------- */
 function modalOpen() { return $('#modal').classList.contains('open'); }
+/* v0.8.8: screen readers (VoiceOver on iPhone included) are moved into every panel, kept there, and returned where they were */
+let modalLastFocus = null;
+function modalHideBackground(on) {
+  document.querySelectorAll('#app > *').forEach((el) => {
+    if (el.id === 'modal' || el.id === 'sr' || el.id === 'toast') return;
+    if (on) { if (!el.hasAttribute('aria-hidden')) { el.setAttribute('aria-hidden', 'true'); el.dataset.mh = '1'; } }
+    else if (el.dataset.mh) { el.removeAttribute('aria-hidden'); delete el.dataset.mh; }
+  });
+}
 function openModal(html, cls) {
   stopMove();
-  const m = $('#modal'); m.className = 'open ' + (cls || '');
+  const m = $('#modal');
+  if (!m.classList.contains('open')) { modalLastFocus = document.activeElement; modalHideBackground(true); }
+  m.className = 'open ' + (cls || '');
   $('#modalBody').innerHTML = html; m.scrollTop = 0; $('#modalBody').scrollTop = 0;
-  const h2 = $('#modalBody h2'); m.setAttribute('aria-label', h2 ? h2.textContent : 'Panel');
-  const c = $('#modalClose'); if (!isTouch) c.focus({ preventScroll: true });
+  modalNameAndFocus();
 }
-function closeModal() { $('#modal').className = ''; $('#modalBody').innerHTML = ''; if (modalOnClose) { const c = modalOnClose; modalOnClose = null; c(); } checkTriggers(); }
+function modalNameAndFocus() {
+  const m = $('#modal'), h2 = $('#modalBody h2'); m.setAttribute('aria-label', h2 ? h2.textContent : 'Panel');
+  const target = h2 || $('#modalClose'); if (h2) h2.setAttribute('tabindex', '-1');
+  try { target.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+}
+/* v0.8.10: swap an open panel's contents in place (a lock or door solved). The dialog's name follows the new heading,
+   and focus moves to it, because the button that was pressed is gone. */
+function modalSwap(html) {
+  $('#modalBody').innerHTML = html; $('#modal').scrollTop = 0; $('#modalBody').scrollTop = 0;
+  modalNameAndFocus();
+}
+function closeModal() {
+  $('#modal').className = ''; $('#modalBody').innerHTML = ''; if (modalOnClose) { const c = modalOnClose; modalOnClose = null; c(); }
+  nearSaid = null;   // v0.8.10: say what is in reach again after a panel
+  if (!modalOpen()) {
+    modalHideBackground(false);
+    const back = modalLastFocus; modalLastFocus = null;
+    if (back && back !== document.body && document.contains(back) && back.getClientRects().length) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  checkTriggers();
+}
+/* Tab and Shift+Tab wrap inside an open panel */
+function modalTrapTab(e) {
+  if (e.key !== 'Tab' || !modalOpen()) return;
+  const all = Array.prototype.filter.call($('#modal').querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+    (el) => !el.disabled && el.getClientRects().length);
+  if (!all.length) return;
+  const first = all[0], last = all[all.length - 1], at = document.activeElement;
+  if (e.shiftKey && (at === first || !$('#modal').contains(at))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (at === last || !$('#modal').contains(at))) { e.preventDefault(); first.focus(); }
+}
 let modalOnClose = null;
 
 /* journal */
@@ -1226,12 +1330,12 @@ function openSettings() {
     (S && S.academy ? '<p class="sub small">You are in Lantern Academy. Its progress is saved separately from your story campaign, and is included in save backups.</p>' : '') +
     (S && S.replay ? '<p class="sub small">You are replaying Mission ' + S.replay + '. It is saved separately from your campaign.</p>' : '') +
     '<p class="sub small">Progress saves automatically on this device.</p><p class="sub small" id="saveStatus">' + esc(saveStatusText()) + '</p>' +
-    '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay, Lantern Academy progress and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p>' +
+    '<h3>Save backup</h3><p class="sub small">Download your campaign, notebook, mission checkpoints, replay, Lantern Academy progress and settings before clearing browser data. Keep the file in Downloads or another safe folder. Restore is also available here from the title screen.</p><p class="sub small">On iPhone and iPad, Safari can erase progress if you don’t open the game for a week. Download a backup, or add the game to your Home Screen.</p>' +
     '<button id="downloadBackup" class="btn">Download save backup</button><label class="row"><span>Restore a downloaded backup</span><input id="backupFile" type="file" accept=".json,application/json"></label>';
   openModal(h, 'settings');
   document.querySelectorAll('#modalBody .seg button').forEach((b) => b.onclick = () => { SET.text = b.dataset.t; applySettings(); openSettings(); });
-  $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; applySettings(); };
-  $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; applySettings(); };
+  $('#setInstant').onchange = (e) => { SET.instant = e.target.checked; markMotionChoice('instant'); applySettings(); };
+  $('#setReduced').onchange = (e) => { SET.reduced = e.target.checked; markMotionChoice('reduced'); applySettings(); };
   $('#setLeft').onchange = (e) => { SET.left = e.target.checked; applySettings(); };
   $('#setSound').oninput = (e) => { SET.sound = +e.target.value; applySettings(); };
   $('#setMusic').oninput = (e) => { SET.music = +e.target.value; applySettings(); ac(); musicTick(); };
@@ -1265,7 +1369,7 @@ function openValves() {
       SFX.door(); G.set('stationOpen');
       G.note('onlyif', 'The waterworks lock: "West only if North" meant West could never be open without North. North and West open, East shut.');
       modalOnClose = () => { G.enterStation(); };
-      $('#modalBody').innerHTML = '<h2>The lock turns</h2><p>North and West open, East shut. Every rule holds. Somewhere inside, a bolt slides back.</p><p class="sub">"West only if North" runs one way: West needs North. North doesn’t need West.</p><button class="btn primary" id="goIn">Go inside</button>';
+      modalSwap('<h2>The lock turns</h2><p>North and West open, East shut. Every rule holds. Somewhere inside, a bolt slides back.</p><p class="sub">"West only if North" runs one way: West needs North. North doesn’t need West.</p><button class="btn primary" id="goIn">Go inside</button>');
       $('#goIn').onclick = closeModal;
     };
   };
@@ -1360,7 +1464,7 @@ function openSyllogism() {
       if (!o.ok) { SFX.wrong(); render(o.why, 'bad'); return; }
       SFX.door(); G.set('doorOpen'); G.note('syllogism', 'The burned archive door: some people in the Archive held keys, all keyholders were masters, so some people in the Archive were masters. Nothing more follows.');
       modalOnClose = () => startDialog('door.solved');
-      $('#modalBody').innerHTML = '<h2>The door gives way</h2><p>' + esc(o.why) + '</p><button class="btn primary" id="goIn">Look inside</button>';
+      modalSwap('<h2>The door gives way</h2><p>' + esc(o.why) + '</p><button class="btn primary" id="goIn">Look inside</button>');
       $('#goIn').onclick = closeModal;
     });
   };
@@ -1425,7 +1529,7 @@ function arriveAt(e) {
 }
 
 function update(dt) {
-  if (busy()) { moving = false; return; }
+  if (busy()) { moving = false; wasMoving = false; return; }
   let [dx, dy] = inputDir();
   if (dx || dy) { path = null; pathTarget = null; }
   else if (path) {
@@ -1434,7 +1538,8 @@ function update(dt) {
     else { dx = vx / d; dy = vy / d; }
   }
   moving = !!(dx || dy);
-  if (!moving) return;
+  if (!moving) { if (wasMoving) sayNear(); wasMoving = false; return; }
+  wasMoving = true;
   const len = Math.hypot(dx, dy) || 1; const sp = 125 * dt;
   const mx = dx / len * sp, my = dy / len * sp;
   if (Math.abs(dx) > Math.abs(dy)) S.dir = dx > 0 ? 'r' : 'l'; else S.dir = dy > 0 ? 'd' : 'u';
@@ -1485,6 +1590,39 @@ function nearestTarget() {
     const d = Math.hypot(oren.x - S.x, oren.y - S.y); if (d < 40) best = { id: 'oren', name: 'Oren', oren: true };
   }
   return best;
+}
+function targetLabel(tg) { return (tg.kind === 'npc' || tg.oren ? 'Talk: ' : tg.enter ? 'Enter: ' : 'Look: ') + tg.name; }
+/* v0.8.9: when the player stops walking, screen readers hear what is in reach (the words of the on-screen prompt), once per thing */
+let wasMoving = false, nearSaid = null;
+function sayNear() { const tg = nearestTarget(); const id = tg ? S.map + ':' + tg.id : null; if (id && id !== nearSaid) announce(targetLabel(tg) + '.'); nearSaid = id; }
+/* v0.8.9: who and what can be reached on this map, nearest first, for screen-reader and keyboard players. It lists only what
+   the map already shows: nothing the lantern hasn't found. Choosing one walks there, as tapping it on the map does. */
+function hereList() {
+  if (!S || S.hearing) return [];
+  const out = [];
+  for (const e of allEnts()) {
+    if (e.map !== S.map || e.nointer || !e.name || !e.act || !entExists(e)) continue;
+    if (e.hidden && revealed(e) < 0.5) continue;
+    const [ex, ey] = entPos(e); out.push([Math.hypot(ex * T + 16 - S.x, ey * T + 16 - S.y), e]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  return out.map((x) => x[1]);
+}
+function openHere() {
+  if (busy()) return;
+  const L = hereList(); const orenHere = f('introDone') && !S.hearing;
+  let h = '<h2>Who and what is here</h2><p class="sub">' + esc($('#place').textContent) + '. Nearest first. Choose one to walk there.</p><div class="opts">';
+  if (orenHere) h += '<button class="choice" data-here="oren"><span class="ct">Talk: Oren</span></button>';
+  h += L.map((e, i) => '<button class="choice" data-here="' + i + '"><span class="ct">' + esc(targetLabel(e)) + '</span></button>').join('');
+  if (!L.length && !orenHere) h += '<p class="sub">Nothing to talk to or look at here yet.</p>';
+  openModal(h + '</div>', 'here');
+  document.querySelectorAll('#modalBody [data-here]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.here; closeModal(); if (busy()) return;
+    if (k === 'oren') { interact({ id: 'oren', name: 'Oren', oren: true }); return; }
+    const e = L[+k]; if (!e) return;
+    if (!walkToTile(0, 0, e)) announce('There is no way to reach ' + e.name + ' from here yet.');
+    else if (!busy()) announce('Walking to ' + e.name + '.');
+  });
 }
 let hintMark = null; // { id, name }: what Oren's last hint pointed at
 function setHintMark(id) {
@@ -2059,7 +2197,13 @@ function drawTapFx(g, t) {
   if (age < 0.5 && !tapFx.quiet && !SET.reduced) { const a = 1 - age / 0.5; g.strokeStyle = 'rgba(255,214,140,' + (a * 0.9).toFixed(3) + ')'; g.lineWidth = 2; g.beginPath(); g.ellipse(tapFx.x, tapFx.y - 2, 6 + age * 22, 3 + age * 10, 0, 0, 7); g.stroke(); }
   if (path) { const end = path[path.length - 1], pulse = SET.reduced ? 0 : Math.sin(t * 6) * 0.8; g.fillStyle = 'rgba(255,214,140,.35)'; g.beginPath(); g.ellipse(end[0], end[1] - 2, 5.5 + pulse, 2.6 + pulse * 0.4, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(255,224,160,.8)'; g.lineWidth = 1.2; g.stroke(); }
 }
+let staticDrawn = null;   // v0.8.8: the title and end screens are cleared once, not every frame
+let modalDrawn = null;    // v0.8.9: the world under an open panel is drawn once per canvas size
 function render(t) {
+  if (modalOpen() && /(^| )(theatre|bridge|arch|cistern|forge)( |$)/.test($('#modal').className)) return;
+  // v0.8.9: under any other panel the world is drawn once (and again after a resize), then left still until the panel closes
+  if (modalOpen()) { const mk = cv.width + 'x' + cv.height; if (modalDrawn === mk) return; modalDrawn = mk; } else modalDrawn = null;
+  if (screen === 'title' || screen === 'end') { if (staticDrawn === screen + ':' + cv.width + 'x' + cv.height) return; staticDrawn = screen + ':' + cv.width + 'x' + cv.height; } else staticDrawn = null;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, cv.width, cv.height);
   if (screen === 'intro') drawIntroArt(t);
   if (!S || screen !== 'world') return;
@@ -2139,7 +2283,7 @@ function render(t) {
   if (tg) {
     let tx2, ty2; if (tg.oren) { tx2 = oren.x; ty2 = oren.y - 46; } else { const [ex, ey] = entPos(tg); tx2 = (ex + (tg.w || 1) / 2) * T; ty2 = ey * T - (tg.kind === 'npc' ? 18 : 2); }
     pr.style.transform = 'translate(' + Math.round((tx2 - camX) * zoom) + 'px,' + Math.round((ty2 - camY) * zoom) + 'px) translate(-50%,-100%)';
-    pr.textContent = (tg.kind === 'npc' || tg.oren ? 'Talk: ' : tg.enter ? 'Enter: ' : 'Look: ') + tg.name; pr.classList.add('show');
+    pr.textContent = targetLabel(tg); pr.classList.add('show');
     $('#talkBtn').classList.add('ready'); $('#talkBtn').setAttribute('aria-label', (tg.kind === 'npc' || tg.oren ? 'Talk to ' : tg.enter ? 'Enter ' : 'Look at ') + tg.name);
   } else { pr.classList.remove('show'); $('#talkBtn').classList.remove('ready'); $('#talkBtn').removeAttribute('aria-label'); }
   // Oren's hint marker (its text equivalent is the "Oren pointed" tag in the HUD)
@@ -2194,13 +2338,53 @@ const MISSION_NAMES = ['', 'The Wells', 'The Market of Promises', 'Temple of Syl
 const misLabel = (n) => 'Mission ' + n + ' \u00b7 ' + (MISSION_NAMES[n] || '');
 function showTitle() {
   setScreen('title'); titleSub();
-  if(restoreBlocked){toast('An interrupted restore needs recovery. Free some storage and reload before playing. Your recovery copy has been kept.');$('#newBtn').disabled=true;if($('#academyBtn'))$('#academyBtn').disabled=true;}
+  if(restoreBlocked){toast(restoreRecordBad?'An interrupted restore left a recovery record that can\u2019t be read. Use the button below to download a copy of it and then discard it.':'An interrupted restore needs recovery. Free some storage and reload before playing. Your recovery copy has been kept.');$('#newBtn').disabled=true;if($('#academyBtn'))$('#academyBtn').disabled=true;}
   const sv = loadSave(), rp = loadReplay();
   $('#continueBtn').hidden = !sv;
   $('#continueBtn').innerHTML = sv ? esc(sv.done ? 'See your ending' : 'Continue as ' + sv.name) + '<small>' + esc(misLabel(sv.mission || 1)) + '</small>' : 'Continue';
   $('#replayBtn').hidden = !(rp || replayList(sv).length);
-  { const ab = $('#academyBtn'), as = loadAcademy(); if (ab) ab.innerHTML = as ? 'Return to the Academy<small>' + esc(as.name) + ' \u00b7 ' + as.ac.cardOrder.length + ' of ' + ACADEMY.CARDS.length + ' cards</small>' : 'Enter Lantern Academy<small>Explore, puzzle and collect</small>'; }
+  { const ab = $('#academyBtn'), as = loadAcademy(); if (ab) ab.innerHTML = as ? 'Return to the Academy<small>' + esc(as.name) + ' \u00b7 ' + as.ac.cardOrder.length + ' of ' + ACADEMY.CARDS.length + ' cards</small>' : 'Enter Lantern Academy<small>' + (sv ? 'Explore, puzzle and collect' : 'Start here: learn the tools first') + '</small>'; }
+  $('#newBtn').innerHTML = sv ? 'New game' : 'New game<small>Jump into the story</small>';   // v0.8.10: first-visit hints
   const un = $('#saveNote'); if (un) { un.hidden = restoreBlocked || !savedButUnusable(); un.textContent = 'A saved game was found on this device but couldn\u2019t be read. If you downloaded a save backup, restore it in Settings; starting a new game will replace the unreadable save.'; }
+  recoveryDiscardButton();
+  backupReminder(sv || as0());
+}
+function as0() { try { return loadAcademy(); } catch (e) { return null; } }
+/* v0.8.8: Safari on iPhone and iPad can erase a site's storage after a week without a visit. Remind, gently, when progress
+   exists and no backup has been downloaded in five days; at most once a day. */
+const BACKUP_NUDGE_MS = 5 * 864e5;
+function backupReminder(has) {
+  if (!has || restoreBlocked) return;
+  const bn = lsGet(BNKEY) || {}, now = Date.now();
+  if (typeof bn.lastBackupAt === 'number' && now - bn.lastBackupAt < BACKUP_NUDGE_MS) return;
+  if (typeof bn.nudgedAt === 'number' && now - bn.nudgedAt < 864e5) return;
+  bn.nudgedAt = now; lsSet(BNKEY, bn);
+  toast(typeof bn.lastBackupAt === 'number' ? 'It has been a while since your last save backup. You can download one in Settings.' : 'Tip: download a save backup in Settings, so your progress is safe if the browser clears its storage.', 'note');
+}
+/* v0.8.8: an unreadable restore-recovery record would block play for good. Offer to download a copy of it, then discard it. */
+function recoveryDiscardButton() {
+  const old = $('#discardRecovery'); if (old) old.remove();
+  if (!restoreBlocked || !restoreRecordBad) return;
+  let raw = null; try { raw = localStorage.getItem(RESTORE_KEY); } catch (e) { return; }
+  if (raw === null) return;
+  const b = document.createElement('button'); b.id = 'discardRecovery'; b.className = 'btn ghost';
+  b.textContent = 'Discard the unreadable recovery record';
+  let saved = false;
+  b.onclick = () => {
+    if (!saved) {
+      try {
+        const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' })), a = document.createElement('a');
+        a.href = url; a.download = 'Lantern-of-Reason-recovery-record-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (e) { toast('The copy could not be downloaded. Nothing has changed.', 'bad'); return; }
+      saved = true; b.textContent = 'Copy downloaded. Discard the record and reload';
+      toast('A copy of the record was downloaded. Press the button again to discard it and reload.', 'note');
+      return;
+    }
+    try { localStorage.removeItem(RESTORE_KEY); } catch (e) { toast('The record could not be removed. Nothing has changed.', 'bad'); return; }
+    location.reload();
+  };
+  const tb = document.querySelector('#title .tbtns'); if (tb) tb.appendChild(b);
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
 function replayList(sv) {
@@ -2233,7 +2417,8 @@ function startReplay(n) {
   startIntro([first].concat(M ? M.intro : INTRO), M ? M.introLast || 'Begin' : 'Go down the hill');
 }
 function resumeSaved(sv) {
-  if (!sv) return; S = sv; ownSlot(); if (S.done) { delete S.resume; showEnd(); return; }
+  if (!sv) return; const fixed = REPAIRED.has(sv); S = sv; ownSlot();
+  if (fixed) toast('Resumed at the start of this area.', 'note'); if (S.done) { delete S.resume; showEnd(); return; }
   const r = S.resume; delete S.resume; if (S.hearing) S.scene = MIS() >= 2 ? 'court' : 'hearing'; else if (S.scene === 'harbor') S.scene = null; enterWorld(r);
 }
 /* v0.8.8 (from the Playtest Hub's reset-guard candidate): starting over says what it replaces and can be cancelled; the four
@@ -2244,7 +2429,7 @@ function newGame(fromEnding) {
   catch (e) { toast('Could not read your saved campaign. Check browser storage and try again.', 'bad'); return; }
   if (fromEnding && (OWN.s !== S || OWN.key !== GKEY || OWN.raw !== previous[0])) { toast(SAVE_CONFLICT, 'bad'); return; }
   const replacing = previous.some((raw) => raw !== null);
-  const h = '<h2>A new student</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="Ari" autocomplete="off">' +
+  const h = '<h2>A new student</h2><label for="nameIn" class="sub">Choose a name for your student (any name you like)</label><input id="nameIn" maxlength="16" value="Ari" autocomplete="off">' +
     (replacing ? '<p class="sub small">Starting over replaces your campaign and mission starting points and ends any saved replay. To keep them, download your backup in Settings first.</p>' : '') +
     '<p id="newGameError" role="alert" hidden></p><div class="row btns"><button class="btn primary" id="nameGo">' + (replacing ? 'Start new campaign' : 'Begin') + '</button><button class="btn" id="nameCancel">Cancel</button></div>';
   openModal(h, 'name');
@@ -2318,8 +2503,9 @@ const ENDING_TITLES = {
 };
 /* the end screen in a replay: labeled, no hand-off, back to the title instead of a new campaign */
 function endButtons(n, hasNext) {
-  if (S.replay) return '<p class="sub small replaynote">This was a replay. Your campaign is saved separately and hasn\u2019t changed.</p><div class="row btns"><button class="btn primary" id="endTitle">Back to the title</button><button class="btn" id="endNotes">Read your field notes</button></div>';
-  return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>';
+  const bk = '<div class="row btns"><button class="btn ghost" id="endBackup">Download save backup</button></div><p class="sub small">Keep the file outside the browser, so this progress survives if the browser clears its storage.</p>';
+  if (S.replay) return '<p class="sub small replaynote">This was a replay. Your campaign is saved separately and hasn\u2019t changed.</p><div class="row btns"><button class="btn primary" id="endTitle">Back to the title</button><button class="btn" id="endNotes">Read your field notes</button></div>' + bk;
+  return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>' + bk;
 }
 function wireEndButtons() {
   const t = $('#endTitle'); if (t) t.onclick = () => {
@@ -2327,19 +2513,22 @@ function wireEndButtons() {
     S = null; showTitle();
   };
   const a = $('#endAgain'); if (a) a.onclick = () => newGame(true);
+  const bk = $('#endBackup'); if (bk) bk.onclick = downloadBackup;
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
 function campaignRecord() {
   const L = []; for (let n = 1; n <= 8; n++) { const key = n === MIS() ? (S.ending || (n >= 2 ? MODS[n].ending() : G.ending())) : S.history && S.history['m' + n] && S.history['m' + n].ending; L.push([n, (ENDING_TITLES[n] || {})[key] || 'Not played']); }
   return '<div class="happened record"><h3>' + (S.replay ? 'The campaign record in this replay' : 'Your campaign') + '</h3><ol>' + L.map(([n, t]) => '<li><span>' + esc(misLabel(n)) + '</span> <b>' + esc(t) + '</b></li>').join('') + '</ol></div>';
 }
+/* v0.8.8: stored playtest answers prefill only for the campaign (seed) that wrote them; older answers without a seed stay stored but are not shown */
+function ptMine(a) { return isObj(a) && a.seed === S.seed ? a : {}; }
 function showEnd() {
   setScreen('end'); toastQ = []; $('#toast').classList.remove('show');
   if (MIS() >= 2) return showEndMod();
   const [title, sub] = ENDINGS[S.ending || G.ending()];
   const secrets = (f('page') ? 1 : 0) + (f('invoice') ? 1 : 0);
   const prop = { act: 'Close the pump and watch the counts to check yourself', precaution: 'Close the pump as a precaution, keep investigating', cautious: 'Boil water and keep investigating', overclaim: 'Close the pump (claimed as certain)', overreach: 'Close every pump', wait: 'Change nothing' }[f('proposal')] || '—';
-  const PK = S.replay ? PRKEY : PKEY; const pt = (S.replay ? (lsGet(PK) || {}).m1 : lsGet(PK)) || {};
+  const PK = S.replay ? PRKEY : PKEY; const pt = ptMine(S.replay ? (lsGet(PK) || {}).m1 : lsGet(PK));
   $('#endBody').innerHTML =
     '<p class="kicker">' + (S.replay ? 'Replay \u00b7 ' : '') + 'Mission 1 complete</p><h1>' + esc(title) + '</h1><p class="sub">' + esc(sub) + '</p>' +
     '<div class="happened"><h3>What happened in Lowmarket</h3><ul>' + G.happened().map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' +
@@ -2354,8 +2543,8 @@ function showEnd() {
     endButtons(1, true);
   let nextV = pt.next || '';
   document.querySelectorAll('#ptNext button').forEach((b) => b.onclick = () => { nextV = b.dataset.v; document.querySelectorAll('#ptNext button').forEach((x) => x.classList.toggle('on', x === b)); });
-  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString() });
-  const store1 = (a) => { if (!S.replay) return lsSet(PKEY, a); const all = lsGet(PRKEY) || {}; all.m1 = a; lsSet(PRKEY, all); };
+  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, next: nextV, ending: title, at: new Date().toISOString(), seed: S.seed });
+  const store1 = (a) => { if (!S.replay) { const old = lsGet(PKEY); return lsSet(PKEY, isObj(old) && old.seed === S.seed ? Object.assign({}, old, a) : a); } const all = lsGet(PRKEY) || {}; all.m1 = a; lsSet(PRKEY, all); };
   $('#ptSave').onclick = () => { $('#ptMsg').textContent = store1(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
   $('#ptCopy').onclick = () => {
     const a = collect(); store1(a);
@@ -2372,7 +2561,7 @@ function showEnd() {
   wireEndButtons();
 }
 function showEndMod() {
-  const M = MOD(), n = MIS(), E = M.endInfo(); const PK = S.replay ? PRKEY : PKEY; const pt = (lsGet(PK) || {})['m' + n] || {}; const nextM = MODS[n + 1];
+  const M = MOD(), n = MIS(), E = M.endInfo(); const PK = S.replay ? PRKEY : PKEY; const pt = ptMine((lsGet(PK) || {})['m' + n]); const nextM = MODS[n + 1];
   $('#endBody').innerHTML =
     '<p class="kicker">' + (S.replay ? 'Replay \u00b7 ' : '') + 'Mission ' + n + ' complete</p><h1>' + esc(E.title) + '</h1><p class="sub">' + esc(E.sub) + '</p>' +
     '<div class="happened"><h3>What happened</h3><ul>' + E.happened.map((x) => '<li>' + esc(fillName(x)) + '</li>').join('') + '</ul></div>' +
@@ -2385,7 +2574,7 @@ function showEndMod() {
     '<label>Was it fun to explore? What do you want more of?<textarea id="pt3" rows="2">' + esc(pt.more || '') + '</textarea></label>' +
     '<div class="row btns"><button class="btn primary" id="ptSave">Save answers</button><button class="btn" id="ptCopy">Copy results</button></div><p class="sub small" id="ptMsg"></p></div>' +
     endButtons(n, !!nextM);
-  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString() });
+  const collect = () => ({ explain: $('#pt1').value, guessing: $('#pt2').value, more: $('#pt3').value, ending: E.title, at: new Date().toISOString(), seed: S.seed });
   const store = (a) => { const all = lsGet(PK) || {}; all['m' + n] = a; return lsSet(PK, all); };
   const nx = $('#endNext'); if (nx) nx.onclick = () => { ac(); beginMission(n + 1); };
   $('#ptSave').onclick = () => { $('#ptMsg').textContent = store(collect()) ? 'Saved on this device.' : 'Couldn\u2019t save on this device.'; };
@@ -2573,7 +2762,7 @@ function startAcademy() {
   const ex = loadAcademy();
   if (ex) { enterAcademy(ex); return; }
   const sv = loadSave(), nm0 = sv && sv.name ? sv.name : 'Ari';
-  const h = '<h2>Lantern Academy</h2><p class="sub">What is your name?</p><input id="nameIn" maxlength="16" value="' + esc(nm0) + '" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Enter the Academy</button></div>' +
+  const h = '<h2>Lantern Academy</h2><label for="nameIn" class="sub">Choose a name for your student (any name you like)</label><input id="nameIn" maxlength="16" value="' + esc(nm0) + '" autocomplete="off"><div class="row btns"><button class="btn primary" id="nameGo">Enter the Academy</button></div>' +
     '<p class="sub small">The Academy keeps its own progress. Your story campaign is not changed.</p>';
   openModal(h, 'name');
   const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
@@ -2608,7 +2797,9 @@ function openAlbum() {
   }).join('');
   const n = a.cardOrder.length;
   openModal('<h2>Your album</h2><p class="sub">' + n + ' of ' + ACADEMY.CARDS.length + ' cards. Cards are tools: each one says how to use it.</p><ul class="acalbum">' + cards + '</ul>' +
-    '<h3>Skills</h3><p class="sub small">Each skill is taught in four steps: shown, guided, practised, then applied on your own.</p><ul class="acskills">' + sk + '</ul>' + lanternHtml(), 'album');
+    '<h3>Skills</h3><p class="sub small">Each skill is taught in four steps: shown, guided, practised, then applied on your own.</p><ul class="acskills">' + sk + '</ul>' + lanternHtml() +
+    '<h3>Save backup</h3><p class="sub small">Download your Academy and campaign progress, and keep the file outside the browser.</p><button id="albumBackup" class="btn">Download save backup</button>', 'album');
+  const ab = $('#albumBackup'); if (ab) ab.onclick = downloadBackup;
 }
 function lanternHtml() {
   const p = acPiecesCache || acPieces(), n = p.filter(Boolean).length;
@@ -3378,6 +3569,7 @@ function thDrawProp(g, kind, cx, fy, k, s, t, red) {
 function wire() {
   window.addEventListener('keydown', (e) => {
     ac();
+    modalTrapTab(e);
     if (e.key === 'Escape') { if (modalOpen()) { closeModal(); e.preventDefault(); } return; }
     if (screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); introNext(); return; }
     if (modalOpen()) return;
@@ -3413,6 +3605,7 @@ function wire() {
   $('#talkBtn').onclick = () => { ac(); interact(); };
   $('#lanternBtn').onclick = () => { ac(); toggleLantern(); };
   $('#journalBtn').onclick = () => (S && S.academy ? openAlbum() : openJournal());
+  { const hb = $('#hereBtn'); if (hb) hb.onclick = () => { ac(); openHere(); }; }
   { const mb = $('#mapBtn'); if (mb) mb.onclick = () => { if (S && S.academy && !busy()) openAcademyMap(); }; }
   { const ab = $('#academyBtn'); if (ab) ab.onclick = () => { ac(); startAcademy(); }; }
   $('#menuBtn').onclick = () => openSettings();
@@ -3454,7 +3647,7 @@ function wire() {
   $('#continueBtn').onclick = () => { ac(); resumeSaved(loadSave()); };
   $('#replayBtn').onclick = () => { ac(); openReplayMenu(); };
   $('#settingsBtn').onclick = () => openSettings();
-  $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
+  $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>Lantern Academy is a school to explore: try each idea with your hands, then use it in the story.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
   $('#introNext').onclick = introNext;
   $('#introSkip').onclick = introDone;
 }

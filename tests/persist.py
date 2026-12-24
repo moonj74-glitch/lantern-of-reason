@@ -248,7 +248,17 @@ with sync_playwright() as pw:
             r.js("(t) => { localStorage.setItem('lantern.save.v1', t); localStorage.removeItem('lantern.save.backup.v1'); }", json.dumps(legacy)); r.page.reload(); r.page.wait_for_timeout(500)
             lcont = r.js("() => !document.querySelector('#continueBtn').hidden"); r.click('#continueBtn'); r.page.wait_for_timeout(700)
             lst = r.js("() => [window.__LR.screen, window.__LR.S.mission || 1, window.__LR.S.map]")
-            checks = [(f'{n}: refused, a note is shown, storage unchanged', (not v['cont']) and v['note'] and v['bytes']) for n, v in res.items()]
+            # v0.8.11 (the repair itself is from the public copy's 0.8.8): a place or checkpoint a later build removed is repaired when it is
+            # read, not refused. Nothing stored changes until the game is continued and saves.
+            MENDED = ('invalid map', 'resume points at a missing node')
+            mended = {}
+            for name in MENDED:
+                txt = json.dumps(variant(cases[name]))
+                r.js("(t) => { localStorage.setItem('lantern.save.v1', t); localStorage.removeItem('lantern.save.backup.v1'); }", txt)
+                r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(700)
+                mended[name] = r.js("() => [window.__LR.screen, window.__LR.S.mission, window.__LR.S.map]") == ['world', 3, good['map']]
+            checks = [(f'{n}: refused, a note is shown, storage unchanged', (not v['cont']) and v['note'] and v['bytes']) for n, v in res.items() if n not in MENDED]
+            checks += [(f'{n}: offered again, storage unchanged by looking, and it continues in the same mission', res[n]['cont'] and not res[n]['note'] and res[n]['bytes'] and mended[n]) for n in MENDED]
             checks += [('absent storage: no Continue and no unreadable-save note', absent == [True, True]),
                        ('a bad primary falls back to a good backup', fb),
                        ('a legacy v1 save with no mission, history or purse still loads into Mission 1', lcont and lst[0] == 'world' and lst[2] == 'district'),

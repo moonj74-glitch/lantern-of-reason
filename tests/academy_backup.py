@@ -24,7 +24,8 @@ F1 = pathlib.Path(__file__).resolve().parent / 'fixtures/format1-v073.json'
 checks = []
 def check(label, v): checks.append((label, bool(v))); return bool(v)
 def bg(r): r.js("() => window.dispatchEvent(new Event('pagehide'))"); r.page.wait_for_timeout(400)
-def everything(r): return r.js("() => Object.fromEntries(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)]))")
+# every stored slot except the note of when a backup was last downloaded (the public copy's 0.8.8), which a download is meant to update
+def everything(r): return r.js("() => Object.fromEntries(Object.keys(localStorage).filter((k) => k !== 'lantern.backupnote.v1').sort().map((k) => [k, localStorage.getItem(k)]))")
 def notm(d): return {k: v for k, v in (d or {}).items() if k != 'tm'}
 def live(r): return r.js("() => window.__LR.S ? JSON.stringify(Object.assign({}, window.__LR.S, { tm: null })) : null")
 def said(r): return ' | '.join(r.js("() => window.__LR.sr()"))

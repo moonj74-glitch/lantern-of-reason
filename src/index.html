@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14100d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Lantern of Reason</title>
@@ -15,7 +16,7 @@
 
   <div id="hud">
     <div class="hl"><div id="place">Lowmarket</div><div class="trust" title="How far people here trust you"><span aria-hidden="true">Trust</span><span id="trustLamps" role="img" aria-label="Trust"></span><span id="purse" hidden></span></div><div class="tags"><span id="rtag" hidden></span><span id="hintTag" hidden></span></div></div>
-    <div class="hr"><button id="mapBtn" class="hbtn" hidden>Map</button><button id="journalBtn" class="hbtn">Journal</button><button id="menuBtn" class="hbtn" aria-label="Settings">&#9776;</button></div>
+    <div class="hr"><button id="hereBtn" class="hbtn">Who and what is here</button><button id="mapBtn" class="hbtn" hidden>Map</button><button id="journalBtn" class="hbtn">Journal</button><button id="menuBtn" class="hbtn" aria-label="Settings">&#9776;</button></div>
   </div>
   <div id="meter"><div class="ml"><span id="meterLabel">The square with you</span><b id="meterVal">0</b><span id="meterDelta"></span></div><div class="mbar"><div id="meterFill"></div><i class="mid"></i></div><div id="meterReact"></div></div>
   <div id="prompt"></div>
@@ -71,7 +72,7 @@
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.8.8</p>
+      <p class="tfoot">Prototype v0.8.11</p>
     </div>
   </section>
 

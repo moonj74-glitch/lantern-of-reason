@@ -538,7 +538,7 @@ const NODES = {
             f: { p: [{ is: ['Gorran', 'fallacy'] }], c: { is: ['Crew', 'innocent'] } },
             tray: [
               { id: 'clear', t: 'Bad argument, innocent crew', people: { Gorran: ['fallacy'], Crew: ['innocent'] }, why: 'Holds: Gorran argued badly and the crew brought nothing. The premise and the conclusion are both true here.' },
-              { id: 'luck', t: 'Bad argument, guilty crew', people: { Gorran: ['fallacy'], Crew: [] }, why: 'Leaks: Gorran argued badly, yet the crew did bring the sickness. The premise is true here and the conclusion false. Bad reasoning can still land on a true conclusion. Invalid.' },
+              { id: 'luck', t: 'Bad argument, guilty crew', people: { Gorran: ['fallacy'], Crew: [] }, why: 'Leaks: Gorran argued badly, yet the crew did bring the sickness. The premise is true here and Oren’s conclusion is false. Gorran’s bad reasoning still landed on a true conclusion here: the crew did bring it. Invalid.' },
               { id: 'fair', t: 'Gorran argued well', people: { Gorran: [], Crew: ['innocent'] }, why: 'Won’t pour: premise 1 is false here. Gorran’s argument wasn’t a fallacy, so this can’t test Oren’s.' }] }] } } },
       { id: 'correct', t: 'Easy, Oren. His reasoning doesn’t hold up, but that doesn’t prove the opposite. If the Vessari are in the clear, it’s because of what we found.', go: 'harbor.5',
         fx: () => { G.crowd(4); G.trust(1); G.note('fallacyfallacy', 'Oren said Gorran’s bad argument proved the Vessari innocent. You pointed out that only evidence could do that.'); },

@@ -140,7 +140,7 @@ def tall_screen(browser, size, state):
 
 
 with sync_playwright() as pw:
-    b = pw.chromium.launch()
+    b = pw.chromium.launch(executable_path=__import__('os').environ.get('LR_CHROMIUM') or None)
     for size in SHORT:
         for state in STATES: short_screen(b, size, state, 'm')
         short_screen(b, size, 'played', 'l')

@@ -14,7 +14,7 @@ class Run:
         self.name = name
         self.pw = pw
         dev = pw.devices[device] if device else {'viewport': {'width': 1280, 'height': 800}}
-        self.browser = pw.chromium.launch()
+        self.browser = pw.chromium.launch(executable_path=os.environ.get('LR_CHROMIUM') or None)
         self.ctx = self.browser.new_context(**dev)
         self.ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin='null') if False else None
         self.page = self.ctx.new_page()
