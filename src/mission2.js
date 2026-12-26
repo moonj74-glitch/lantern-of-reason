@@ -656,7 +656,7 @@ Object.assign(PRESENT, {
     ok: {
       q_tamsin: { tier: 'strong', go: 'm2.c.7t', fx: () => { G.set('thirdShown'); G.crowd(10); G.trust(1); G.note('dilemma', 'Hale said: a Lowmarket crew, or the guilds bleed us dry. You named a third way: a Lowmarket crew led by Tamsin Rook, who ran the waterworks for eleven years.'); },
         why: { tone: 'good', t: 'You didn’t just say there were other options; you named one, with someone qualified to make it work.' } },
-      q_estimate: { tier: 'partial', fx: () => G.crowd(3),
+      q_estimate: { tier: 'partial', fx: () => { G.crowd(3); G.set('estimateShown'); },
         say: 'The guild’s figure is padded by about two hundred crowns, says the engineer who priced this job twice. That’s a reason to bargain, not a reason to pick between only two.',
         reply: { sp: 'hale', t: 'Bargain with the guild? They’ll still bleed us.' },
         why: partialWhy('It shows the guild door isn’t fixed, which weakens his dilemma. It doesn’t name a third door.') },
@@ -680,7 +680,7 @@ Object.assign(PRESENT, {
         say: 'Tamsin Rook’s crew would cost less than the guild. The squeeze is smaller than you say.',
         reply: { sp: 'voss', t: 'Smaller is still a squeeze.' },
         why: partialWhy('A cheaper option eases the squeeze, but his either-or still stands: it doesn’t find any money.') },
-      q_estimate: { tier: 'partial', fx: () => G.crowd(3),
+      q_estimate: { tier: 'partial', fx: () => { G.crowd(3); G.set('estimateShown'); },
         say: 'The guild’s price is padded by about two hundred crowns. Bargain it down and the squeeze is smaller.',
         reply: { sp: 'voss', t: 'Smaller is still a squeeze.' },
         why: partialWhy('Bargaining eases the squeeze, but his either-or still stands: it doesn’t find any money.') },
@@ -830,7 +830,7 @@ const M2 = {
   },
   /* the court's ruling: it can go against your recommendation */
   rule() {
-    const rec = qf('rec'), levy = qf('levyShown'), lib = qf('libraryWaits'), est = qhas('q_estimate');
+    const rec = qf('rec'), levy = qf('levyShown'), lib = qf('libraryWaits'), est = qf('estimateShown');
     let ruling, line;
     const fundsRepair = levy || lib;
     if (rec === 'crew' && !qf('tamsinShown')) {
@@ -856,10 +856,11 @@ const M2 = {
     if (/Lib$/.test(ruling)) { G.set('libraryPostponed'); if (!qf('libraryWaits')) G.bond(-1); }
     return line;
   },
-  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
+  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('ruling') === 'asis' ? 'lisle' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
   afterLine() {
     if (qf('libraryPostponed')) return 'The library waits a year. ...I know. Water first. I just wish it hadn’t been the last of Eudora’s Academy that paid for it.';
     if (qf('overruled')) return 'She didn’t take your recommendation. ...That’s a court for you. It has to be convinced, not just argued at.';
+    if (qf('ruling') === 'asis') return 'As written, then. The water will run clear. You have the Guild’s word on it.';
     if (qf('thirdShown') && /^crew/.test(qf('ruling') || '')) return 'A Lowmarket crew. Rook leading. ...Don’t look at me like that, student. I’ll say it: that was a better answer than mine.';
     return 'Ten days. Every Harbor home. Safer, not safe. I’ll hold myself to it.';
   },
@@ -873,7 +874,7 @@ const M2 = {
     return who + ' has the drain rebuilt and is sealing the cistern. Filters went in within ten days. ' + sand + ' Sabine’s count of new Harbor households is the lowest since the storm. She won’t say yet how much of that is the filters, the repairs, or people still drawing from Rope Street.' + (qf('defined') ? ' The contract has her keep counting for a full month after the seal.' : '');
   },
   orenClosing() {
-    let s = { kept: 'Promises in writing. Eudora would have liked that.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';
+    let s = { kept: qf('defined') ? 'Promises in writing. Eudora would have liked that.' : 'A good crew, and the right money. I wish we had written down what "clean" means.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';
     if (qf('m2letter')) s += ' And Eudora’s letter, {name}. "The Temple." She meant the old logic hall, above the Archive. Its doors only open for sound conclusions.';
     else if (qhas('q_oil')) s += ' And Dunn’s book says the steward’s seal ordered that oil. Not Ione. Someone in the Archive knew more than they said.';
     else s += ' Somewhere up the hill, someone still knows what happened the night the Academy burned.';
@@ -891,7 +892,8 @@ const M2 = {
     const E = { kept: ['Promises in Writing', 'The cistern is being sealed, the standard is written down, and the money came from where it was always meant to.'],
       costly: ['The Library Waits', 'The cistern is being sealed. The last of the Academy library paid for it.'],
       vague: ['Clear as Promised', 'The Guild kept its word, to the letter.'],
-      stopgap: ['Sand and Hope', 'Filters for now. The cistern waits.'] }[M2.ending()];
+      stopgap: ['Sand and Hope', 'Filters for now. The cistern waits.'] }[M2.ending()].slice();
+    if (M2.ending() === 'kept' && !qf('defined')) { E[0] = 'A Promise, Not in Writing'; E[1] = 'The cistern is being sealed, and the money came from where it was always meant to. Nobody wrote down what "clean" means.'; }
     const L = [];
     const rec = { guild: 'the guild’s rebuild with a written standard', crew: 'a Lowmarket crew under Tamsin Rook', filters: 'Marrow’s filters', asis: 'the guild’s bid as written', hale: 'a Lowmarket crew with no one named to lead it' }[qf('rec')] || 'nothing in particular';
     L.push('You recommended ' + rec + '.' + (qf('overruled') ? ' The court ruled otherwise.' : ' The court agreed.'));

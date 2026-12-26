@@ -696,7 +696,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.8.15</p>
+      <p class="tfoot">Prototype v0.8.16</p>
     </div>
   </section>
 
@@ -994,6 +994,8 @@ const sparedShort = () => G.has('fishmarket') ? 'The fish-stall folk breathe the
 /* ---------- Dialogue and debate script ----------
    Node: { sp, t, next | ch | end, fx, crowd, lantern:{words,note} }
    Choice: { id, tag, t, if, need, needHint, lan, fx, why:{tone,t}, go } */
+/* Was the first case what the player put to Hale at hear.2? A save made there by an older version does not say; then, holding it counts. */
+function toldFirstCase() { return f('timingBy') === 'firstcase' || (!f('timingBy') && has('firstcase')); }
 const NODES = {
 
   /* ===== Opening ===== */
@@ -1340,19 +1342,20 @@ const NODES = {
         why: { tone: 'good', t: 'You split a true grievance from an unsupported cause, so the crowd can agree with the first without swallowing the second.' } },
       { id: 'deny', t: 'The council has done its best for this district.', go: 'hear.1d', fx: () => { G.crowd(-12); G.trust(-1); },
         why: { tone: 'bad', t: 'Everyone here can see the pumps. Denying a grievance people have lived with costs you their trust for everything that follows.' } },
-      { id: 'label', t: 'Everyone see what he’s doing? Fear and a scapegoat. Oldest trick there is.', go: 'hear.1d',
+      { id: 'label', t: 'Everyone see what he’s doing? Fear and a scapegoat. Oldest trick there is.', go: 'hear.1e',
         fx: () => { G.crowd(-8); G.trust(-1); G.note('attack', 'At the hearing you dismissed Hale’s speech as "fear and a scapegoat" instead of answering what he’d said, including the part that was true.'); },
         why: { tone: 'bad', t: 'You may even be describing the tactic accurately. But you answered with a label, and he had said something true.' } },
     ] },
   'hear.1p': { sp: 'hale', crowd: true, t: '...If they sail and the sickness stays, I’ll say so, right here. It won’t come to that.', next: 'hear.1b' },
   'hear.1d': { sp: 'fenn', crowd: true, t: 'Done its best? Look at our pumps!', next: 'hear.2' },
+  'hear.1e': { sp: 'fenn', crowd: true, t: 'A trick? The pumps are still broken!', next: 'hear.2' },
   'hear.1r': { sp: 'hale', crowd: true, t: () => f('concededNeglect') ? 'Well. An Academy student who admits it. That’s new.' : '...', next: 'hear.2' },
 
   'hear.2': { sp: 'hale', crowd: true, t: 'Then hear the rest. The ship came. The sickness came. What more do you need?',
     ch: [
       { id: 'show', present: true },
       { id: 'ask', if: () => !has('firstcase'), t: 'Was anyone sick before the ship docked? Sabine, you’d know.', go: 'hear.2a',
-        fx: () => { G.crowd(6); G.set('timingAnswered'); G.clue('firstcase'); G.note('test', 'You asked Sabine, in front of everyone, whether anyone was sick before the ship came. Someone was.');
+        fx: () => { G.crowd(6); G.set('timingAnswered'); G.set('timingBy', 'firstcase'); G.clue('firstcase'); G.note('test', 'You asked Sabine, in front of everyone, whether anyone was sick before the ship came. Someone was.');
           G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
         why: { tone: 'ok', t: 'You asked the question that could break his claim, in public, without knowing the answer. It worked. Knowing beforehand would have let you plan.' } },
       { id: 'vague', t: 'Timing doesn’t prove anything.', go: 'hear.3', fx: () => G.crowd(1),
@@ -1365,10 +1368,11 @@ const NODES = {
   'hear.2s': { sp: 'sabine', crowd: true, t: 'It’s true. Tobin’s boy. I wrote it down the day I saw him.', next: 'hear.2n' },
   'hear.2c': { sp: 'saya', crowd: true, t: 'It’s true. Come aboard and count us.', next: 'hear.2n' },
   'hear.2a': { sp: 'sabine', crowd: true, t: 'Yes. Tobin’s boy, four days before that ship came in.', next: 'hear.2n' },
-  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (has('firstcase') ? 'One sick boy before the ship, and dozens after it.' : f('timingBy') === 'crew' ? 'One sailor and his bad luck, and dozens of our people sick since they came.' : f('timingBy') === 'log' ? 'A drain? Drains have leaked down here for years, and nobody got sick like this until they came.' : f('timingBy') === 'wren' ? 'Cloudy water? The word of a child, against dozens of our people sick since they came.' : 'That tells us where the sickness is now, not who brought it.') + ' The sickness spread once they came. You can\u2019t wave that away.',
+  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (toldFirstCase() ? 'One sick boy before the ship, and dozens after it.' : f('timingBy') === 'crew' ? 'One sailor and his bad luck, and dozens of our people sick since they came.' : f('timingBy') === 'log' ? 'A drain? Drains have leaked down here for years, and nobody got sick like this until they came.' : f('timingBy') === 'wren' ? 'Cloudy water? The word of a child, against dozens of our people sick since they came.' : 'That tells us where the sickness is now, not who brought it.') + ' The sickness spread once they came. You can\u2019t wave that away.',
     ch: [
-      { id: 'posthoc', tag: 'Name it', t: () => 'That’s still "after this, therefore because of this." Post hoc. More cases after the ship doesn’t show the ship caused them. A sickness spreads after it starts, whatever started it.' + (has('firstcase') ? ' And the first case came before the ship.' : f('timingBy') === 'crew' ? ' And the one Vessari who fell ill drank from our pump.' : f('timingBy') === 'log' ? ' And the drain over that cistern collapsed before they ever came.' : ' And the water went cloudy before they ever came.'), go: 'hear.3', fx: () => G.crowd(4),
-        why: { tone: 'good', t: 'The name landed because you’d already shown the gap. A label after the evidence helps people remember; a label instead of evidence just sounds clever.' } },
+      { id: 'posthoc', tag: 'Name it', t: () => 'That’s still "after this, therefore because of this." Post hoc. More cases after the ship doesn’t show the ship caused them. A sickness spreads after it starts, whatever started it.' + (toldFirstCase() ? ' And the first case came before the ship.' : f('timingBy') === 'crew' ? ' And the one Vessari who fell ill drank from our pump.' : f('timingBy') === 'log' ? ' And the drain over that cistern collapsed before they ever came.' : f('timingBy') === 'wren' ? ' And the water went cloudy before they ever came.' : ''), go: 'hear.3', fx: () => G.crowd(4),
+        why: () => (f('timingBy') === 'other' ? { tone: 'ok', t: 'The right name for it. But nothing you showed him was about timing, so the label had to stand on its own. After evidence, it would have helped people remember.' }
+          : { tone: 'good', t: 'The name landed because you’d already shown the gap. A label after the evidence helps people remember; a label instead of evidence just sounds clever.' }) },
       { id: 'adhom', tag: 'Name it', t: 'That’s an ad hominem.', go: 'hear.3', fx: () => G.trust(-1),
         why: { tone: 'bad', t: 'Hale didn’t attack anyone personally just now; he pointed at the numbers. Misnaming a flaw costs you: people stop trusting your labels.' } },
       { id: 'straw', tag: 'Name it', t: 'That’s a straw man.', go: 'hear.3', fx: () => G.trust(-1),
@@ -1726,7 +1730,7 @@ const PRESENT = {
     then: 'hear.2n',
     ok: {
       firstcase: { tier: 'strong', go: 'hear.2d',
-        fx: () => { G.crowd(12); G.trust(1); G.set('timingAnswered'); G.note('test', 'Hale said the sickness came after the ship. Sabine’s ledger showed it came before.');
+        fx: () => { G.crowd(12); G.trust(1); G.set('timingAnswered'); G.set('timingBy', 'firstcase'); G.note('test', 'Hale said the sickness came after the ship. Sabine’s ledger showed it came before.');
           G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
         why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can’t be where it began.' } },
       crew: { tier: 'strong', go: 'hear.2v',
@@ -2561,7 +2565,7 @@ Object.assign(PRESENT, {
     ok: {
       q_tamsin: { tier: 'strong', go: 'm2.c.7t', fx: () => { G.set('thirdShown'); G.crowd(10); G.trust(1); G.note('dilemma', 'Hale said: a Lowmarket crew, or the guilds bleed us dry. You named a third way: a Lowmarket crew led by Tamsin Rook, who ran the waterworks for eleven years.'); },
         why: { tone: 'good', t: 'You didn’t just say there were other options; you named one, with someone qualified to make it work.' } },
-      q_estimate: { tier: 'partial', fx: () => G.crowd(3),
+      q_estimate: { tier: 'partial', fx: () => { G.crowd(3); G.set('estimateShown'); },
         say: 'The guild’s figure is padded by about two hundred crowns, says the engineer who priced this job twice. That’s a reason to bargain, not a reason to pick between only two.',
         reply: { sp: 'hale', t: 'Bargain with the guild? They’ll still bleed us.' },
         why: partialWhy('It shows the guild door isn’t fixed, which weakens his dilemma. It doesn’t name a third door.') },
@@ -2585,7 +2589,7 @@ Object.assign(PRESENT, {
         say: 'Tamsin Rook’s crew would cost less than the guild. The squeeze is smaller than you say.',
         reply: { sp: 'voss', t: 'Smaller is still a squeeze.' },
         why: partialWhy('A cheaper option eases the squeeze, but his either-or still stands: it doesn’t find any money.') },
-      q_estimate: { tier: 'partial', fx: () => G.crowd(3),
+      q_estimate: { tier: 'partial', fx: () => { G.crowd(3); G.set('estimateShown'); },
         say: 'The guild’s price is padded by about two hundred crowns. Bargain it down and the squeeze is smaller.',
         reply: { sp: 'voss', t: 'Smaller is still a squeeze.' },
         why: partialWhy('Bargaining eases the squeeze, but his either-or still stands: it doesn’t find any money.') },
@@ -2735,7 +2739,7 @@ const M2 = {
   },
   /* the court's ruling: it can go against your recommendation */
   rule() {
-    const rec = qf('rec'), levy = qf('levyShown'), lib = qf('libraryWaits'), est = qhas('q_estimate');
+    const rec = qf('rec'), levy = qf('levyShown'), lib = qf('libraryWaits'), est = qf('estimateShown');
     let ruling, line;
     const fundsRepair = levy || lib;
     if (rec === 'crew' && !qf('tamsinShown')) {
@@ -2761,10 +2765,11 @@ const M2 = {
     if (/Lib$/.test(ruling)) { G.set('libraryPostponed'); if (!qf('libraryWaits')) G.bond(-1); }
     return line;
   },
-  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
+  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('ruling') === 'asis' ? 'lisle' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
   afterLine() {
     if (qf('libraryPostponed')) return 'The library waits a year. ...I know. Water first. I just wish it hadn’t been the last of Eudora’s Academy that paid for it.';
     if (qf('overruled')) return 'She didn’t take your recommendation. ...That’s a court for you. It has to be convinced, not just argued at.';
+    if (qf('ruling') === 'asis') return 'As written, then. The water will run clear. You have the Guild’s word on it.';
     if (qf('thirdShown') && /^crew/.test(qf('ruling') || '')) return 'A Lowmarket crew. Rook leading. ...Don’t look at me like that, student. I’ll say it: that was a better answer than mine.';
     return 'Ten days. Every Harbor home. Safer, not safe. I’ll hold myself to it.';
   },
@@ -2778,7 +2783,7 @@ const M2 = {
     return who + ' has the drain rebuilt and is sealing the cistern. Filters went in within ten days. ' + sand + ' Sabine’s count of new Harbor households is the lowest since the storm. She won’t say yet how much of that is the filters, the repairs, or people still drawing from Rope Street.' + (qf('defined') ? ' The contract has her keep counting for a full month after the seal.' : '');
   },
   orenClosing() {
-    let s = { kept: 'Promises in writing. Eudora would have liked that.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';
+    let s = { kept: qf('defined') ? 'Promises in writing. Eudora would have liked that.' : 'A good crew, and the right money. I wish we had written down what "clean" means.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';
     if (qf('m2letter')) s += ' And Eudora’s letter, {name}. "The Temple." She meant the old logic hall, above the Archive. Its doors only open for sound conclusions.';
     else if (qhas('q_oil')) s += ' And Dunn’s book says the steward’s seal ordered that oil. Not Ione. Someone in the Archive knew more than they said.';
     else s += ' Somewhere up the hill, someone still knows what happened the night the Academy burned.';
@@ -2796,7 +2801,8 @@ const M2 = {
     const E = { kept: ['Promises in Writing', 'The cistern is being sealed, the standard is written down, and the money came from where it was always meant to.'],
       costly: ['The Library Waits', 'The cistern is being sealed. The last of the Academy library paid for it.'],
       vague: ['Clear as Promised', 'The Guild kept its word, to the letter.'],
-      stopgap: ['Sand and Hope', 'Filters for now. The cistern waits.'] }[M2.ending()];
+      stopgap: ['Sand and Hope', 'Filters for now. The cistern waits.'] }[M2.ending()].slice();
+    if (M2.ending() === 'kept' && !qf('defined')) { E[0] = 'A Promise, Not in Writing'; E[1] = 'The cistern is being sealed, and the money came from where it was always meant to. Nobody wrote down what "clean" means.'; }
     const L = [];
     const rec = { guild: 'the guild’s rebuild with a written standard', crew: 'a Lowmarket crew under Tamsin Rook', filters: 'Marrow’s filters', asis: 'the guild’s bid as written', hale: 'a Lowmarket crew with no one named to lead it' }[qf('rec')] || 'nothing in particular';
     L.push('You recommended ' + rec + '.' + (qf('overruled') ? ' The court ruled otherwise.' : ' The court agreed.'));
@@ -5173,7 +5179,7 @@ const M7 = {
     return M7.libraryFunded() ? 'The Last Council. Whether there’s an Academy at all. ...Hale asked for you by name. I don’t know whether that’s good.' : 'The Last Council. Whether there’s an Academy at all. I keep thinking about those fifteen hundred books. ...Hale asked for you by name.';
   },
   ending() { return cf('finding') || 'deadlock'; },
-  copyLine() { return 'Recommendation: ' + (cf('concl') || '—') + ' | Finding: ' + (cf('finding') || '—') + ' | Stated Hale’s case: ' + (cf('steelman') ? 'yes' : 'no') + ' | Oren: ' + (cf('orenPromised') ? 'promised' : cf('orenHonest') ? 'told the truth' : 'dodged'); },
+  copyLine() { return 'Recommendation: ' + (cf('concl') || '—') + ' | Finding: ' + (cf('finding') || '—') + ' | Stated Hale’s case: ' + (cf('steelman') ? 'yes' : 'no') + ' | Oren: ' + (!cf('orenAsked') ? 'not asked' : cf('orenPromised') ? 'promised' : cf('orenHonest') ? 'told the truth' : 'dodged'); },
   endInfo() {
     const E = { health: ['What It Costs', 'The drains, the wall and the fire stores. The library waits.'], library: ['The Long Memory', 'The library and the wall, with a reserve. The drains wait.'],
       start: ['A Start on Both', 'The drains, the wall, and the first of the books. The fire stores wait.'], deadlock: ['Behind Closed Doors', 'The House couldn’t agree, and the council decided without it.'],
@@ -5306,10 +5312,10 @@ Object.assign(NODES, {
     lantern: { words: ['never be rebuilt'], note: 'The Academy failed Lowmarket. Does it follow that it must end, rather than change?' },
     ch: [
       { id: 'show', present: true },
-      { id: 'follow', lan: true, t: 'That doesn’t follow. That it failed Lowmarket is a reason to change it. Whether to end it is a further question.', go: 'm8.c.4', fx: () => { G.crowd(3); G.note('remedy', 'At the Last Council, Hale: the Academy failed Lowmarket, so it should never be rebuilt. You granted the first and showed the second didn’t follow.'); },
+      { id: 'follow', lan: true, t: 'That doesn’t follow. That it failed Lowmarket is a reason to change it. Whether to end it is a further question.', go: 'm8.c.4', fx: () => { G.crowd(3); G.note('remedy', 'At the Last Council, Hale: the Academy failed Lowmarket, so it should never be rebuilt. ' + (lf('conceded') ? 'You granted the first and showed the second didn’t follow.' : 'You showed that the second doesn’t follow from the first.')); },
         why: { tone: 'ok', t: 'The right distinction. A written plan for a different Academy would make it concrete.' } },
       { id: 'agree', t: 'Then I suppose it shouldn’t be rebuilt.', go: 'm8.c.4',
-        why: { tone: 'bad', t: 'You granted the criticism, which was right, and then the conclusion along with it. "It failed us" doesn’t settle "end it" over "change it."' } },
+        why: () => ({ tone: 'bad', t: (lf('conceded') ? 'You granted the criticism, which was right, and then the conclusion along with it.' : 'First you wouldn’t grant the criticism, which was right; now you grant the conclusion, which it doesn’t support.') + ' "It failed us" doesn’t settle "end it" over "change it."' }) },
     ] },
   'm8.c.3p': { sp: 'you', crowd: true, t: 'Eudora and Proctor Wyn have written a plan: lectures open to anyone, the Archive open every evening, accounts on the gate every month, a Lowmarket seat on the Academy’s council, and not one crown from Lowmarket’s waterworks money, ever again. It isn’t "the Academy as it was, or no Academy." There’s a third door.', next: 'm8.c.3r' },
   'm8.c.3r': { sp: 'tessaly', crowd: true, t: 'Noted. The council has more than two choices.', fx: () => G.set('dilemmaShown'), next: 'm8.c.4' },
@@ -5361,7 +5367,7 @@ Object.assign(NODES, {
       { id: 'never', t: 'The Academy took Lowmarket’s repair money and kept its doors shut. Don’t rebuild it. Give the hill to Lowmarket’s market, and let Ione keep a reading room.', go: 'm8.c.vote', fx: () => { G.set('concl', 'never'); G.crowd(4); },
         why: { tone: 'ok', t: 'A choice you may make. But there’s a written plan to change it. Ending it gives up what it could be for Lowmarket.' } },
       { id: 'asis', t: 'The Academy was this city’s pride for two hundred years, and its faults were a few people’s faults. Rebuild it as it was, and trust its masters to do better.', go: 'm8.c.vote', fx: () => { G.set('concl', 'asis'); G.crowd(-6); G.trust(-2); },
-        why: { tone: 'bad', t: 'You granted that it failed Lowmarket, then asked for it back unchanged.' } },
+        why: () => ({ tone: 'bad', t: lf('conceded') ? 'You granted that it failed Lowmarket, then asked for it back unchanged.' : 'The record shows it failed Lowmarket, and you asked for it back unchanged.' }) },
       { id: 'delay', t: 'Feelings are too raw on both sides tonight. Wait a year, until tempers cool, and decide then with clearer heads and better numbers.', go: 'm8.c.vote', fx: () => G.set('concl', 'delay'),
         why: { tone: 'bad', t: 'Waiting isn’t neutral: the donors on the hill can rebuild without the council. And nothing a year would add is missing tonight: the criticism, the plan and the costs are all on the table.' } },
     ] },
@@ -5388,7 +5394,7 @@ Object.assign(PRESENT, {
         why: { tone: 'ok', t: 'Accounts answer part of it. What the Academy would do differently answers the rest.' } },
     },
     miss: {
-      l_log: { t: 'The waterworks log supports Hale’s criticism, which you’ve granted. It doesn’t touch whether the Academy should end.', crowd: 0 },
+      get l_log() { return { t: 'The waterworks log supports Hale’s criticism' + (lf('conceded') ? ', which you’ve granted' : '') + '. It doesn’t touch whether the Academy should end.', crowd: 0 }; },
       l_ione: { t: 'Ione’s petition supports Hale’s criticism. It doesn’t touch whether the Academy should end.', crowd: 0 },
       l_masters: { t: 'What the masters did answers a different claim.' },
       l_record: { t: 'Sabine’s record answers a different claim.' },
@@ -6389,7 +6395,7 @@ ACADEMY.THEATRE = {
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.15';
+const VERSION = '0.8.16';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -6717,7 +6723,10 @@ function backupSnapshot() {
   const bundle=JSON.parse(JSON.stringify({app:'lantern-of-reason',format:2,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET,academy}));
   // Older saves' timing records predate these counters; the game reads a missing one as 0, so the backup writes 0. Storage is not changed.
   const fillTm=s=>{if(!isObj(s))return;for(const t of [s.tm].concat(isObj(s.history)?Object.values(s.history).map(h=>h&&h.tm):[]))if(isObj(t))for(const k of ['shown','missed','ledgerMiss'])if(!Object.prototype.hasOwnProperty.call(t,k))t[k]=0;};
-  [bundle.campaign,bundle.previous,bundle.replay,bundle.academy].concat(bundle.starts&&isObj(bundle.starts.snaps)?Object.values(bundle.starts.snaps):[]).forEach(fillTm);
+  // The game also plays saves from before missions, the record and the purse. On these copies the missing parts get what a new game has.
+  const fillOld=s=>{if(!isObj(s)||!saveOk(s))return;const base=newState(s.name);for(const k of Object.keys(base))if(s[k]==null&&k!=='scene')s[k]=base[k];if(!Object.prototype.hasOwnProperty.call(s,'scene'))s.scene=null;if(isObj(s.tm))for(const k of Object.keys(base.tm))if(s.tm[k]==null)s.tm[k]=base.tm[k];};
+  const copies=[bundle.campaign,bundle.previous,bundle.replay].concat(bundle.starts&&isObj(bundle.starts.snaps)?Object.values(bundle.starts.snaps):[]);
+  copies.forEach(fillOld);copies.concat(bundle.academy).forEach(fillTm);
   try { return validateBackup(bundle); }
   catch(e) {
     // name the Academy when it is the part that can't be backed up
@@ -6941,7 +6950,7 @@ const LOOKS = {
 const ENTS = [
   // district people
   { id: 'fenn', map: 'district', x: 16, y: 11, kind: 'npc', name: 'Fenn', look: 'fenn',
-    act: () => { if (f('traced') && !f('fennCorrected')) return 'fenn.back'; if (!f('fennTalked')) { G.set('fennTalked'); return 'fenn.start'; } if (f('trace1') && !f('traced')) return 'fenn.wait'; return 'fenn.idle'; } },
+    act: () => { if (f('traced') && !f('fennCorrected')) return 'fenn.back'; if (!f('fennTalked')) { G.set('fennTalked'); return 'fenn.start'; } if (!f('trace1') && !f('traced')) return 'fenn.clarify'; if (f('trace1') && !f('traced')) return 'fenn.wait'; return 'fenn.idle'; } },
   { id: 'hale', map: 'district', x: 23, y: 11, kind: 'npc', name: 'Councilor Hale', look: 'hale', act: () => 'hale.start' },
   { id: 'sabine', map: 'district', x: 30, y: 13, kind: 'npc', name: 'Sabine', look: 'sabine', act: () => f('metSabine') ? 'sabine.ask' : 'sabine.start' },
   { id: 'hollis', map: 'district', x: 5, y: 13, kind: 'npc', name: 'Hollis', look: 'hollis', act: () => has('brewery') ? 'hollis.idle' : 'hollis.start' },
@@ -7404,8 +7413,14 @@ function afterTyped() {
   else {
     const more = D.pages && D.page < D.pages.length - 1;
     $('#dlgNext').innerHTML = more ? 'More (' + (D.page + 1) + ' of ' + D.pages.length + ') &#9656;' : 'Continue &#9656;';
-    $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true });
+    $('#dlgNext').hidden = false; if (!modalOpen()) $('#dlgNext').focus({ preventScroll: true });
   }
+}
+/* the conversation's own control, for when a panel over it closes */
+function focusDialog() {
+  if (!D || D.typing || isTouch && D.node.ch) return;
+  const b = $('#dlgNext').hidden ? $('#dlgChoices').querySelector('button:not([disabled])') : $('#dlgNext');
+  if (b) b.focus({ preventScroll: true });
 }
 /* Choice order is shuffled once per game, so the sound answer isn't always first. Exits stay last. */
 const LAST_IDS = new Set(['leave', 'no']);
@@ -7442,7 +7457,7 @@ function renderChoices() {
     { const inner = b.onclick, nid = D.id, view = D.view; b.onclick = (ev) => { if (!D || D.id !== nid || D.view !== view || !b.isConnected || b.dataset.used) return; if (!c.present && !c.toy) b.dataset.used = '1'; inner(ev); }; }
     box.appendChild(b);
   }
-  const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
+  const first = box.querySelector('button:not([disabled])'); if (first && !isTouch && !modalOpen()) first.focus({ preventScroll: true });
 }
 function pick(c) {
   const id = D.id;
@@ -7453,7 +7468,7 @@ function pick(c) {
   if (why) {
     S.stats[why.tone] = (S.stats[why.tone] || 0) + 1;
     logReflection(id, fillName(resolve(c.t)), why);
-    if (D.node.key) { if (why.tone === 'good') SFX.good(); else if (why.tone === 'bad') SFX.bad(); showWhy(why, go); }
+    if (D.node.key) { if (why.tone === 'good') SFX.good(); else if (why.tone === 'bad') SFX.bad(); D.locked = true; $('#lanternBtnD').hidden = true; showWhy(why, go); } // answered once
     else go();
   } else go();
   saveSoon();
@@ -7607,6 +7622,7 @@ function closeModal() {
     modalHideBackground(false);
     const back = modalLastFocus; modalLastFocus = null;
     if (back && back !== document.body && document.contains(back) && back.getClientRects().length) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    focusDialog();
   }
   checkTriggers();
 }
@@ -7934,9 +7950,12 @@ function update(dt) {
   let [dx, dy] = inputDir();
   if (dx || dy) { path = null; pathTarget = null; }
   else if (path) {
-    const [px, py] = path[0]; const vx = px - S.x, vy = py - S.y; const d = Math.hypot(vx, vy);
-    if (d < 3) { path.shift(); if (!path.length) { path = null; const t = pathTarget; pathTarget = null; if (t) arriveAt(t); return; } }
-    else { dx = vx / d; dy = vy / d; }
+    // a point reached on the way is passed, not stopped at: aim at the next one at once
+    for (;;) {
+      const [px, py] = path[0]; const vx = px - S.x, vy = py - S.y; const d = Math.hypot(vx, vy);
+      if (d >= 3) { dx = vx / d; dy = vy / d; break; }
+      path.shift(); if (!path.length) { path = null; const t = pathTarget; pathTarget = null; if (t) arriveAt(t); return; }
+    }
   }
   moving = !!(dx || dy);
   if (!moving) { if (wasMoving) sayNear(); wasMoving = false; return; }
@@ -8846,7 +8865,7 @@ function newGame(fromEnding) {
     clearTimeout(saveTimer); S = next; OWN = { key: GKEY, raw, s: S }; SAVEFAIL.camp = null; SAVEFAIL.backup = null;
     modalOnClose = null; closeModal(); startIntro();
   };
-  $('#nameGo').onclick = go; $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  $('#nameGo').onclick = go; $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
 }
 /* letters (any script), digits, spaces, apostrophes and hyphens; Unicode property escapes need Safari 11.1, so older engines fall back to a plain list */
 let NAME_RE = null; try { NAME_RE = new RegExp('[^\\p{L}\\p{N} \'\\-]', 'gu'); } catch (e) { NAME_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF \'\-]/g; }
@@ -9174,10 +9193,15 @@ function startAcademy() {
     S = st; ownSlot(); save();
     startIntro(ACADEMY_INTRO, 'Walk into the square');
   };
-  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
+}
+/* a bench finished in an older version, but left without pressing Finish, gave no card */
+function acOwedCards() {
+  const a = acState(); if (!a) return;
+  for (const W of Object.values(ACADEMY.WORKSHOPS)) for (const b of W.benches) if (b.card && !a.cards[b.card] && acBenchDone(b.id)) { a.cards[b.card] = Date.now(); a.cardOrder.push(b.card); }
 }
 function enterAcademy(st) {
-  S = st; ownSlot(); delete S.resume; acPieces(); enterWorld();
+  S = st; ownSlot(); delete S.resume; acPieces(); acOwedCards(); enterWorld();
   if (!S.ac.started) { S.ac.started = true; save(); setTimeout(() => { if (!D && !modalOpen()) startDialog('ac.start'); }, 450); }
 }
 /* the campaign's intro ends in finishIntro(); for the Academy the same intro screen ends in the square */
@@ -9294,6 +9318,7 @@ function stepMark(bench, i) {
   if ((a.benches[bench.id] || 0) < i + 1) a.benches[bench.id] = i + 1;
   if (i + 1 >= bench.steps.length) a.benches[bench.id] = bench.steps.length;
   save();
+  if (i + 1 >= bench.steps.length && bench.card) acEarn(bench.card); // at once: leaving instead of pressing Finish keeps the card
 }
 function stepDone(wid, bench, i) {
   stepMark(bench, i);
@@ -9981,12 +10006,15 @@ function thDrawProp(g, kind, cx, fy, k, s, t, red) {
   g.restore();
 }
 
+/* Shift or Caps Lock may change while a letter key is held: it is still the same key */
+const keyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 function wire() {
+  let padFinger = null; // the finger on the pad: another one lifting does not stop the walk
   window.addEventListener('keydown', (e) => {
     ac();
     modalTrapTab(e);
     if (e.key === 'Escape') { if (modalOpen()) { closeModal(); e.preventDefault(); } return; }
-    if (screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); introNext(); return; }
+    if (screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) { if (e.target instanceof HTMLButtonElement) return; e.preventDefault(); if (e.repeat) return; introNext(); return; }
     if (modalOpen()) return;
     if (screen !== 'world') return;
     if (D) {
@@ -9998,21 +10026,21 @@ function wire() {
     if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) return;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') { e.preventDefault(); interact(); return; }
     if (e.key === 'l' || e.key === 'L') { toggleLantern(); return; }
-    if (e.key === 'j' || e.key === 'J') { openJournal(); return; }
+    if (e.key === 'j' || e.key === 'J') { if (S && S.academy) openAlbum(); else openJournal(); return; }
     if (e.key.startsWith('Arrow')) e.preventDefault();
-    keys[e.key] = true;
+    keys[keyName(e)] = true;
   });
-  window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+  window.addEventListener('keyup', (e) => { keys[keyName(e)] = false; });
   window.addEventListener('blur', () => stopMove());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
   window.addEventListener('pagehide', () => save());
   ['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound || SET.music) ac(); }, { passive: true }));
   setInterval(musicTick, 200);
-  window.addEventListener('pointerup', () => { padDir = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
+  window.addEventListener('pointerup', (e) => { if (padDir && padFinger !== null && e.pointerId !== padFinger) return; padDir = null; padFinger = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
   // pad
   document.querySelectorAll('#dpad button').forEach((b) => {
     const d = b.dataset.d.split(',').map(Number);
-    const on = (e) => { e.preventDefault(); ac(); try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } padDir = d; path = null; b.classList.add('held'); };
+    const on = (e) => { e.preventDefault(); ac(); try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } padDir = d; padFinger = e.pointerId; path = null; b.classList.add('held'); };
     const off = (e) => { if (padDir === d) padDir = null; b.classList.remove('held'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -10711,7 +10739,8 @@ function ciUnpick() { if (!CI || CI.busy) return; CI.sel = null; $('#ciWork').cl
 /* the pour itself: the jug tips, then a lid (won't pour), a vessel that fills and holds, or one that fills and cracks */
 function ciAnim(r) {
   const V = CI.ves, steps = [];
-  if (V.state !== 'empty') steps.push((next) => { V.state = 'empty'; V.prem = -1; V.tgt = 0; next(); }, brWait(420));
+  // decided when it runs, not now: the steps for several tries are made before the first one is poured
+  steps.push((next) => { if (V.state === 'empty') return next(); V.state = 'empty'; V.prem = -1; V.tgt = 0; brWait(420)(next); });
   steps.push((next) => { CI.jugT = 1; next(); }, brWait(380), (next) => { CI.stream = true; SFX.blip(); next(); });
   if (r.fate === 'nopour') steps.push((next) => { V.state = 'lid'; V.prem = r.premise; V.t = performance.now(); CI.mira = { re: 'shake', t: performance.now() }; next(); }, brWait(800));
   else steps.push((next) => { V.tgt = 0.82; next(); }, brWait(950));

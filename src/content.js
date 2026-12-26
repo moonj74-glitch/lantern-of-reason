@@ -281,6 +281,8 @@ const sparedShort = () => G.has('fishmarket') ? 'The fish-stall folk breathe the
 /* ---------- Dialogue and debate script ----------
    Node: { sp, t, next | ch | end, fx, crowd, lantern:{words,note} }
    Choice: { id, tag, t, if, need, needHint, lan, fx, why:{tone,t}, go } */
+/* Was the first case what the player put to Hale at hear.2? A save made there by an older version does not say; then, holding it counts. */
+function toldFirstCase() { return f('timingBy') === 'firstcase' || (!f('timingBy') && has('firstcase')); }
 const NODES = {
 
   /* ===== Opening ===== */
@@ -627,19 +629,20 @@ const NODES = {
         why: { tone: 'good', t: 'You split a true grievance from an unsupported cause, so the crowd can agree with the first without swallowing the second.' } },
       { id: 'deny', t: 'The council has done its best for this district.', go: 'hear.1d', fx: () => { G.crowd(-12); G.trust(-1); },
         why: { tone: 'bad', t: 'Everyone here can see the pumps. Denying a grievance people have lived with costs you their trust for everything that follows.' } },
-      { id: 'label', t: 'Everyone see what he’s doing? Fear and a scapegoat. Oldest trick there is.', go: 'hear.1d',
+      { id: 'label', t: 'Everyone see what he’s doing? Fear and a scapegoat. Oldest trick there is.', go: 'hear.1e',
         fx: () => { G.crowd(-8); G.trust(-1); G.note('attack', 'At the hearing you dismissed Hale’s speech as "fear and a scapegoat" instead of answering what he’d said, including the part that was true.'); },
         why: { tone: 'bad', t: 'You may even be describing the tactic accurately. But you answered with a label, and he had said something true.' } },
     ] },
   'hear.1p': { sp: 'hale', crowd: true, t: '...If they sail and the sickness stays, I’ll say so, right here. It won’t come to that.', next: 'hear.1b' },
   'hear.1d': { sp: 'fenn', crowd: true, t: 'Done its best? Look at our pumps!', next: 'hear.2' },
+  'hear.1e': { sp: 'fenn', crowd: true, t: 'A trick? The pumps are still broken!', next: 'hear.2' },
   'hear.1r': { sp: 'hale', crowd: true, t: () => f('concededNeglect') ? 'Well. An Academy student who admits it. That’s new.' : '...', next: 'hear.2' },
 
   'hear.2': { sp: 'hale', crowd: true, t: 'Then hear the rest. The ship came. The sickness came. What more do you need?',
     ch: [
       { id: 'show', present: true },
       { id: 'ask', if: () => !has('firstcase'), t: 'Was anyone sick before the ship docked? Sabine, you’d know.', go: 'hear.2a',
-        fx: () => { G.crowd(6); G.set('timingAnswered'); G.clue('firstcase'); G.note('test', 'You asked Sabine, in front of everyone, whether anyone was sick before the ship came. Someone was.');
+        fx: () => { G.crowd(6); G.set('timingAnswered'); G.set('timingBy', 'firstcase'); G.clue('firstcase'); G.note('test', 'You asked Sabine, in front of everyone, whether anyone was sick before the ship came. Someone was.');
           G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
         why: { tone: 'ok', t: 'You asked the question that could break his claim, in public, without knowing the answer. It worked. Knowing beforehand would have let you plan.' } },
       { id: 'vague', t: 'Timing doesn’t prove anything.', go: 'hear.3', fx: () => G.crowd(1),
@@ -652,10 +655,11 @@ const NODES = {
   'hear.2s': { sp: 'sabine', crowd: true, t: 'It’s true. Tobin’s boy. I wrote it down the day I saw him.', next: 'hear.2n' },
   'hear.2c': { sp: 'saya', crowd: true, t: 'It’s true. Come aboard and count us.', next: 'hear.2n' },
   'hear.2a': { sp: 'sabine', crowd: true, t: 'Yes. Tobin’s boy, four days before that ship came in.', next: 'hear.2n' },
-  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (has('firstcase') ? 'One sick boy before the ship, and dozens after it.' : f('timingBy') === 'crew' ? 'One sailor and his bad luck, and dozens of our people sick since they came.' : f('timingBy') === 'log' ? 'A drain? Drains have leaked down here for years, and nobody got sick like this until they came.' : f('timingBy') === 'wren' ? 'Cloudy water? The word of a child, against dozens of our people sick since they came.' : 'That tells us where the sickness is now, not who brought it.') + ' The sickness spread once they came. You can\u2019t wave that away.',
+  'hear.2n': { key: true, sp: 'hale', crowd: true, t: () => (toldFirstCase() ? 'One sick boy before the ship, and dozens after it.' : f('timingBy') === 'crew' ? 'One sailor and his bad luck, and dozens of our people sick since they came.' : f('timingBy') === 'log' ? 'A drain? Drains have leaked down here for years, and nobody got sick like this until they came.' : f('timingBy') === 'wren' ? 'Cloudy water? The word of a child, against dozens of our people sick since they came.' : 'That tells us where the sickness is now, not who brought it.') + ' The sickness spread once they came. You can\u2019t wave that away.',
     ch: [
-      { id: 'posthoc', tag: 'Name it', t: () => 'That’s still "after this, therefore because of this." Post hoc. More cases after the ship doesn’t show the ship caused them. A sickness spreads after it starts, whatever started it.' + (has('firstcase') ? ' And the first case came before the ship.' : f('timingBy') === 'crew' ? ' And the one Vessari who fell ill drank from our pump.' : f('timingBy') === 'log' ? ' And the drain over that cistern collapsed before they ever came.' : ' And the water went cloudy before they ever came.'), go: 'hear.3', fx: () => G.crowd(4),
-        why: { tone: 'good', t: 'The name landed because you’d already shown the gap. A label after the evidence helps people remember; a label instead of evidence just sounds clever.' } },
+      { id: 'posthoc', tag: 'Name it', t: () => 'That’s still "after this, therefore because of this." Post hoc. More cases after the ship doesn’t show the ship caused them. A sickness spreads after it starts, whatever started it.' + (toldFirstCase() ? ' And the first case came before the ship.' : f('timingBy') === 'crew' ? ' And the one Vessari who fell ill drank from our pump.' : f('timingBy') === 'log' ? ' And the drain over that cistern collapsed before they ever came.' : f('timingBy') === 'wren' ? ' And the water went cloudy before they ever came.' : ''), go: 'hear.3', fx: () => G.crowd(4),
+        why: () => (f('timingBy') === 'other' ? { tone: 'ok', t: 'The right name for it. But nothing you showed him was about timing, so the label had to stand on its own. After evidence, it would have helped people remember.' }
+          : { tone: 'good', t: 'The name landed because you’d already shown the gap. A label after the evidence helps people remember; a label instead of evidence just sounds clever.' }) },
       { id: 'adhom', tag: 'Name it', t: 'That’s an ad hominem.', go: 'hear.3', fx: () => G.trust(-1),
         why: { tone: 'bad', t: 'Hale didn’t attack anyone personally just now; he pointed at the numbers. Misnaming a flaw costs you: people stop trusting your labels.' } },
       { id: 'straw', tag: 'Name it', t: 'That’s a straw man.', go: 'hear.3', fx: () => G.trust(-1),
@@ -1013,7 +1017,7 @@ const PRESENT = {
     then: 'hear.2n',
     ok: {
       firstcase: { tier: 'strong', go: 'hear.2d',
-        fx: () => { G.crowd(12); G.trust(1); G.set('timingAnswered'); G.note('test', 'Hale said the sickness came after the ship. Sabine’s ledger showed it came before.');
+        fx: () => { G.crowd(12); G.trust(1); G.set('timingAnswered'); G.set('timingBy', 'firstcase'); G.note('test', 'Hale said the sickness came after the ship. Sabine’s ledger showed it came before.');
           G.note('posthoc', 'Hale’s reasoning: the ship came, then the sickness came, so the ship caused it. The first case came four days before the ship.'); },
         why: { tone: 'good', t: 'His argument depends on the sickness following the ship. It started before the ship, so the ship can’t be where it began.' } },
       crew: { tier: 'strong', go: 'hear.2v',

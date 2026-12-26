@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.15';
+const VERSION = '0.8.16';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -330,7 +330,10 @@ function backupSnapshot() {
   const bundle=JSON.parse(JSON.stringify({app:'lantern-of-reason',format:2,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET,academy}));
   // Older saves' timing records predate these counters; the game reads a missing one as 0, so the backup writes 0. Storage is not changed.
   const fillTm=s=>{if(!isObj(s))return;for(const t of [s.tm].concat(isObj(s.history)?Object.values(s.history).map(h=>h&&h.tm):[]))if(isObj(t))for(const k of ['shown','missed','ledgerMiss'])if(!Object.prototype.hasOwnProperty.call(t,k))t[k]=0;};
-  [bundle.campaign,bundle.previous,bundle.replay,bundle.academy].concat(bundle.starts&&isObj(bundle.starts.snaps)?Object.values(bundle.starts.snaps):[]).forEach(fillTm);
+  // The game also plays saves from before missions, the record and the purse. On these copies the missing parts get what a new game has.
+  const fillOld=s=>{if(!isObj(s)||!saveOk(s))return;const base=newState(s.name);for(const k of Object.keys(base))if(s[k]==null&&k!=='scene')s[k]=base[k];if(!Object.prototype.hasOwnProperty.call(s,'scene'))s.scene=null;if(isObj(s.tm))for(const k of Object.keys(base.tm))if(s.tm[k]==null)s.tm[k]=base.tm[k];};
+  const copies=[bundle.campaign,bundle.previous,bundle.replay].concat(bundle.starts&&isObj(bundle.starts.snaps)?Object.values(bundle.starts.snaps):[]);
+  copies.forEach(fillOld);copies.concat(bundle.academy).forEach(fillTm);
   try { return validateBackup(bundle); }
   catch(e) {
     // name the Academy when it is the part that can't be backed up
@@ -554,7 +557,7 @@ const LOOKS = {
 const ENTS = [
   // district people
   { id: 'fenn', map: 'district', x: 16, y: 11, kind: 'npc', name: 'Fenn', look: 'fenn',
-    act: () => { if (f('traced') && !f('fennCorrected')) return 'fenn.back'; if (!f('fennTalked')) { G.set('fennTalked'); return 'fenn.start'; } if (f('trace1') && !f('traced')) return 'fenn.wait'; return 'fenn.idle'; } },
+    act: () => { if (f('traced') && !f('fennCorrected')) return 'fenn.back'; if (!f('fennTalked')) { G.set('fennTalked'); return 'fenn.start'; } if (!f('trace1') && !f('traced')) return 'fenn.clarify'; if (f('trace1') && !f('traced')) return 'fenn.wait'; return 'fenn.idle'; } },
   { id: 'hale', map: 'district', x: 23, y: 11, kind: 'npc', name: 'Councilor Hale', look: 'hale', act: () => 'hale.start' },
   { id: 'sabine', map: 'district', x: 30, y: 13, kind: 'npc', name: 'Sabine', look: 'sabine', act: () => f('metSabine') ? 'sabine.ask' : 'sabine.start' },
   { id: 'hollis', map: 'district', x: 5, y: 13, kind: 'npc', name: 'Hollis', look: 'hollis', act: () => has('brewery') ? 'hollis.idle' : 'hollis.start' },
@@ -1017,8 +1020,14 @@ function afterTyped() {
   else {
     const more = D.pages && D.page < D.pages.length - 1;
     $('#dlgNext').innerHTML = more ? 'More (' + (D.page + 1) + ' of ' + D.pages.length + ') &#9656;' : 'Continue &#9656;';
-    $('#dlgNext').hidden = false; $('#dlgNext').focus({ preventScroll: true });
+    $('#dlgNext').hidden = false; if (!modalOpen()) $('#dlgNext').focus({ preventScroll: true });
   }
+}
+/* the conversation's own control, for when a panel over it closes */
+function focusDialog() {
+  if (!D || D.typing || isTouch && D.node.ch) return;
+  const b = $('#dlgNext').hidden ? $('#dlgChoices').querySelector('button:not([disabled])') : $('#dlgNext');
+  if (b) b.focus({ preventScroll: true });
 }
 /* Choice order is shuffled once per game, so the sound answer isn't always first. Exits stay last. */
 const LAST_IDS = new Set(['leave', 'no']);
@@ -1055,7 +1064,7 @@ function renderChoices() {
     { const inner = b.onclick, nid = D.id, view = D.view; b.onclick = (ev) => { if (!D || D.id !== nid || D.view !== view || !b.isConnected || b.dataset.used) return; if (!c.present && !c.toy) b.dataset.used = '1'; inner(ev); }; }
     box.appendChild(b);
   }
-  const first = box.querySelector('button:not([disabled])'); if (first && !isTouch) first.focus({ preventScroll: true });
+  const first = box.querySelector('button:not([disabled])'); if (first && !isTouch && !modalOpen()) first.focus({ preventScroll: true });
 }
 function pick(c) {
   const id = D.id;
@@ -1066,7 +1075,7 @@ function pick(c) {
   if (why) {
     S.stats[why.tone] = (S.stats[why.tone] || 0) + 1;
     logReflection(id, fillName(resolve(c.t)), why);
-    if (D.node.key) { if (why.tone === 'good') SFX.good(); else if (why.tone === 'bad') SFX.bad(); showWhy(why, go); }
+    if (D.node.key) { if (why.tone === 'good') SFX.good(); else if (why.tone === 'bad') SFX.bad(); D.locked = true; $('#lanternBtnD').hidden = true; showWhy(why, go); } // answered once
     else go();
   } else go();
   saveSoon();
@@ -1220,6 +1229,7 @@ function closeModal() {
     modalHideBackground(false);
     const back = modalLastFocus; modalLastFocus = null;
     if (back && back !== document.body && document.contains(back) && back.getClientRects().length) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    focusDialog();
   }
   checkTriggers();
 }
@@ -1547,9 +1557,12 @@ function update(dt) {
   let [dx, dy] = inputDir();
   if (dx || dy) { path = null; pathTarget = null; }
   else if (path) {
-    const [px, py] = path[0]; const vx = px - S.x, vy = py - S.y; const d = Math.hypot(vx, vy);
-    if (d < 3) { path.shift(); if (!path.length) { path = null; const t = pathTarget; pathTarget = null; if (t) arriveAt(t); return; } }
-    else { dx = vx / d; dy = vy / d; }
+    // a point reached on the way is passed, not stopped at: aim at the next one at once
+    for (;;) {
+      const [px, py] = path[0]; const vx = px - S.x, vy = py - S.y; const d = Math.hypot(vx, vy);
+      if (d >= 3) { dx = vx / d; dy = vy / d; break; }
+      path.shift(); if (!path.length) { path = null; const t = pathTarget; pathTarget = null; if (t) arriveAt(t); return; }
+    }
   }
   moving = !!(dx || dy);
   if (!moving) { if (wasMoving) sayNear(); wasMoving = false; return; }
@@ -2459,7 +2472,7 @@ function newGame(fromEnding) {
     clearTimeout(saveTimer); S = next; OWN = { key: GKEY, raw, s: S }; SAVEFAIL.camp = null; SAVEFAIL.backup = null;
     modalOnClose = null; closeModal(); startIntro();
   };
-  $('#nameGo').onclick = go; $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  $('#nameGo').onclick = go; $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
 }
 /* letters (any script), digits, spaces, apostrophes and hyphens; Unicode property escapes need Safari 11.1, so older engines fall back to a plain list */
 let NAME_RE = null; try { NAME_RE = new RegExp('[^\\p{L}\\p{N} \'\\-]', 'gu'); } catch (e) { NAME_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF \'\-]/g; }
@@ -2787,10 +2800,15 @@ function startAcademy() {
     S = st; ownSlot(); save();
     startIntro(ACADEMY_INTRO, 'Walk into the square');
   };
-  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
+}
+/* a bench finished in an older version, but left without pressing Finish, gave no card */
+function acOwedCards() {
+  const a = acState(); if (!a) return;
+  for (const W of Object.values(ACADEMY.WORKSHOPS)) for (const b of W.benches) if (b.card && !a.cards[b.card] && acBenchDone(b.id)) { a.cards[b.card] = Date.now(); a.cardOrder.push(b.card); }
 }
 function enterAcademy(st) {
-  S = st; ownSlot(); delete S.resume; acPieces(); enterWorld();
+  S = st; ownSlot(); delete S.resume; acPieces(); acOwedCards(); enterWorld();
   if (!S.ac.started) { S.ac.started = true; save(); setTimeout(() => { if (!D && !modalOpen()) startDialog('ac.start'); }, 450); }
 }
 /* the campaign's intro ends in finishIntro(); for the Academy the same intro screen ends in the square */
@@ -2907,6 +2925,7 @@ function stepMark(bench, i) {
   if ((a.benches[bench.id] || 0) < i + 1) a.benches[bench.id] = i + 1;
   if (i + 1 >= bench.steps.length) a.benches[bench.id] = bench.steps.length;
   save();
+  if (i + 1 >= bench.steps.length && bench.card) acEarn(bench.card); // at once: leaving instead of pressing Finish keeps the card
 }
 function stepDone(wid, bench, i) {
   stepMark(bench, i);
@@ -3594,12 +3613,15 @@ function thDrawProp(g, kind, cx, fy, k, s, t, red) {
   g.restore();
 }
 
+/* Shift or Caps Lock may change while a letter key is held: it is still the same key */
+const keyName = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
 function wire() {
+  let padFinger = null; // the finger on the pad: another one lifting does not stop the walk
   window.addEventListener('keydown', (e) => {
     ac();
     modalTrapTab(e);
     if (e.key === 'Escape') { if (modalOpen()) { closeModal(); e.preventDefault(); } return; }
-    if (screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); introNext(); return; }
+    if (screen === 'intro' && (e.key === 'Enter' || e.key === ' ')) { if (e.target instanceof HTMLButtonElement) return; e.preventDefault(); if (e.repeat) return; introNext(); return; }
     if (modalOpen()) return;
     if (screen !== 'world') return;
     if (D) {
@@ -3611,21 +3633,21 @@ function wire() {
     if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof HTMLButtonElement) return;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'e' || e.key === 'E') { e.preventDefault(); interact(); return; }
     if (e.key === 'l' || e.key === 'L') { toggleLantern(); return; }
-    if (e.key === 'j' || e.key === 'J') { openJournal(); return; }
+    if (e.key === 'j' || e.key === 'J') { if (S && S.academy) openAlbum(); else openJournal(); return; }
     if (e.key.startsWith('Arrow')) e.preventDefault();
-    keys[e.key] = true;
+    keys[keyName(e)] = true;
   });
-  window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+  window.addEventListener('keyup', (e) => { keys[keyName(e)] = false; });
   window.addEventListener('blur', () => stopMove());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
   window.addEventListener('pagehide', () => save());
   ['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound || SET.music) ac(); }, { passive: true }));
   setInterval(musicTick, 200);
-  window.addEventListener('pointerup', () => { padDir = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
+  window.addEventListener('pointerup', (e) => { if (padDir && padFinger !== null && e.pointerId !== padFinger) return; padDir = null; padFinger = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
   // pad
   document.querySelectorAll('#dpad button').forEach((b) => {
     const d = b.dataset.d.split(',').map(Number);
-    const on = (e) => { e.preventDefault(); ac(); try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } padDir = d; path = null; b.classList.add('held'); };
+    const on = (e) => { e.preventDefault(); ac(); try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } padDir = d; padFinger = e.pointerId; path = null; b.classList.add('held'); };
     const off = (e) => { if (padDir === d) padDir = null; b.classList.remove('held'); };
     b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -4324,7 +4346,8 @@ function ciUnpick() { if (!CI || CI.busy) return; CI.sel = null; $('#ciWork').cl
 /* the pour itself: the jug tips, then a lid (won't pour), a vessel that fills and holds, or one that fills and cracks */
 function ciAnim(r) {
   const V = CI.ves, steps = [];
-  if (V.state !== 'empty') steps.push((next) => { V.state = 'empty'; V.prem = -1; V.tgt = 0; next(); }, brWait(420));
+  // decided when it runs, not now: the steps for several tries are made before the first one is poured
+  steps.push((next) => { if (V.state === 'empty') return next(); V.state = 'empty'; V.prem = -1; V.tgt = 0; brWait(420)(next); });
   steps.push((next) => { CI.jugT = 1; next(); }, brWait(380), (next) => { CI.stream = true; SFX.blip(); next(); });
   if (r.fate === 'nopour') steps.push((next) => { V.state = 'lid'; V.prem = r.premise; V.t = performance.now(); CI.mira = { re: 'shake', t: performance.now() }; next(); }, brWait(800));
   else steps.push((next) => { V.tgt = 0.82; next(); }, brWait(950));

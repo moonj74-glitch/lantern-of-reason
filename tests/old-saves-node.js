@@ -98,11 +98,16 @@ test('older-timing backup FILE (made elsewhere) is still refused on import, noth
 // Shapes the game still continues but cannot back up yet: the refusal must leave every slot untouched (see open questions).
 const noTiming=derive(({c,p})=>{for(const s of [c,p]){delete s.tm;for(const h of Object.values(s.history))delete h.tm;}});
 const preCampaign=derive(({st,c,p})=>{delete st[KEYS.NKEY];delete st[KEYS.RKEY];for(const s of [c,p]){for(const k of ['mission','history','purse'])delete s[k];Object.assign(s,{map:'district',x:656,y:250,flags:{introDone:true},clues:{},clueOrder:[],tried:{},ledger:{}});}});
-for(const [label,st,mission] of [['save with no timing record',noTiming,5],['pre-campaign Mission 1 save (no mission/history/purse)',preCampaign,1]])
-  test(label+': continues; a refused backup changes nothing',()=>{
-    const store=storageOf(st),{a,io}=boot(store),sv=a.loadSave();assert.equal(J(sv),st[KEYS.GKEY]);assert.equal(sv.mission||1,mission);
-    const before=new Map(store),w=io.writes;assert.throws(()=>a.backupSnapshot());a.downloadBackup();assert.equal(io.blob,null);assert.equal(io.writes,w);assert.deepEqual(store,before);
-  });
+test('save with no timing record: continues; a refused backup changes nothing',()=>{
+  const store=storageOf(noTiming),{a,io}=boot(store),sv=a.loadSave();assert.equal(J(sv),noTiming[KEYS.GKEY]);assert.equal(sv.mission||1,5);
+  const before=new Map(store),w=io.writes;assert.throws(()=>a.backupSnapshot());a.downloadBackup();assert.equal(io.blob,null);assert.equal(io.writes,w);assert.deepEqual(store,before);
+});
+// v0.8.16: the code check of December 26, 2026. A save the game plays can also be backed up.
+test('pre-campaign Mission 1 save (no mission/history/purse): continues, and its backup holds it with the missing parts of a new game; storage is not changed',()=>{
+  const store=storageOf(preCampaign),{a,io}=boot(store),sv=a.loadSave();assert.equal(J(sv),preCampaign[KEYS.GKEY]);assert.equal(sv.mission||1,1);
+  const before=new Map(store),b=a.backupSnapshot();assert.equal(b.campaign.mission,1);assert.equal(J(b.campaign.history),'{}');assert.equal(b.campaign.purse,0);
+  for(const k of ['name','x','y','flags','clues','notes'])assert.equal(J(b.campaign[k]),J(sv[k]),k);assert.deepEqual(store,before);
+});
 
 for(const r of results)console.log(r.join(' | '));
 const failed=results.filter(r=>r[0]==='FAIL').length;

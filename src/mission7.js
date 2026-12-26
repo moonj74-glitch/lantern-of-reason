@@ -363,7 +363,7 @@ const M7 = {
     return M7.libraryFunded() ? 'The Last Council. Whether there’s an Academy at all. ...Hale asked for you by name. I don’t know whether that’s good.' : 'The Last Council. Whether there’s an Academy at all. I keep thinking about those fifteen hundred books. ...Hale asked for you by name.';
   },
   ending() { return cf('finding') || 'deadlock'; },
-  copyLine() { return 'Recommendation: ' + (cf('concl') || '—') + ' | Finding: ' + (cf('finding') || '—') + ' | Stated Hale’s case: ' + (cf('steelman') ? 'yes' : 'no') + ' | Oren: ' + (cf('orenPromised') ? 'promised' : cf('orenHonest') ? 'told the truth' : 'dodged'); },
+  copyLine() { return 'Recommendation: ' + (cf('concl') || '—') + ' | Finding: ' + (cf('finding') || '—') + ' | Stated Hale’s case: ' + (cf('steelman') ? 'yes' : 'no') + ' | Oren: ' + (!cf('orenAsked') ? 'not asked' : cf('orenPromised') ? 'promised' : cf('orenHonest') ? 'told the truth' : 'dodged'); },
   endInfo() {
     const E = { health: ['What It Costs', 'The drains, the wall and the fire stores. The library waits.'], library: ['The Long Memory', 'The library and the wall, with a reserve. The drains wait.'],
       start: ['A Start on Both', 'The drains, the wall, and the first of the books. The fire stores wait.'], deadlock: ['Behind Closed Doors', 'The House couldn’t agree, and the council decided without it.'],
