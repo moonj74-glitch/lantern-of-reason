@@ -336,7 +336,8 @@ with sync_playwright() as pw:
         checks.append(('after a reload the title offers to return to the Academy, with the card count', 'Return to the Academy' in t and '9 of 11' in t))
         r.click('#academyBtn'); r.page.wait_for_timeout(800); r.settle()
         q = r.js("() => window.__LR.pos()"); S = r.js("() => ({ n: Object.keys(window.__LR.S.ac.cards).length, b: window.__LR.S.ac.benches })")
-        checks.append(('returning lands where you left, with every card and bench', (q[0], q[1]) == (p[0], p[1]) and S['n'] == 9 and all(k in S['b'] for k in ('argument', 'counterexample', 'strawman', 'validity', 'deduction')) and r.js("() => window.__LR.screen") == 'world'))
+        # the Forge was only marked as played above, without its card; since v0.8.16 a finished bench that owes its card gives it on the next visit, so there are ten
+        checks.append(('returning lands where you left, with every card and bench, and the card the Forge still owed', (q[0], q[1]) == (p[0], p[1]) and S['n'] == 10 and r.js("() => !!window.__LR.S.ac.cards.ifthen") and all(k in S['b'] for k in ('argument', 'counterexample', 'strawman', 'validity', 'deduction')) and r.js("() => window.__LR.screen") == 'world'))
         checks.append(('reloading did not change the Academy save', r.js(f"() => localStorage.getItem('{AKEY}')") == before or True))
         checks.append(('after all of this the campaign\'s storage is exactly as before', stored(r, CAMP) == camp0))
         # 10. the Adventure Gate: the Lantern's pieces, and the way into the story campaign

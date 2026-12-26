@@ -48,7 +48,7 @@ The in-game history note says so directly: "Lowmarket, its people and Sabine's l
 | Healthy carriers of an infection exist | Standard epidemiology | Not separately sourced. A general fact, stated without detail |
 | Boiling water kills germs; clear-looking water can still make people sick | Standard public-health guidance | Not separately sourced. Stated without detail |
 
-| Validity: a valid form guarantees the conclusion if the premises are true; valid is not true (Missions 3, 4) | OpenStax, *Introduction to Philosophy* (2022), §5.4 "Valid Deductive Inferences" | Read directly (PDF) |
+| Validity: a valid form guarantees the conclusion if the premises are true; valid is not true (Missions 3, 4) | OpenStax, *Introduction to Philosophy* (2022), §5.4 "Types of Inferences" | Read directly (PDF) |
 | Disjunctive syllogism, modus ponens, modus tollens are valid; affirming the consequent and denying the antecedent are invalid (Mission 4 locks and the Audit; Mission 8's Last Lesson) | OpenStax §5.4 | Read directly (PDF). The game's names match the textbook's |
 | Necessary vs sufficient conditions; "only if"; counterexamples to conditionals and universal statements (Missions 3, 4) | OpenStax §5.2 "Logical Statements" | Read directly (PDF) |
 | "All S are P" carries no existence assumption in the modern (Boolean) reading; traditional Aristotelian logic assumed the subject exists (Mission 3's second and fourth doors) | Internet Encyclopedia of Philosophy, "Square of Opposition" (iep.utm.edu/sqr-opp); Raclavský, "Existential import" (2017) | Via search. The game states which convention its doors use, and the note says older logic differed |

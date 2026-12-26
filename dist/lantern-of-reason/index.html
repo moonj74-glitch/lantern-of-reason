@@ -696,7 +696,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.8.16</p>
+      <p class="tfoot">Prototype v0.8.17</p>
     </div>
   </section>
 
@@ -1193,7 +1193,7 @@ const NODES = {
     ch: [
       { id: 'clarify', lan: true, if: () => !G.picked('harbor.1', 'clarify'), t: 'When you say they "brought" it, do you mean they carried it in, or did something to the water?', go: 'harbor.1c',
         fx: () => { G.crowd(4); G.note('clarify', 'Gorran said the Vessari "brought this." Carried it in? Poisoned the water? Arrived at a bad time? Each would be checked differently.');
-          G.note('equivocation', 'Gorran’s "brought this" could mean carried a sickness in, poisoned the water, or simply arrived at a bad time. His evidence (they came, then we got sick) fits only the last. His demand (pack up and go) needs one of the first two.'); },
+          G.note('equivocation', 'Gorran’s "brought this" could mean carried a sickness in, poisoned the water, or simply arrived at a bad time. His evidence (they came, then we got sick) fits all three, so it can’t show which is true. His demand (pack up and go) needs one of the first two.'); },
         why: { tone: 'good', t: 'Each meaning would be tested differently. Until you know which one he means, nobody can check it.' } },
       { id: 'distinguish', t: 'Your daughter is sick, and the council ignored this quay for years. That’s real. Whether the ship caused it is a separate question.', go: 'harbor.2',
         fx: () => { G.crowd(8); G.trust(1); G.note('distinguish', 'At the harbor you told Gorran his grievance was real while keeping the cause as a separate question.'); },
@@ -1632,7 +1632,7 @@ const SOURCES = [
   { t: 'Cholera Inquiry Committee, Report on the Cholera Outbreak in the Parish of St. James, Westminster, during the Autumn of 1854 (London, 1855).', use: 'Henry Whitehead’s probable first case at 40 Broad Street and the leaking cesspool.', status: 'Checked through secondary summaries only; whether the baby had cholera can’t be confirmed.' },
   { t: 'OpenStax, Introduction to Philosophy (Rice University, 2022), section 5.5, “Informal Fallacies.” CC BY 4.0.', use: 'False dichotomy, strawman, red herring, ad hominem, hasty generalization, biased sample, false cause.', status: 'Read directly. The game departs from it on purpose in one place: it treats appeals to emotion as relevant when the question is what matters or how urgent something is, not what caused it.' },
   { t: 'Douglas Walton, Appeal to Expert Opinion: Arguments from Authority (Penn State Press, 1997).', use: 'When an appeal to an expert is reasonable: real expertise, in the right field, what exactly they said, whether they are reliable, whether other experts agree, and what their view rests on.', status: 'Framework confirmed through secondary summaries; the questions are paraphrased.' },
-  { t: 'OpenStax, Introduction to Philosophy (Rice University, 2022), sections 5.2 “Logical Statements” and 5.4 “Valid Deductive Inferences.” CC BY 4.0.', use: 'Necessary and sufficient conditions, “only if,” valid forms, affirming the consequent and denying the antecedent (Missions 3, 4 and 8).', status: 'Read directly.' },
+  { t: 'OpenStax, Introduction to Philosophy (Rice University, 2022), sections 5.2 “Logical Statements” and 5.4 “Types of Inferences.” CC BY 4.0.', use: 'Necessary and sufficient conditions, “only if,” valid forms, affirming the consequent and denying the antecedent (Missions 3, 4 and 8).', status: 'Read directly.' },
   { t: 'Internet Encyclopedia of Philosophy, “Square of Opposition.” iep.utm.edu/sqr-opp', use: 'Existential import: in the modern reading “All A are B” doesn’t say that any A exists, so “Some A are B” doesn’t follow from it (Mission 3’s doors, Ines Vale’s question).', status: 'Checked through search summaries only; the page itself couldn’t be reached from the build environment.' },
   { t: 'David M. Lane, “Base Rates,” Online Statistics Education (onlinestatbook.com/2/probability/base_rates.html).', use: 'Compare an observed share with the share you’d expect anyway (Mission 5’s thirty of forty sour loaves, when three loaves in four are Vessari grain).', status: 'Checked through search summaries only. The game uses only that comparison, not the page’s Bayes calculation.' },
   { t: 'U.S. National Archives, “Analyze a Written Document” worksheet, intermediate level (archives.gov/education/lessons/worksheets).', use: 'Ask of any record who wrote it, who it was for, and when and where it was made (the Steward’s log in Mission 6; the Treasury files in Mission 4).', status: 'Checked through search summaries only.' },
@@ -1671,7 +1671,7 @@ const PRESENT = {
         reply: { sp: 'gorran', t: 'Then fix your drain. Doesn’t mean their ship didn’t bring the sickness.' },
         why: { tone: 'ok', t: 'It shows how the water could go bad with no ship involved. But it has no date on it, so it can’t answer his timing.' } },
       brewery: { tier: 'partial', fx: () => G.crowd(2),
-        say: 'Hollis’s brewery workers live right by the market and drink their own well water. Not one of them is sick.',
+        say: 'Hollis’s brewery workers drink their own well water, and two of them live right by the market. Not one of them is sick.',
         reply: { sp: 'gorran', t: 'Good for Hollis. My girl’s still sick.' },
         why: { tone: 'ok', t: 'Healthy people near the harbor who drink other water point at the water. But that says little about the ship, and nothing about his timing.' } },
       fishmarket: { tier: 'partial', fx: () => G.crowd(2),
@@ -6395,7 +6395,7 @@ ACADEMY.THEATRE = {
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.16';
+const VERSION = '0.8.17';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
