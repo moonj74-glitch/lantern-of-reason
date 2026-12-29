@@ -8,6 +8,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
 
+// Never treat a missing mission module as evidence that its player's save is bad.
+if (typeof MODS === 'undefined' || typeof ACADEMY === 'undefined' ||
+    [2,3,4,5,6,7,8].some(n => !MODS[n])) return;
+
 /* ---------------- storage ---------------- */
 const SKEY = 'lantern.settings.v1', GKEY = 'lantern.save.v1', BKEY = 'lantern.save.backup.v1', PKEY = 'lantern.playtest.v1';
 /* replays: a separate save slot, mission-entry snapshots of the campaign, and their own playtest answers. A replay never writes GKEY or BKEY. */
@@ -187,7 +191,9 @@ function save(explicit = false) {
     if (explicit || !cur || !cur.conflict) toast(SAVE_CONFLICT, 'bad');
     refreshSaveStatus(); return false;
   }
-  if (!explicit && OWN.s === S && OWN.key === key && !SAVEFAIL[slot] && nothingNew()) return true;
+  // A failed handoff is retried by Go on, not by saving the same ending on page hide.
+  const retryWrite = SAVEFAIL[slot] && !SAVEFAIL[slot].handoff;
+  if (OWN.s === S && OWN.key === key && !retryWrite && nothingNew() && !(slot === 'camp' && SAVEFAIL.backup)) return true;
   let out = S;
   if (D && D.ck) {
     // prepare from the active checkpoint before touching storage; a malformed checkpoint must not fall back to the later live state
@@ -196,8 +202,10 @@ function save(explicit = false) {
   }
   let backupOk = null;   // null: no backup write was attempted (no prior save, or a replay)
   /* v0.8.15: a stored save the game could not load is not copied over a backup it can load */
-  if (!S.replay && !S.academy) { const prev = lsGet(GKEY); if (prev && (loadable(prev) || !loadable(lsGet(BKEY)))) backupOk = lsSet(BKEY, prev); }
+  const pinned = slot === 'camp' && MIS() === 1 && loadable(lsGet(BKEY)) && lsGet(BKEY).seed !== S.seed;
+  const prev = slot === 'camp' && lsGet(GKEY);
   const ok = lsSet(key, out);
+  if (!pinned && ok && prev && (loadable(prev) || !loadable(lsGet(BKEY)))) backupOk = lsSet(BKEY, repaired(prev));
   if (ok) OWN = { key, raw: JSON.stringify(out), s: S };
   savePrimary(slot, ok, ctx, explicit);
   if (backupOk === true) SAVEFAIL.backup = null;
@@ -409,12 +417,14 @@ function storedAcademy() {
   if (raw === null) return null;
   try { return JSON.parse(raw); } catch (e) { throw backupError('academy'); }
 }
+function staleSession() { return !!S && OWN.s === S && rawOf(OWN.key) !== OWN.raw; }
 function backupSnapshot() {
   if(restoreBlocked)throw backupError('blocked');
-  let current=S;
-  if(S&&D&&D.ck){current=JSON.parse(D.ck.json);current.resume=D.ck.node;current.tm=S.tm;}
+  let current=staleSession()?null:S;
+  if(current&&D&&D.ck){current=JSON.parse(D.ck.json);current.resume=D.ck.node;current.tm=S.tm;}
+
   const campaign=current&&!current.replay&&!current.academy?current:loadSave();
-  const previous=lsGet(BKEY),replay=current&&current.replay&&!current.academy?current:loadReplay();
+  const previous=repaired(lsGet(BKEY)),replay=current&&current.replay&&!current.academy?current:loadReplay();
   const academy=current&&current.academy?current:storedAcademy();
   const bundle=JSON.parse(JSON.stringify({app:'lantern-of-reason',format:2,campaign,previous,replay,starts:campaign?lsGet(NKEY):null,settings:SET,academy}));
   // Older saves' timing records predate these counters; the game reads a missing one as 0, so the backup writes 0. Storage is not changed.
@@ -2500,13 +2510,13 @@ function recoveryDiscardButton() {
       try {
         const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' })), a = document.createElement('a');
         a.href = url; a.download = 'Lantern-of-Reason-recovery-record-' + new Date().toISOString().slice(0, 10) + '.json';
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+        document.body.appendChild(a); let request; a.addEventListener('click', e => { request = e; }, { once: true }); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); if (!request || request.defaultPrevented) throw new Error();
       } catch (e) { toast('The copy could not be downloaded. Nothing has changed.', 'bad'); return; }
       saved = true; b.textContent = 'Copy downloaded. Discard the record and reload';
       toast('A copy of the record was downloaded. Press the button again to discard it and reload.', 'note');
       return;
     }
-    try { localStorage.removeItem(RESTORE_KEY); } catch (e) { toast('The record could not be removed. Nothing has changed.', 'bad'); return; }
+    try { if (localStorage.getItem(RESTORE_KEY) !== raw) { toast(SAVE_CONFLICT, 'bad'); return; } localStorage.removeItem(RESTORE_KEY); } catch (e) { toast('The record could not be removed. Nothing has changed.', 'bad'); return; }
     location.reload();
   };
   const tb = document.querySelector('#title .tbtns'); if (tb) tb.appendChild(b);
@@ -2577,7 +2587,7 @@ function newGame(fromEnding) {
   const go = () => {
     const next = newState(cleanName(inp.value)), saved = lsGet(GKEY), raw = JSON.stringify(next);
     // the backup copy keeps the last campaign: the main save if it is a campaign, else the existing copy
-    const backup = saveOk(saved) && !saved.replay ? previous[0] : (previous[1] === null ? previous[0] : previous[1]);
+    const backup = loadable(saved) ? JSON.stringify(repaired(saved)) : (previous[1] === null ? previous[0] : previous[1]);
     try {
       if (!replaceStoredSlots([[GKEY, raw], [BKEY, backup], [RKEY, null], [NKEY, JSON.stringify({ seed: next.seed, snaps: { 1: next } })]], previous)) return fail(SAVE_CONFLICT);
     } catch (e) { return fail(restoreBlocked ? 'The new campaign could not start. Reload to recover the previous save.' : 'The new campaign could not be saved. Your existing progress was kept. Try again.'); }

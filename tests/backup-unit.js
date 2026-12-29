@@ -283,7 +283,9 @@ async function academyBackups(full){
    store.set(B,good);const bad=JSON.parse(good);spoil(bad);store.set(G,JSON.stringify(bad));page=boot();const c=page.api;c.S=JSON.parse(good);c.S.flags.two=1;
    F.set=k=>k===G;ok(c.save(true)===false,'the save itself is refused');ok(store.get(B)===good,'the good backup is still the good one: '+spoil);F.set=null;
    ok(c.save(true)===true&&JSON.parse(store.get(G)).flags.two===1&&store.get(B)===good,'the next save works, the good backup stays');
-   ok(c.save(true)===true&&JSON.parse(store.get(B)).flags.two===1,'from then on the backup follows again');}
+   ok(c.save(true)===true&&store.get(B)===good,'an unchanged explicit save keeps the distinct rollback point');
+   c.S.flags.three=1;
+   ok(c.save(true)===true&&JSON.parse(store.get(B)).flags.two===1&&!JSON.parse(store.get(B)).flags.three,'the next real change rotates the recovered primary');}
   // no good backup to protect: what is there is kept, as before
   store.clear();const odd=JSON.parse(good);odd.v=9;store.set(G,JSON.stringify(odd));page=boot();page.api.S=page.api.newState('New');ok(page.api.save(true)===true&&JSON.parse(store.get(B)).v===9,'a save this version cannot load is still kept when there is no better backup');}
 }
