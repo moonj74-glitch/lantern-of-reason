@@ -22,7 +22,39 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
 const CAMPAIGN_KEYS = [GKEY, BKEY, RKEY, NKEY];   // what starting a new campaign replaces (v0.8.8, with the same rollback record)
 const RESTORE_KEYS = CAMPAIGN_KEYS.concat([SKEY]), RESTORE_KEYS_ACADEMY = RESTORE_KEYS.concat([AKEY]);
 let restoreBlocked=false, restoreRecordBad=false;
-try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; restoreRecordBad = e instanceof SyntaxError || (e && e.message === 'Invalid restore recovery record'); }
+// localStorage has no compare-and-swap. Serialize the complete read/check/write
+// operation across cooperating tabs, not just individual storage calls.
+let locks = null, writing = false, pendingWrites = 0;
+try { locks = navigator.locks; } catch (_) { /* restricted origin */ }
+function serial(fn, busy) {
+  if (!locks || writing) return fn();
+  // A second save in this same document queues rather than reporting contention.
+  const tryOnly = !!busy && !pendingWrites;
+  pendingWrites++;
+  return locks.request('lantern.write.v1', { ifAvailable: tryOnly }, async lock => {
+    if (!lock) return busy();
+    writing = true;
+    try { return fn(); } finally {
+      writing = false;
+      // Keep the lock through the task boundary that dispatches storage events.
+      if (busy) await new Promise(resolve => setTimeout(resolve, 20));
+    }
+  }).finally(() => { pendingWrites--; });
+}
+function guard(fn) {
+  return function(...args) {
+    const session = S, el = this;
+    return serial(() => {
+      if (session !== S || (el && el.isConnected === false)) return false;
+      if (rawOf(RESTORE_KEY) !== null) { toast(SAVE_CONFLICT, 'bad'); return false; }
+      return fn(...args);
+    });
+  };
+}
+function recoverAtBoot() {
+  try { recoverInterruptedRestore(); } catch(e) { restoreBlocked=true; restoreRecordBad = e instanceof SyntaxError || (e && e.message === 'Invalid restore recovery record'); }
+}
+if (!locks) recoverAtBoot();
 function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function lsSet(k, v) { if (restoreBlocked) return false; try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 function lsDel(k) { if (restoreBlocked) return false; try { localStorage.removeItem(k); return true; } catch (e) { return false; } }
@@ -124,7 +156,31 @@ function nothingNew() {   // true only when that is certain; anything odd goes o
 }
 function save(explicit = false) {
   if (!S) return true;   // no state: a successful no-op, no storage writes, no change to any failure episode
+  if (locks && !writing) {
+    const session = S;
+    return serial(() => {
+      if (S !== session) return false;
+      const ok = save(explicit);
+      if (!ok && screen === 'end') showEnd();
+      return ok;
+    }, () => {
+      if (S !== session) return false;
+      const slot = slotOf();
+      if (OWN.s === S && rawOf(OWN.key) !== OWN.raw) {
+        SAVEFAIL[slot] = { ctx: saveCtx(), conflict: true };
+        toast(SAVE_CONFLICT, 'bad');
+      } else {
+        savePrimary(slot, false, saveCtx(), explicit);
+        if (!explicit) saveSoon();
+      }
+      refreshSaveStatus();
+      if (screen === 'end') showEnd();
+      return false;
+    });
+  }
   const slot = S.academy ? 'academy' : S.replay ? 'replay' : 'camp', key = S.academy ? AKEY : S.replay ? RKEY : GKEY, ctx = saveCtx();
+  if (rawOf(RESTORE_KEY) !== null) return savePrimary(slot, false, ctx, explicit);
+  if (SAVEFAIL[slot]?.handoff && OWN.s === S && OWN.raw === rawOf(key)) return false;
   if (OWN.s === S && OWN.key === key && rawOf(key) !== OWN.raw) {
     // a stale tab: write nothing (neither the slot nor its backup copy); say so once, and again whenever asked to save
     const cur = SAVEFAIL[slot]; SAVEFAIL[slot] = { ctx, conflict: true };
@@ -154,6 +210,34 @@ function save(explicit = false) {
   return ok;
 }
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), 300); }
+// A closing document may never receive an asynchronous lock. On reload, replay
+// this tab's checkpoint only under the lock and only against its exact parent.
+const RELOAD_KEY = 'lantern.pending.reload.v1';
+function stageReload() {
+  if (!locks || !S || OWN.s !== S || restoreBlocked || rawOf(OWN.key) !== OWN.raw) return;
+  try {
+    if (nothingNew()) { sessionStorage.removeItem(RELOAD_KEY); return; }
+    let out = S;
+    if (D && D.ck) { out = JSON.parse(D.ck.json); out.resume = D.ck.node; out.tm = S.tm; }
+    sessionStorage.setItem(RELOAD_KEY, JSON.stringify([OWN.key, OWN.raw, out]));
+  } catch (_) { /* the regular visibility save is still attempted */ }
+}
+function resumeReload() {
+  if (!locks || restoreBlocked) return;
+  const previous = OWN;
+  try {
+    const raw = sessionStorage.getItem(RELOAD_KEY); if (!raw) return;
+    const [key, parent, out] = JSON.parse(raw);
+    const type = out.academy ? AKEY : out.replay ? RKEY : GKEY;
+    if (key === type && localStorage.getItem(key) === parent &&
+        (type === AKEY ? academyOk(out) : saveOk(out))) {
+      S = out; OWN = { key, raw: parent, s: S };
+      if (!save()) return;
+    }
+    sessionStorage.removeItem(RELOAD_KEY);
+  } catch (_) { /* never replace a slot on an unreadable checkpoint */ }
+  finally { S = null; OWN = previous; }
+}
 const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
 /* A saved game is checked as detached data before anything adopts it. Older v1 saves are fine: mission, history, purse and the like may be absent.
    What is present must be the right kind of thing and must point at something that exists. */
@@ -203,11 +287,16 @@ function loadable(s) { if (!s) return false; try { const c = JSON.parse(JSON.str
 function loadReplay() { if(restoreBlocked)return null;const r = repaired(lsGet(RKEY)); return saveOk(r) && r.replay ? r : null; }
 /* Mission-entry snapshots of the campaign (from v0.6.0), so a finished mission can be replayed from exactly where it began. */
 function snapsFor(sv) { const st = lsGet(NKEY); return st && sv && st.seed === sv.seed && st.snaps ? st.snaps : {}; }
-function snapTake() {
-  if (!S || S.replay || S.academy) return;
+function withEntry(st) {
+
   const live = JSON.parse(JSON.stringify(S)); delete live.resume;
-  const st = lsGet(NKEY); const out = st && st.seed === S.seed && st.snaps ? st : { seed: S.seed, snaps: {} };
+  const out = st && st.seed === S.seed && st.snaps ? st : { seed: S.seed, snaps: {} };
   out.snaps[S.mission || 1] = live;
+  return out;
+}
+function snapTake() {
+  if (!S || S.replay || S.academy || (OWN.s === S && rawOf(GKEY) !== OWN.raw)) return;
+  const out = withEntry(lsGet(NKEY));
   // if storage is full this mission just can't be replayed; the campaign save is unaffected, and the player is told once
   if (!lsSet(NKEY, out)) toast('This mission\u2019s starting point couldn\u2019t be stored, so it won\u2019t be replayable later. Your campaign still saves.', 'note');
 }
@@ -371,9 +460,9 @@ function replaceStoredSlots(rows, expected) {
   } catch (e) { try { recoverInterruptedRestore(); } catch (recoveryError) { restoreBlocked = true; } throw e; }
   return true;
 }
-function restoreBackup(bundle) {
+function restoreBackup(bundle, expected) {
   const b = validateBackup(bundle), fixed = backupRepaired;
-  replaceStoredSlots(restoreEntries(b).map(([k, v]) => [k, v === null ? null : JSON.stringify(v)]));
+  if (!replaceStoredSlots(restoreEntries(b).map(([k, v]) => [k, v === null ? null : JSON.stringify(v)]), expected)) return false;
   clearTimeout(saveTimer);dropDialog();S=null;Object.assign(SET,b.settings);applySettings();modalOnClose=null;closeModal();showTitle();
   if (fixed) toast('Part of this backup pointed at a checkpoint that has changed. You will resume in the same area, without that checkpoint.', 'note');
 }
@@ -389,8 +478,9 @@ function recoverInterruptedRestore() {
 }
 /* what a restore would do to each part of this device's progress, for the preview (computed, never stored) */
 const BACKUP_PARTS=[['campaign',GKEY,'Story campaign'],['previous',BKEY,'Campaign backup copy'],['replay',RKEY,'Mission replay'],['starts',NKEY,'Mission starting points'],['settings',SKEY,'Settings'],['academy',AKEY,'Lantern Academy']];
-function restorePlan(b) {
-  const here=(k)=>{try{return localStorage.getItem(k)!==null;}catch(e){return false;}};
+function restorePlan(b, snapshot) {
+  const here=(k)=>snapshot ? snapshot.get(k)!==null : rawOf(k)!==null;
+
   return BACKUP_PARTS.map(([part,key,label])=>{
     const has=here(key);
     if(part==='academy'&&b.format===1)return {part,label,act:'kept',has};
@@ -408,12 +498,17 @@ async function chooseBackup(file) {
   if(!file)return;if(file.size>BACKUP_LIMIT){toast('That backup is too large. Nothing has changed.');return;}
   try {
     const raw=await file.text();if(raw.length>BACKUP_LIMIT)throw new Error('Too large');
-    const b=validateBackup(JSON.parse(raw)),plan=restorePlan(b),gone=plan.filter(p=>p.act==='remove').map(p=>p.label);
+    const b=validateBackup(JSON.parse(raw));
+    const snapshot=new Map(BACKUP_PARTS.map(([,k])=>[k,localStorage.getItem(k)]));
+    const expected=restoreEntries(b).map(([k])=>snapshot.get(k));
+    const plan=restorePlan(b,snapshot),gone=plan.filter(p=>p.act==='remove').map(p=>p.label);
     openModal('<h2>Restore backup</h2><ul class="restoreplan" id="restorePlan">'+plan.map(p=>backupPartText(b,p)).join('')+'</ul>'+
       '<p class="sub">Nothing changes until you confirm. Download your current backup first if you want to keep what is on this device.</p><button class="btn primary" id="restoreBackupGo">Restore this backup</button>','backup');
-    $('#restoreBackupGo').onclick=()=>{if(!confirm('Replace this device’s Lantern progress with the selected backup?'+(gone.length?' This removes: '+gone.join(', ')+'.':'')))return;try{restoreBackup(b);toast('Backup restored. Choose Continue, Replay or the Academy.');}catch(e){toast('Restore could not finish. Existing progress was kept for recovery.');
+    $('#restoreBackupGo').onclick=guard(() =>{if(!confirm('Replace this device’s Lantern progress with the selected backup?'+(gone.length?' This removes: '+gone.join(', ')+'.':'')))return;try{
+      if(restoreBackup(b,expected)===false){openSettings();toast(SAVE_CONFLICT, 'bad');return;}
+      toast('Backup restored. Choose Continue, Replay or the Academy.');}catch(e){toast('Restore could not finish. Existing progress was kept for recovery.');
       // the rollback could not finish either: nothing may play or save until a later load recovers, so show the title with its notice
-      if(restoreBlocked){clearTimeout(saveTimer);dropDialog();S=null;modalOnClose=null;closeModal();showTitle();}}};
+      if(restoreBlocked){clearTimeout(saveTimer);dropDialog();S=null;modalOnClose=null;closeModal();showTitle();}}});
   } catch(e) { toast('That is not a valid Lantern of Reason backup. Nothing has changed.'); }
 }
 
@@ -1365,14 +1460,17 @@ function openSettings() {
   $('#setMusic').oninput = (e) => { SET.music = +e.target.value; applySettings(); ac(); musicTick(); };
   const db = $('#downloadBackup'); if (db) db.onclick = downloadBackup;
   const bf = $('#backupFile'); if (bf) bf.onchange = (e) => chooseBackup(e.target.files[0]);
-  const tt = $('#toTitle'); if (tt) tt.onclick = () => {
+  const tt = $('#toTitle'); if (tt) tt.onclick = guard(() => {
     if (!save(true)) return;
-    dropDialog(); modalOnClose = null; closeModal(); showTitle();
-  };
-  const er = $('#endReplay'); if (er) er.onclick = () => {
+    clearTimeout(saveTimer); S = null; dropDialog(); modalOnClose = null; closeModal(); showTitle();
+  });
+  const er = $('#endReplay'); if (er) er.onclick = guard(() => {
+
+
+    if (!mayEndReplay()) return;
     if (!lsDel(RKEY)) { toast('Could not remove the replay save. You can keep playing or try again.', 'bad'); return; }
     dropDialog(); modalOnClose = null; closeModal(); S = null; showTitle();
-  };
+  });
 }
 
 /* valve puzzle */
@@ -2424,7 +2522,14 @@ function replayList(sv) {
   }
   return L;
 }
+function mayEndReplay() {
+  if (S && S.replay && OWN.s === S && OWN.key === RKEY) {
+    try { const now = localStorage.getItem(RKEY); if (now === null || now === OWN.raw) return true; } catch (e) { /* refuse */ }
+  }
+  toast(SAVE_CONFLICT, 'bad'); return false;
+}
 function openReplayMenu() {
+  const viewed = [GKEY, NKEY, RKEY].map(rawOf);
   const sv = loadSave(), rp = loadReplay(), L = replayList(sv);
   let h = '<h2>Replay a mission</h2><p class="sub">A replay starts a finished mission from the moment it began, with the record and notebook you had then. It is saved separately. Nothing you do in a replay changes your campaign, its notebook, its endings or later missions.</p>';
   if (rp) h += '<div class="row btns"><button class="btn primary" id="rpCont">Continue your replay of ' + esc(misLabel(rp.replay)) + '</button></div>';
@@ -2432,13 +2537,20 @@ function openReplayMenu() {
     esc(r.ok ? 'Your campaign ending: ' + (r.title || 'finished') : 'Replay unavailable: no entry snapshot was found for this mission.') + '</small></span></button>').join('') + '</div>';
   if (rp) h += '<p class="sub small">Starting another replay ends your unfinished replay of Mission ' + rp.replay + '.</p>';
   openModal(h, 'replay');
-  const c = $('#rpCont'); if (c) c.onclick = () => { modalOnClose = null; closeModal(); resumeSaved(loadReplay()); };
-  document.querySelectorAll('#modalBody .opts .choice').forEach((b) => b.onclick = () => { modalOnClose = null; closeModal(); startReplay(+b.dataset.n); });
+  const c = $('#rpCont'); if (c) c.onclick = guard(() => { modalOnClose = null; closeModal(); resumeSaved(loadReplay()); });
+  document.querySelectorAll('#modalBody .opts .choice').forEach((b) => b.onclick = guard(() => {
+    if ([GKEY, NKEY, RKEY].some((key, i) => rawOf(key) !== viewed[i])) { openReplayMenu(); toast(SAVE_CONFLICT, 'bad'); return; }
+    startReplay(+b.dataset.n);
+  }));
+
 }
 function startReplay(n) {
   const sv = loadSave(); const sn = snapsFor(sv)[n]; if (!sn) return;
-  S = JSON.parse(JSON.stringify(sn)); S.replay = n; delete S.resume;
-  lsDel(RKEY); ownSlot(); save();
+  const next = JSON.parse(JSON.stringify(sn)); next.replay = n; delete next.resume;
+  if (!lsSet(RKEY, next)) { savePrimary('replay',false,'r'+n,true); return; }
+  modalOnClose = null; closeModal(); S = next;
+  OWN = { key: RKEY, raw: JSON.stringify(next), s: S }; SAVEFAIL.replay = null;
+
   const M = n >= 2 ? MODS[n] : null;
   const first = 'Replay of ' + misLabel(n) + '. It starts where the mission began. Your campaign is saved separately, and nothing in this replay changes it.';
   startIntro([first].concat(M ? M.intro : INTRO), M ? M.introLast || 'Begin' : 'Go down the hill');
@@ -2472,7 +2584,7 @@ function newGame(fromEnding) {
     clearTimeout(saveTimer); S = next; OWN = { key: GKEY, raw, s: S }; SAVEFAIL.camp = null; SAVEFAIL.backup = null;
     modalOnClose = null; closeModal(); startIntro();
   };
-  $('#nameGo').onclick = go; $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
+  $('#nameGo').onclick = guard(go); $('#nameCancel').onclick = closeModal; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('#nameGo').click(); } };
 }
 /* letters (any script), digits, spaces, apostrophes and hyphens; Unicode property escapes need Safari 11.1, so older engines fall back to a plain list */
 let NAME_RE = null; try { NAME_RE = new RegExp('[^\\p{L}\\p{N} \'\\-]', 'gu'); } catch (e) { NAME_RE = /[^A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF \'\-]/g; }
@@ -2492,14 +2604,40 @@ function introDone() { if (!acAfterIntro()) enterWorld(); }
 /* the campaign: finishing a mission archives it, the next one starts fresh; notebook, name, Oren and the record carry over */
 function summarize() { return { flags: Object.assign({}, S.flags), clues: Object.keys(S.clues), ending: S.ending || (MIS() >= 2 ? MOD().ending() : G.ending()), trust: S.trust, crowd: S.crowd, bond: S.bond, picked: Object.assign({}, S.picked), tm: S.tm }; }
 function beginMission(n, skipIntro) {
+  if (!skipIntro && locks && !writing) return guard(() => beginMission(n))();
   const M = MODS[n]; if (!M) return;
-  S.history = S.history || {}; S.history['m' + MIS()] = summarize();
+  const old = S, record = summarize();
+  S = Object.assign({}, old, { history: Object.assign({}, old.history) });
+  S.history['m' + MIS()] = record;
   Object.assign(S, { mission: n, flags: {}, clues: {}, clueOrder: [], picked: {}, tried: {}, ledger: {}, scene: null, hearing: false, done: false, ending: null,
     crowd: 35, hcrowd: 30, map: M.map, x: M.start.x * T + 16, y: M.start.y * T + 26, dir: M.start.dir || 'u', tm: newTm(), wb: {}, lg: {} });
   delete S.resume;
   S.trust = M.startTrust(); S.purse = M.startPurse ? M.startPurse() : (S.purse || 0);
+  if (skipIntro) { // synthetic jump helper, not a player handoff
+    save(); snapTake();
+  } else {
+    // Commit the outgoing ending and incoming entry in the existing four-slot journal.
+    let committed = false, conflict = false, raw;
+    try {
+      const before = CAMPAIGN_KEYS.map(k => localStorage.getItem(k));
+      conflict = OWN.s !== old || OWN.key !== GKEY || before[0] !== OWN.raw;
+      if (!conflict) {
+        raw = JSON.stringify(S);
+        const starts = withEntry(JSON.parse(before[3]));
+        committed = replaceStoredSlots([[GKEY, raw], [BKEY, JSON.stringify(old)], [RKEY, before[2]], [NKEY, JSON.stringify(starts)]], before);
+        conflict = !committed;
+      }
+    } catch (e) { /* the journal restores any partial writes */ }
+    if (!committed) {
+      S = old;
+      SAVEFAIL.camp = { ctx: saveCtx(), conflict, handoff: true };
+      showEnd(); toast(conflict ? SAVE_CONFLICT : saveStatusText(), 'bad'); return;
+    }
+    clearTimeout(saveTimer); OWN = { key: GKEY, raw, s: S };
+    SAVEFAIL.camp = SAVEFAIL.backup = null;
+  }
   HINT.at = null; hintMark = null;
-  snapTake(); save();
+
   if (skipIntro) enterWorld(); else startIntro(M.intro, M.introLast || 'Begin');
 }
 function enterWorld(resumeAt) {
@@ -2535,10 +2673,20 @@ function endButtons(n, hasNext) {
   return '<div class="row btns">' + (hasNext ? '<button class="btn primary" id="endNext">Go on to Mission ' + (n + 1) + '</button>' : '') + '<button class="btn" id="endNotes">Read your field notes</button><button class="btn" id="endAgain">Play again from the start</button></div>' + bk;
 }
 function wireEndButtons() {
-  const t = $('#endTitle'); if (t) t.onclick = () => {
+  $('#end').scrollTop = 0;
+  const failure = SAVEFAIL[slotOf()];
+  if (failure && failure.ctx === saveCtx()) {
+    const warning = saveStatusText();
+    $('#endBody h1').insertAdjacentHTML('afterend', '<p role="alert" class="pmsg bad">' + esc(warning) + '</p>' +
+      (!failure.conflict && !failure.handoff && !restoreBlocked ? '<button class="btn" id="endRetry">Try again.</button>' : ''));
+    const retry = $('#endRetry'); if (retry) retry.onclick = async () => { const current = S; await save(true); if (S === current) showEnd(); };
+    announce(warning);
+  }
+  const t = $('#endTitle'); if (t) t.onclick = guard(() => {
+    if (!mayEndReplay()) return;
     if (!lsDel(RKEY)) { toast('Could not remove the replay save. Try again.', 'bad'); return; }
     S = null; showTitle();
-  };
+  });
   const a = $('#endAgain'); if (a) a.onclick = () => newGame(true);
   const bk = $('#endBackup'); if (bk) bk.onclick = downloadBackup;
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
@@ -2786,6 +2934,7 @@ const ACADEMY_INTRO = [
   'Some halls are open already. Wander, talk to people, try the workshops. When you are ready for a real adventure, the Adventure Gate leads to Lowmarket, where the wells have gone bad.',
 ];
 function startAcademy() {
+  const viewed = rawOf(AKEY);
   const ex = loadAcademy();
   if (ex) { enterAcademy(ex); return; }
   const sv = loadSave(), nm0 = sv && sv.name ? sv.name : 'Ari';
@@ -2794,13 +2943,14 @@ function startAcademy() {
   openModal(h, 'name');
   const inp = $('#nameIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
   const go = () => {
+    if (rawOf(AKEY) !== viewed) { closeModal(); showTitle(); toast(SAVE_CONFLICT, 'bad'); return; }
     const nm = cleanName(inp.value); modalOnClose = null; closeModal();
     const st = newState(nm); const [sx, sy] = ACADEMY.start;
     Object.assign(st, { academy: true, mission: 9, map: 'academy', x: sx * T + 16, y: sy * T + 26, dir: 'u', flags: { introDone: true }, ac: acNew() });
     S = st; ownSlot(); save();
     startIntro(ACADEMY_INTRO, 'Walk into the square');
   };
-  $('#nameGo').onclick = go; inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } };
+  $('#nameGo').onclick = guard(go); inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('#nameGo').click(); } };
 }
 /* a bench finished in an older version, but left without pressing Finish, gave no card */
 function acOwedCards() {
@@ -2891,7 +3041,7 @@ function openGate() {
     group('Opening in a later version', later, '') + lanternHtml() +
     '<details class="acall"><summary>All eight adventures and their skills</summary><ul class="acadv">' + ACADEMY.ADVENTURES.map(adv).join('') + '</ul></details>', 'gate');
   $('#gateStay').onclick = () => { modalOnClose = null; closeModal(); };
-  const leave = (then) => { if (!save(true)) return; modalOnClose = null; closeModal(); dropDialog(); S = null; then(); };
+  const leave = guard((then) => { if (!save(true)) return; modalOnClose = null; closeModal(); dropDialog(); S = null; then(); });
   if ($('#gateGo')) $('#gateGo').onclick = () => leave(() => resumeSaved(loadSave()));
   if ($('#gateNew')) $('#gateNew').onclick = () => leave(() => { showTitle(); newGame(); });
 }
@@ -3640,7 +3790,7 @@ function wire() {
   window.addEventListener('keyup', (e) => { keys[keyName(e)] = false; });
   window.addEventListener('blur', () => stopMove());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
-  window.addEventListener('pagehide', () => save());
+  window.addEventListener('pagehide', e => { if (e.isTrusted) stageReload(); save(); });
   ['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound || SET.music) ac(); }, { passive: true }));
   setInterval(musicTick, 200);
   window.addEventListener('pointerup', (e) => { if (padDir && padFinger !== null && e.pointerId !== padFinger) return; padDir = null; padFinger = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
@@ -3657,7 +3807,11 @@ function wire() {
   $('#journalBtn').onclick = () => (S && S.academy ? openAlbum() : openJournal());
   { const hb = $('#hereBtn'); if (hb) hb.onclick = () => { ac(); openHere(); }; }
   { const mb = $('#mapBtn'); if (mb) mb.onclick = () => { if (S && S.academy && !busy()) openAcademyMap(); }; }
-  { const ab = $('#academyBtn'); if (ab) ab.onclick = () => { ac(); startAcademy(); }; }
+  { const ab = $('#academyBtn'); if (ab) ab.onclick = () => {
+    ac();
+    if (rawOf(AKEY) === null) startAcademy();
+    else guard(startAcademy)();
+  }; }
   $('#menuBtn').onclick = () => openSettings();
   $('#modalClose').onclick = closeModal;
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
@@ -3694,7 +3848,7 @@ function wire() {
   cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
   // title
   $('#newBtn').onclick = () => { ac(); newGame(); };
-  $('#continueBtn').onclick = () => { ac(); resumeSaved(loadSave()); };
+  $('#continueBtn').onclick = guard(() => { ac(); resumeSaved(loadSave()); });
   $('#replayBtn').onclick = () => { ac(); openReplayMenu(); };
   $('#settingsBtn').onclick = () => openSettings();
   $('#aboutBtn').onclick = () => { openModal('<h2>About</h2><p>Lantern of Reason is a prototype campaign: eight missions across the island city of Aster' + (Object.keys(MODS).length + 1 >= 8 ? '.' : ', of which the first ' + (Object.keys(MODS).length + 1) + ' are built.') + ' It tests two things: whether investigating is fun, and whether players can explain why an argument fails without leaning on its label.</p><p>Lantern Academy is a school to explore: try each idea with your hands, then use it in the story.</p><p>In a debate, choose Show what you found\u2026 to put a piece of evidence forward. Some evidence answers a claim outright, some only chips at it, and some doesn\u2019t bear on it at all. The crowd cheers what it likes to hear, which isn\u2019t always the same thing.</p><p class="sub">Keyboard: arrows or WASD to move, Space to talk, L for the lantern, J for the journal, Esc to close. On a phone: the pad, or tap where you want to go.</p><button class="btn ghost" id="aboutSources">Sources and notes</button>', 'about'); $('#aboutSources').onclick = () => openSources(); };
@@ -4904,7 +5058,10 @@ window.__LR = {
   version: VERSION,
 };
 
-applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);
+serial(() => {
+  if (locks) { recoverAtBoot(); resumeReload(); Object.assign(SET, lsGet(SKEY) || {}); }
+  applySettings(); resize(); wire(); showTitle(); requestAnimationFrame(loop);
+});
 /* v0.8.14: after one visit the game opens without a connection (sw.js keeps a copy of the page and nothing else; saves are not
    touched). Only on a website or this computer's own test address, never from a file; if the browser refuses, nothing changes. */
 try {

@@ -142,17 +142,9 @@ with sync_playwright() as pw:
         r.plan = {'m4.voss.hub': ['leave'], 'm4.quist.hub': ['ready'], 'm4.quist.confirm': 'go', 'm4.c.2': 'files'}
         r.visit('voss4', 'm4.voss.1')
         r.js("() => window.__LR.walkTo('quist')")
-        t0 = time.time()
-        while time.time() - t0 < 60:
-            s = r.dstate()
-            if s['open'] and s['id'] == 'm4.c.3': break
-            if s['open'] and s['typing']: r.click('#dlgText')
-            elif s['open'] and s['ch']:
-                v = r.plan[s['id']]; c = v.pop(0) if isinstance(v, list) else v; r.choose(c, s['id'])
-            elif s['open'] and s['next']: r.click('#dlgNext')
-            elif not s['open']:
-                if not r.js('() => window.__LR.walking()'): r.click('#talkBtn')
-            r.page.wait_for_timeout(60)
+        # Arrival can open the dialogue between the walk check and the Talk click.
+        if not r.court_until('m4.c.3', r.plan, timeout=60):
+            raise AssertionError('Audit did not reach m4.c.3 before the reload')
         c_mid = r.S('S.crowd')
         r.page.wait_for_timeout(600); r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(900)
         resumed = r.dstate()['id']; c_res = r.S('S.crowd')

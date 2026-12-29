@@ -69,6 +69,8 @@ async function main() {
     await page.keyboard.press("Enter");
     await page.locator("#nameIn").fill("Synthetic Avery");
     await page.locator("#nameIn").press("Enter");
+    // Registration may still be waiting for another tab's save lock.
+    await page.waitForFunction(() => window.__LR.screen === "intro");
     for (let step = 0; step < 4 && await page.evaluate(() => window.__LR.screen === "intro"); step++) {
       await page.keyboard.press("Enter");
     }

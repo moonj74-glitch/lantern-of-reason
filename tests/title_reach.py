@@ -33,10 +33,16 @@ def open_title(browser, build, size, state, text='m', touch=False):
     page = ctx.new_page(); page.errors = []
     page.on('pageerror', lambda e: page.errors.append(str(e)))
     page.goto(build.as_uri())
+    page.wait_for_function("() => !!document.querySelector('#newBtn').onclick")
     if state == 'played':       # a finished first mission, a second one begun, an Academy: every button on the page
         page.evaluate("() => { document.querySelector('#newBtn').click(); document.querySelector('#nameGo').click(); }")
-        page.evaluate("() => { window.G.finish(); window.__LR.begin(2); }"); page.goto(build.as_uri())
+        page.wait_for_function("() => window.__LR.screen === 'intro'")
+        page.evaluate("() => { window.G.finish(); window.__LR.begin(2); }")
+        page.wait_for_function("() => JSON.parse(localStorage.getItem('lantern.save.v1')).mission === 2")
+        page.goto(build.as_uri())
+        page.wait_for_function("() => !!document.querySelector('#academyBtn').onclick")
         page.evaluate("() => { document.querySelector('#academyBtn').click(); document.querySelector('#nameGo').click(); }")
+        page.wait_for_function("() => !!localStorage.getItem('lantern.academy.v1')")
     if state == 'unreadable save': page.evaluate("() => localStorage.setItem('lantern.save.v1', '{cut')")
     page.evaluate("t => localStorage.setItem('lantern.settings.v1', JSON.stringify({ text: t, instant: true, reduced: true, left: false, sound: 0, music: 0 }))", text)
     page.goto(build.as_uri()); page.wait_for_timeout(150)
