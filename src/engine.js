@@ -1304,6 +1304,8 @@ let modalLastFocus = null;
 function modalHideBackground(on) {
   document.querySelectorAll('#app > *').forEach((el) => {
     if (el.id === 'modal' || el.id === 'sr' || el.id === 'toast') return;
+    if (on && !el.hasAttribute('inert')) { el.setAttribute('inert', ''); el.dataset.mi = '1'; }
+    if (!on && el.dataset.mi) { el.removeAttribute('inert'); delete el.dataset.mi; }
     if (on) { if (!el.hasAttribute('aria-hidden')) { el.setAttribute('aria-hidden', 'true'); el.dataset.mh = '1'; } }
     else if (el.dataset.mh) { el.removeAttribute('aria-hidden'); delete el.dataset.mh; }
   });
@@ -1313,7 +1315,7 @@ function openModal(html, cls) {
   const m = $('#modal');
   if (!m.classList.contains('open')) { modalLastFocus = document.activeElement; modalHideBackground(true); }
   m.className = 'open ' + (cls || '');
-  $('#modalBody').innerHTML = html; m.scrollTop = 0; $('#modalBody').scrollTop = 0;
+  $('#modalBody').innerHTML = html; m.scrollTop = 0; $('#modalBody').scrollTop = 0; $('.mpanel').scrollTop = 0;
   modalNameAndFocus();
 }
 function modalNameAndFocus() {
@@ -1324,7 +1326,7 @@ function modalNameAndFocus() {
 /* v0.8.10: swap an open panel's contents in place (a lock or door solved). The dialog's name follows the new heading,
    and focus moves to it, because the button that was pressed is gone. */
 function modalSwap(html) {
-  $('#modalBody').innerHTML = html; $('#modal').scrollTop = 0; $('#modalBody').scrollTop = 0;
+  $('#modalBody').innerHTML = html; $('#modal').scrollTop = 0; $('#modalBody').scrollTop = 0; $('.mpanel').scrollTop = 0;
   modalNameAndFocus();
 }
 function closeModal() {
@@ -1341,10 +1343,12 @@ function closeModal() {
 /* Tab and Shift+Tab wrap inside an open panel */
 function modalTrapTab(e) {
   if (e.key !== 'Tab' || !modalOpen()) return;
-  const all = Array.prototype.filter.call($('#modal').querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
+  const all = Array.prototype.filter.call($('#modal').querySelectorAll('button, summary, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'),
     (el) => !el.disabled && el.getClientRects().length);
   if (!all.length) return;
   const first = all[0], last = all[all.length - 1], at = document.activeElement;
+  // A heading may follow the sole enabled button in DOM order.
+  if (first === last) { e.preventDefault(); first.focus(); return; }
   if (e.shiftKey && (at === first || !$('#modal').contains(at))) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && (at === last || !$('#modal').contains(at))) { e.preventDefault(); first.focus(); }
 }
@@ -2817,11 +2821,12 @@ function openLogic(id) {
     (P.conclusion ? '<p class="concl"><b>So:</b> ' + esc(P.conclusion.t.replace(/^So,? /, '')) + '</p>' : '') + '</div>' : '') +
     (P.said ? '<div class="premises">' + P.said.map((x) => '<p><b>' + esc(x.who || x.by) + ':</b> “' + esc(x.t) + '”</p>').join('') + '</div>' : '');
   const success = (why, summary) => {
-    solved = true; P.done(); SFX.door(); saveSoon(); announce(why + ' ' + (P.opened || 'The door swings open.'));
+    solved = true; P.done(); SFX.door(); save(); announce(why + ' ' + (P.opened || 'The door swings open.'));
     openModal('<h2>' + esc(P.title) + '</h2>' + argHtml() + '<p class="pmsg good">' + esc(why) + '</p>' + (summary || '') + '<p class="sub">' + esc(P.opened || 'The door swings open.') + '</p><button class="btn primary" id="lgDone">' + esc(P.goLabel || 'Go through') + '</button>', 'puzzle logic');
-    $('#lgDone').onclick = closeModal; if (!isTouch) $('#lgDone').focus({ preventScroll: true });
+    $('#lgDone').onclick = closeModal;
+    if (!isTouch) { $('#lgDone').focus(); $('#lgDone').scrollIntoView({block: 'nearest'}); }
   };
-  const wrongMsg = (said, t) => { msg = { ok: false, t }; SFX.wrong(); S.lgTry[id] = (S.lgTry[id] || 0) + 1; logReflection(MOD().prefix + 'lg', said, { tone: 'bad', t }); };
+  const wrongMsg = (said, t) => { msg = { ok: false, t }; SFX.wrong(); S.lgTry[id] = (S.lgTry[id] || 0) + 1; logReflection(MOD().prefix + 'lg', said, { tone: 'bad', t }); save(); };
   const label = (it) => it.t;
   const render = () => {
     if (solved) return;
@@ -2835,6 +2840,10 @@ function openLogic(id) {
       if (LOGIC.right(P, it)) { logReflection(MOD().prefix + 'lg', it.t, { tone: 'good', t: it.why }); return success(it.why); }
       tried.push(k); wrongMsg(it.t, it.why); render();
     });
+    if (msg) {
+      const feedback = $('#modalBody .pmsg');
+      feedback.tabIndex = -1; feedback.focus(); feedback.scrollIntoView({block: 'nearest'});
+    }
     const ck = $('#lgCheck');
     if (ck) ck.onclick = () => {
       const want = new Set(items.filter((it) => LOGIC.right(P, it)).map((it) => it.id));
@@ -3121,7 +3130,7 @@ function stepShell(wid, bench, i, body) {
   return btns;
 }
 function wsMsg(ok, t) { const m = $('#wsMsg'); m.hidden = false; m.className = 'pmsg ' + (ok ? 'good' : 'bad'); m.textContent = t; announce(t); if (ok) SFX.good(); else SFX.wrong(); }
-function primaryBtn(btns, label, fn, id) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = label; if (id) b.id = id; b.onclick = fn; btns.insertBefore(b, btns.firstChild); if (!isTouch) b.focus({ preventScroll: true }); return b; }
+function primaryBtn(btns, label, fn, id) { const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = label; if (id) b.id = id; b.onclick = fn; btns.insertBefore(b, btns.firstChild); if (!isTouch) b.focus(); return b; }
 function runStep(wid, bench, i) {
   WS = { wid, bench: bench.id, step: i };
   const st = bench.steps[i];
