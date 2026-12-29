@@ -2692,7 +2692,7 @@ const M2 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Archive Quarter';
   },
-  startTrust() { const t = (G.S.history.m1 && G.S.history.m1.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const t = G.S.history.m1 && G.S.history.m1.trust != null ? G.S.history.m1.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   startPurse() { return 2 + (G.S.bond >= 1 ? 1 : 0); },
   courtStart() { return 35 + (G.m1('votePassed') ? 5 : 0) + (G.mh(1, 'rebuild') === 'academy' ? 5 : 0) + (G.m1('fennCorrected') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0) + (qf('haleThird') ? 4 : 0); },
   progress() { return (G.S.clueOrder.length + (qf('metTessaly') ? 1 : 0) + (qf('metVoss') ? 1 : 0)) / 11; },
@@ -3199,7 +3199,7 @@ const M3 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Temple';
   },
-  startTrust() { const h = G.S.history; const t = (h.m2 && h.m2.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m2 && h.m2.trust != null ? h.m2.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(2, 'thirdShown') ? 3 : 0) + (G.mh(2, 'm2letter') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return 0; },
   zone() { return null; },
@@ -3714,7 +3714,7 @@ const M4 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Truth Vaults';
   },
-  startTrust() { const h = G.S.history; const t = (h.m3 && h.m3.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m3 && h.m3.trust != null ? h.m3.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(3, 'finding') === 'open' ? 3 : 0) + (G.mh(2, 'levyShown') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return 0; },
   zone() { return null; },
@@ -4215,7 +4215,7 @@ const M5 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Grain Docks';
   },
-  startTrust() { const h = G.S.history; const t = (h.m4 && h.m4.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m4 && h.m4.trust != null ? h.m4.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(4, 'finding') === 'withdrawn' ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (df('metTess') ? 1 : 0) + (df('rateRead') ? 1 : 0)) / 8; },
   zone() { return null; },
@@ -4720,7 +4720,7 @@ const M6 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Archive';
   },
-  startTrust() { const h = G.S.history; const t = (h.m5 && h.m5.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m5 && h.m5.trust != null ? h.m5.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(3, 'finding') === 'open' ? 3 : 0) + (G.mh(5, 'finding') === 'sound' ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (ff('foundEudora') ? 1 : 0)) / 8; },
   zone() { return null; },
@@ -5113,7 +5113,7 @@ const M7 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Common House';
   },
-  startTrust() { const h = G.S.history; const t = (h.m6 && h.m6.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m6 && h.m6.trust != null ? h.m6.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(6, 'eudoraPublic') ? 3 : 0) + (G.mh(6, 'finding') === 'clamor' ? -5 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return 0; },
   zone() { return null; },
@@ -5497,7 +5497,7 @@ const M8 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Academy hill';
   },
-  startTrust() { const h = G.S.history; const t = (h.m7 && h.m7.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m7 && h.m7.trust != null ? h.m7.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 30 + goodCount() * 2 + (G.mh(7, 'steelman') ? 3 : 0) + (G.mh(6, 'eudoraPublic') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (lf('lessonDone') ? 1 : 0)) / 7; },
   zone() { return null; },
@@ -8915,13 +8915,17 @@ function recoveryDiscardButton() {
   const tb = document.querySelector('#title .tbtns'); if (tb) tb.appendChild(b);
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
+function recordedTitle(n, key, entry) {
+  if (n === 2 && key === 'kept' && entry && entry.flags && !entry.flags.defined) return 'A Promise, Not in Writing';
+  return (ENDING_TITLES[n] || {})[key];
+}
 function replayList(sv) {
   if (!sv) return [];
   const snaps = snapsFor(sv), L = [];
   for (let n = 1; n <= (sv.mission || 1); n++) {
     const done = n < (sv.mission || 1) || sv.done; if (!done) continue;
     const key = n === (sv.mission || 1) ? sv.ending : sv.history && sv.history['m' + n] && sv.history['m' + n].ending;
-    L.push({ n, title: (ENDING_TITLES[n] || {})[key] || '', ok: !!snaps[n] });
+    L.push({ n, title: recordedTitle(n, key, n === (sv.mission || 1) ? sv : sv.history && sv.history['m' + n]) || '', ok: !!snaps[n] });
   }
   return L;
 }
@@ -9095,7 +9099,11 @@ function wireEndButtons() {
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
 function campaignRecord() {
-  const L = []; for (let n = 1; n <= 8; n++) { const key = n === MIS() ? (S.ending || (n >= 2 ? MODS[n].ending() : G.ending())) : S.history && S.history['m' + n] && S.history['m' + n].ending; L.push([n, (ENDING_TITLES[n] || {})[key] || 'Not played']); }
+  const L = []; for (let n = 1; n <= 8; n++) {
+    const entry = n === MIS() ? S : S.history && S.history['m' + n];
+    const key = n === MIS() ? (S.ending || (n >= 2 ? MODS[n].ending() : G.ending())) : entry && entry.ending;
+    L.push([n, recordedTitle(n, key, entry) || 'Not played']);
+  }
   return '<div class="happened record"><h3>' + (S.replay ? 'The campaign record in this replay' : 'Your campaign') + '</h3><ol>' + L.map(([n, t]) => '<li><span>' + esc(misLabel(n)) + '</span> <b>' + esc(t) + '</b></li>').join('') + '</ol></div>';
 }
 /* v0.8.8: stored playtest answers prefill only for the campaign (seed) that wrote them; older answers without a seed stay stored but are not shown */
@@ -9429,7 +9437,7 @@ function skillChip(id) {
 }
 function openGate() {
   const a = acState(); if (!a) return; acPieces();
-  const sv = loadSave(), nextN = !sv ? 1 : (sv.done && (sv.mission || 1) >= 8) ? 0 : (sv.mission || 1);
+  const sv = loadSave(), nextN = !sv ? 1 : sv.done ? ((sv.mission || 1) >= 8 ? 0 : (sv.mission || 1) + 1) : (sv.mission || 1);
   const ids = Object.keys(ACADEMY.SKILLS), by = (st) => ids.filter((id) => acSkillState(id) === st);
   const learned = by('learned'), study = by('started').concat(by('ready')), later = by('later');
   const group = (title, list, empty) => '<div class="acprep"><h4>' + title + '</h4>' + (list.length ? '<ul class="acsk2s">' + list.map(skillChip).join('') + '</ul>' : '<p class="sub small">' + empty + '</p>') + '</div>';

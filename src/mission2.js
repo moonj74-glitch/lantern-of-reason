@@ -783,7 +783,7 @@ const M2 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Archive Quarter';
   },
-  startTrust() { const t = (G.S.history.m1 && G.S.history.m1.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const t = G.S.history.m1 && G.S.history.m1.trust != null ? G.S.history.m1.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   startPurse() { return 2 + (G.S.bond >= 1 ? 1 : 0); },
   courtStart() { return 35 + (G.m1('votePassed') ? 5 : 0) + (G.mh(1, 'rebuild') === 'academy' ? 5 : 0) + (G.m1('fennCorrected') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0) + (qf('haleThird') ? 4 : 0); },
   progress() { return (G.S.clueOrder.length + (qf('metTessaly') ? 1 : 0) + (qf('metVoss') ? 1 : 0)) / 11; },

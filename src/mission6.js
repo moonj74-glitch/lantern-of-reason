@@ -417,7 +417,7 @@ const M6 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Archive';
   },
-  startTrust() { const h = G.S.history; const t = (h.m5 && h.m5.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m5 && h.m5.trust != null ? h.m5.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(3, 'finding') === 'open' ? 3 : 0) + (G.mh(5, 'finding') === 'sound' ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (ff('foundEudora') ? 1 : 0)) / 8; },
   zone() { return null; },

@@ -408,7 +408,7 @@ const M4 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Truth Vaults';
   },
-  startTrust() { const h = G.S.history; const t = (h.m3 && h.m3.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m3 && h.m3.trust != null ? h.m3.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(3, 'finding') === 'open' ? 3 : 0) + (G.mh(2, 'levyShown') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return 0; },
   zone() { return null; },

@@ -402,7 +402,7 @@ const M5 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Grain Docks';
   },
-  startTrust() { const h = G.S.history; const t = (h.m4 && h.m4.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m4 && h.m4.trust != null ? h.m4.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(4, 'finding') === 'withdrawn' ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (df('metTess') ? 1 : 0) + (df('rateRead') ? 1 : 0)) / 8; },
   zone() { return null; },

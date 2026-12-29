@@ -2522,13 +2522,17 @@ function recoveryDiscardButton() {
   const tb = document.querySelector('#title .tbtns'); if (tb) tb.appendChild(b);
 }
 /* finished missions of the campaign save, each with its campaign ending and whether a mission-entry snapshot exists */
+function recordedTitle(n, key, entry) {
+  if (n === 2 && key === 'kept' && entry && entry.flags && !entry.flags.defined) return 'A Promise, Not in Writing';
+  return (ENDING_TITLES[n] || {})[key];
+}
 function replayList(sv) {
   if (!sv) return [];
   const snaps = snapsFor(sv), L = [];
   for (let n = 1; n <= (sv.mission || 1); n++) {
     const done = n < (sv.mission || 1) || sv.done; if (!done) continue;
     const key = n === (sv.mission || 1) ? sv.ending : sv.history && sv.history['m' + n] && sv.history['m' + n].ending;
-    L.push({ n, title: (ENDING_TITLES[n] || {})[key] || '', ok: !!snaps[n] });
+    L.push({ n, title: recordedTitle(n, key, n === (sv.mission || 1) ? sv : sv.history && sv.history['m' + n]) || '', ok: !!snaps[n] });
   }
   return L;
 }
@@ -2702,7 +2706,11 @@ function wireEndButtons() {
   const h = $('#endBody h1'); if (h) { h.setAttribute('tabindex', '-1'); setTimeout(() => { try { h.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50); }
 }
 function campaignRecord() {
-  const L = []; for (let n = 1; n <= 8; n++) { const key = n === MIS() ? (S.ending || (n >= 2 ? MODS[n].ending() : G.ending())) : S.history && S.history['m' + n] && S.history['m' + n].ending; L.push([n, (ENDING_TITLES[n] || {})[key] || 'Not played']); }
+  const L = []; for (let n = 1; n <= 8; n++) {
+    const entry = n === MIS() ? S : S.history && S.history['m' + n];
+    const key = n === MIS() ? (S.ending || (n >= 2 ? MODS[n].ending() : G.ending())) : entry && entry.ending;
+    L.push([n, recordedTitle(n, key, entry) || 'Not played']);
+  }
   return '<div class="happened record"><h3>' + (S.replay ? 'The campaign record in this replay' : 'Your campaign') + '</h3><ol>' + L.map(([n, t]) => '<li><span>' + esc(misLabel(n)) + '</span> <b>' + esc(t) + '</b></li>').join('') + '</ol></div>';
 }
 /* v0.8.8: stored playtest answers prefill only for the campaign (seed) that wrote them; older answers without a seed stay stored but are not shown */
@@ -3036,7 +3044,7 @@ function skillChip(id) {
 }
 function openGate() {
   const a = acState(); if (!a) return; acPieces();
-  const sv = loadSave(), nextN = !sv ? 1 : (sv.done && (sv.mission || 1) >= 8) ? 0 : (sv.mission || 1);
+  const sv = loadSave(), nextN = !sv ? 1 : sv.done ? ((sv.mission || 1) >= 8 ? 0 : (sv.mission || 1) + 1) : (sv.mission || 1);
   const ids = Object.keys(ACADEMY.SKILLS), by = (st) => ids.filter((id) => acSkillState(id) === st);
   const learned = by('learned'), study = by('started').concat(by('ready')), later = by('later');
   const group = (title, list, empty) => '<div class="acprep"><h4>' + title + '</h4>' + (list.length ? '<ul class="acsk2s">' + list.map(skillChip).join('') + '</ul>' : '<p class="sub small">' + empty + '</p>') + '</div>';

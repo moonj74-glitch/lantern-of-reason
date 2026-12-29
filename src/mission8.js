@@ -297,7 +297,7 @@ const M8 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Academy hill';
   },
-  startTrust() { const h = G.S.history; const t = (h.m7 && h.m7.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m7 && h.m7.trust != null ? h.m7.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 30 + goodCount() * 2 + (G.mh(7, 'steelman') ? 3 : 0) + (G.mh(6, 'eudoraPublic') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (lf('lessonDone') ? 1 : 0)) / 7; },
   zone() { return null; },
