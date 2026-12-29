@@ -89,6 +89,11 @@ function check(A) {
     const k0 = b.steps[0].kind; if (k0 !== 'show' && k0 !== 'demo' && !((k0 === 'bridge' || k0 === 'arch' || k0 === 'cistern') && b.steps[0].demo) && !(k0 === 'forge' && (b.steps[0].tasks || []).some((k) => k.demo))) fail(at(0) + ' must show (SHOW comes first)');
     if (!b.steps[b.steps.length - 1].apply) fail(wid + '/' + b.id + ': last step must be applied on your own');
     if (!b.steps.some((s) => s.guided)) fail(wid + '/' + b.id + ': needs a guided step');
+    const stages = b.steps.map((s,i) => !i ? 'show' : s.guided ? 'guide' : s.apply ? 'apply' : 'practice');
+    if (!/^show guide( guide)* practice( practice)* apply$/.test(stages.join(' '))) fail(b.id + ': expected SHOW, GUIDE, PRACTICE, independent APPLY');
+    const problem = s => JSON.stringify(s, (k,v) => ['guided','apply','hint'].includes(k) ? undefined : typeof v === 'function' ? String(v) : v);
+    const final = b.steps[b.steps.length - 1];
+    if (b.steps.slice(0,-1).some(s => problem(s) === problem(final))) fail(b.id + ': APPLY must not repeat a previous problem');
     if (b.steps.some((s, i) => s.apply && i !== b.steps.length - 1)) fail(wid + '/' + b.id + ': only the last step is "on your own"');
     // no concept may first appear in the final step: everything the last step asks for must be shown in SHOW and met in an earlier step
     const concepts = (st, prevPz) => {

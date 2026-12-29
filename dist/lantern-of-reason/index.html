@@ -9482,11 +9482,12 @@ function stageOf(st, i) { return i === 0 ? 'show' : st.apply ? 'apply' : st.guid
 /* a step is finished: its stage is earned and the bench remembers where you are (saved at once) */
 function stepMark(bench, i) {
   const a = acState(), st = bench.steps[i];
-  acEarn(null, bench.skill, stageOf(st, i));
+
   if ((a.benches[bench.id] || 0) < i + 1) a.benches[bench.id] = i + 1;
   if (i + 1 >= bench.steps.length) a.benches[bench.id] = bench.steps.length;
-  save();
-  if (i + 1 >= bench.steps.length && bench.card) acEarn(bench.card); // at once: leaving instead of pressing Finish keeps the card
+  // One save contains the accepted answer, position and any new card together.
+  acEarn(i + 1 >= bench.steps.length ? bench.card : null, bench.skill, stageOf(st, i));
+
 }
 function stepDone(wid, bench, i) {
   stepMark(bench, i);
@@ -9568,9 +9569,11 @@ function stepTag(wid, bench, i, st) {
 /* a sentence quoted inside feedback, without the comma or semicolon it had inside its argument */
 function quoted(t) { return '\u201c' + String(t).replace(/[,;]\s*$/, '') + '\u201d'; }
 function swapToNext(wid, bench, i) {
+  stepMark(bench, i);
   const c = $('#wsCheck'); if (c) c.remove();
   document.querySelectorAll('#modalBody .acsent, #modalBody .choice, #modalBody .acv').forEach((b) => { b.disabled = true; });
-  primaryBtn($('#wsBtns'), i + 1 >= bench.steps.length ? 'Finish' : 'Next', () => stepDone(wid, bench, i), 'wsNext');
+  const last = i + 1 >= bench.steps.length;
+  primaryBtn($('#wsBtns'), last ? 'Finish' : 'Next', () => last ? finishBench(wid, bench) : runStep(wid, bench, i + 1), 'wsNext');
 }
 /* one right answer among options, graded by the step's own rule: a counterexample test, a model check, or the authored strawman verdict */
 function optionRight(st, o) {
@@ -10934,7 +10937,10 @@ function ciPoured(k, pred, r, auto, then) {
   else if (pred === r.fate) ciMsg(true, 'As you said. ' + s.why);
   else { CI.miss++; ciMsg(false, 'Not as you said. ' + s.why); }
   if (then) return then();
-  if (r.fate === 'leak') return ciVesselDone('leaky');
+  if (r.fate === 'leak') {
+    if (CI.stage === 'apply' && pred !== 'leak') CI.needsRetry = true;
+    return ciVesselDone('leaky');
+  }
   CI.busy = false; ciLock(false);
   const left = document.querySelectorAll('#ciTray .ciwho:not(.used)').length;
   ciTask(CI.called ? 'You called it leaky. Find the situation that leaks.' : left ? 'Pour another situation, or call it: sealed, or it leaks.' : 'Every situation is poured. Call it: is the vessel sealed, or could some other situation leak?');
@@ -10948,6 +10954,7 @@ function ciCall(call) {
   if (call === 'sealed' && sealed) return ciSeal('right');
   if (call === 'leaky' && !sealed) { CI.called = true; ciMsg(true, 'Then show it. Pour the situation that leaks: every premise true, the conclusion false.'); ciTask('Find the situation that leaks.'); const x = $('#ciLeaky'); if (x) x.disabled = true; return; }
   CI.miss++;
+  if (CI.stage === 'apply') CI.needsRetry = true;
   if (call === 'leaky') return ciSeal('wrong');
   // called sealed, but it leaks: Mira pours the situation that shows it
   const k = v.tray.findIndex((s) => ACL.pour(v, s.people).fate === 'leak');
@@ -10989,6 +10996,7 @@ function ciDone(kind) {
   ciTask((kind === 'sealed' ? 'Sealed.' : 'It leaks.') + (CI.story ? '' : ' Cistern ' + (i + 1) + ' tested.'));
   const wk = $('#ciWork'); wk.classList.add('cidone'); wk.insertAdjacentHTML('beforeend', '<p class="thlesson">' + esc(st.lesson) + '</p>'); ciFit(); wk.scrollTop = wk.scrollHeight; announce(st.lesson);
   if (CI.story) return ciButtons([['Go on', () => closeModal(), true, 'ciNext']]);   // closing hands the first call back to the conversation
+  if (CI.needsRetry) return ciButtons([['Try again.', () => openCistern(wid, bench, i), true, 'ciNext']]);
   stepMark(bench, i);
   ciButtons([[i + 1 < N ? 'Next cistern' : 'Finish', () => { modalOnClose = null; ciStop(); $('#modalClose').setAttribute('aria-label', 'Close'); if (i + 1 < N) openCistern(wid, bench, i + 1); else finishBench(wid, bench); }, true, 'ciNext']]);
 }

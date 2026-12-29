@@ -167,7 +167,7 @@ def run_bench(r, wid, bi, checks):
         press(r, '#wsNext')
     r.page.wait_for_timeout(150)
     words = [x.split('·')[1].strip() if x else '' for x in stages]
-    checks.append((f'{bench["id"]}: the steps go Watch, then With help, Practise, On your own', words[0] == 'Watch' and 'With help' in words and words[-1] == 'On your own'))
+    checks.append((f'{bench["id"]}: the steps go Watch, then With help, Practise, On your own', words == ['Watch', 'With help', 'Practise', 'On your own']))
     card = r.js("() => { const c = document.querySelector('#modalBody .accard.big b'); return c && c.textContent; }")
     checks.append((f'{bench["id"]}: finishing the bench shows its card', bool(card)))
     press(r, '#wsBack')
