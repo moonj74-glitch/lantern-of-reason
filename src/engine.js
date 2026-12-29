@@ -3820,7 +3820,11 @@ function wire() {
   window.addEventListener('keyup', (e) => { keys[keyName(e)] = false; });
   window.addEventListener('blur', () => stopMove());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
-  window.addEventListener('pagehide', e => { if (e.isTrusted) stageReload(); save(); });
+  window.addEventListener('pagehide', e => {
+    if (e.isTrusted) stageReload();
+    // A closing page never gets its turn at the lock, so write now; save() still refuses a slot another tab has changed.
+    writing = true; try { save(); } finally { writing = false; }
+  });
   ['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound || SET.music) ac(); }, { passive: true }));
   setInterval(musicTick, 200);
   window.addEventListener('pointerup', (e) => { if (padDir && padFinger !== null && e.pointerId !== padFinger) return; padDir = null; padFinger = null; document.querySelectorAll('#dpad button.held').forEach((x) => x.classList.remove('held')); });
