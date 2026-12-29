@@ -118,6 +118,7 @@ const server = createServer((req, res) => {
     await expectVisible(b, '#restoreBackupGo');
     b.once('dialog', async dialog => { await dialog.accept(); });
     await b.click('#restoreBackupGo');
+    await b.getByText('Backup restored.').first().waitFor({ state: 'attached', timeout: 5000 }); // Continue is already there from before the restore
     await expectVisible(b, '#continueBtn');
     const restored = await snapshot(b);
     assert.deepEqual(restored.map(raw => JSON.parse(raw)), [bundle.campaign, bundle.previous, bundle.replay, bundle.starts]);
