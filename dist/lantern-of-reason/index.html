@@ -696,7 +696,7 @@ body.reduced .thbub.on, body.reduced .shakeit { animation: none; }
         <button id="aboutBtn" class="btn ghost">About</button>
       </div>
       <p id="saveNote" class="tfoot" role="status" hidden></p>
-      <p class="tfoot">Prototype v0.8.17</p>
+      <p class="tfoot">Prototype v0.8.18</p>
     </div>
   </section>
 
@@ -2612,7 +2612,7 @@ const WORKBENCH = {
     options: [
       { id: 'b', t: 'The Fountain Pump is well built.', why: 'Perhaps true, but not enough: being well built isn’t the same as giving safe water, and it says nothing about the new cistern.' },
       { id: 'c', t: 'Nobody will fall sick from the new cistern.', why: 'That’s the conclusion itself. Assuming it to prove it would be arguing in a circle.' },
-      { id: 'a', ok: true, t: 'Whatever the guild builds gives safe water.', why: 'That’s the missing link. With it, the argument reaches its conclusion. Without it, it doesn’t. Now: is it true?' },
+      { id: 'a', ok: true, t: 'Whatever the guild builds gives safe water.', why: 'That’s the missing link. With it, the argument reaches its conclusion. Without it, or another premise that does the same work, it doesn’t. Now: is it true?' },
       { id: 'd', t: 'The Harbor Pump is badly built.', why: 'Maybe so, but it doesn’t connect the guild’s work to safe water.' },
     ],
     then: { ask: 'Is that unstated premise true? What would you need to know?',
@@ -3106,7 +3106,7 @@ const M3_LOGIC = {
       { id: 'd', t: 'Some who signed the night register are not masters.', f: { somenot: ['S', 'M'] }, why: 'Doesn’t follow: nothing rules out every signer being a master.' },
       { id: 'e', t: 'Every master is a keyholder.', f: { all: ['M', 'K'] }, why: 'Doesn’t follow: "all keyholders are masters" doesn’t turn around. There could be masters with no key.' },
     ],
-    note: ['convert', 'The First Door: from "all keyholders are masters" and "some signers are keyholders," both "some signers are masters" and "some masters are signers" follow, and nothing more.'] },
+    note: ['convert', 'The First Door: from "all keyholders are masters" and "some signers are keyholders," both "some signers are masters" and "some masters are signers" follow. None of the other choices does.'] },
   door2: { type: 'follows', title: 'The Second Door: No, and None', terms: ['A', 'S', 'F'],
     intro: 'Take both premises as true. Choose every conclusion that must follow. Remember: "all" never promises anyone is there.',
     premises: [{ t: 'All archivists study in this hall.', f: { all: ['A', 'S'] } }, { t: 'No one who studies in this hall carries fire past the second door.', f: { no: ['S', 'F'] } }],
@@ -3856,11 +3856,11 @@ const D_ORDER = ['d_tally', 'd_sample', 'd_gorran', 'd_mill', 'd_test', 'd_tansy
 
 Object.assign(NOTES, {
   sample: { kind: 'Move', title: 'A fair sample',
-    body: 'How a sample is chosen matters more than how big it is. Twenty sacks drawn by lot from every part of the granary tell you more than six hundred from the front row. And a fair sample is still an estimate: another draw would come out a little different.' },
+    body: 'How a sample is chosen matters more than how big it is. Twenty sacks drawn by lot from every part of the granary tell you more than six hundred from the front row. And a fair sample is still an estimate: another draw could come out a little different.' },
   baserate: { kind: 'Move', title: 'Ask what you’d expect anyway',
     body: 'Before reading anything into "thirty of forty," ask what share you’d expect if nothing were different. If three loaves in four are Vessari grain, three sour loaves in four being made from it is exactly what you’d expect.' },
   fairtest: { kind: 'Move', title: 'A fair test',
-    body: 'To find out whether something works, compare doing it with not doing it. Split the cases by lot so the groups start alike, treat both the same in every other way, and judge without knowing which is which. A before-and-after can’t tell you which of two changes did it.' },
+    body: 'To find out whether something works, compare doing it with not doing it. Split the cases by lot, so the groups tend to start alike, treat both the same in every other way, and judge without knowing which is which. A before-and-after can’t tell you which of two changes did it.' },
 });
 notesFrom(5, 'sample', 'baserate', 'fairtest');
 
@@ -4145,7 +4145,7 @@ const M5_LOGIC = {
   fairtest: { type: 'design', title: 'A fair test', needs: ['comparison', 'random', 'blind', 'same'],
     intro: 'Dockmaster Garrow dried some damp sacks, and complaints halved. Does drying the damp sacks make the bread sweet again? Choose every step a fair test needs, and nothing that would spoil it.',
     statements: [
-      { id: 'a', t: 'Split the damp sacks by drawing lots: dry half, leave half as they are.', adds: ['comparison', 'random'], why: 'Needed: a comparison group, and lots so the two halves start out alike.' },
+      { id: 'a', t: 'Split the damp sacks by drawing lots: dry half, leave half as they are.', adds: ['comparison', 'random'], why: 'Needed: a comparison group, and lots, so the two halves tend to start out alike.' },
       { id: 'b', t: 'The tasters judge the loaves without knowing which sacks they came from.', adds: ['blind'], why: 'Needed: if the tasters know, what they expect can change what they taste.' },
       { id: 'c', t: 'Bake both halves the same way: same ovens, same day, same recipe.', adds: ['same'], why: 'Needed: otherwise a difference could come from the baking, not the drying.' },
       { id: 'd', t: 'Dry the worst-looking sacks and compare them with the best-looking.', flaw: 'groups differ', why: 'Not fair: the two groups differ before you start, so you can’t tell what the drying did.' },
@@ -6060,7 +6060,7 @@ ACADEMY.WORKSHOPS = {
         ] },
       { id: 'strawman', skill: 'strawman', card: 'strawman', title: 'Strawmen',
         steps: [
-          { kind: 'show', shows: ['fair', 'unfair'], t: 'A strawman answers a view nobody holds. Watch.',
+          { kind: 'show', shows: ['fair', 'unfair'], t: 'A strawman answers a view the other person doesn’t hold. Watch.',
             frames: [
               'Ana says: “Let’s close the market road to carts on festival days, so children can walk safely.”',
               'Bram replies: “Ana wants to ban carts forever and starve every shop in town.” That isn’t what Ana said. Bram is answering a more extreme view, which is easier to knock down. That’s a strawman.',
@@ -6340,7 +6340,7 @@ ACADEMY.THEATRE = {
         'Now Pip’s answer is rebuilt from Juno’s own words. Watch the first piece go in, then place the rest.',
         'The furniture mountain is gone. Pip still disagrees, but now about the real bench. Strong disagreement is not a strawman.',
         'Last, sort what Pip said. Watch the twisted line go through the trapdoor, then sort the other one.'],
-      lesson: 'A strawman answers a claim nobody made. An honest objection answers the real one, even when it disagrees hard.' },
+      lesson: 'A strawman answers a claim the other side didn’t make. An honest objection answers the real one, even when it disagrees hard.' },
 
     { id: 'library', stage: 'guide', title: 'The Late Library', a: 'bram', b: 'juno', backdrop: '#2c3557',
       intro: 'Your turn, with help. Bram has a request for the library.',
@@ -6395,7 +6395,7 @@ ACADEMY.THEATRE = {
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.17';
+const VERSION = '0.8.18';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

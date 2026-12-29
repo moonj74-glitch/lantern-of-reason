@@ -43,11 +43,11 @@ const D_ORDER = ['d_tally', 'd_sample', 'd_gorran', 'd_mill', 'd_test', 'd_tansy
 
 Object.assign(NOTES, {
   sample: { kind: 'Move', title: 'A fair sample',
-    body: 'How a sample is chosen matters more than how big it is. Twenty sacks drawn by lot from every part of the granary tell you more than six hundred from the front row. And a fair sample is still an estimate: another draw would come out a little different.' },
+    body: 'How a sample is chosen matters more than how big it is. Twenty sacks drawn by lot from every part of the granary tell you more than six hundred from the front row. And a fair sample is still an estimate: another draw could come out a little different.' },
   baserate: { kind: 'Move', title: 'Ask what you’d expect anyway',
     body: 'Before reading anything into "thirty of forty," ask what share you’d expect if nothing were different. If three loaves in four are Vessari grain, three sour loaves in four being made from it is exactly what you’d expect.' },
   fairtest: { kind: 'Move', title: 'A fair test',
-    body: 'To find out whether something works, compare doing it with not doing it. Split the cases by lot so the groups start alike, treat both the same in every other way, and judge without knowing which is which. A before-and-after can’t tell you which of two changes did it.' },
+    body: 'To find out whether something works, compare doing it with not doing it. Split the cases by lot, so the groups tend to start alike, treat both the same in every other way, and judge without knowing which is which. A before-and-after can’t tell you which of two changes did it.' },
 });
 notesFrom(5, 'sample', 'baserate', 'fairtest');
 
@@ -332,7 +332,7 @@ const M5_LOGIC = {
   fairtest: { type: 'design', title: 'A fair test', needs: ['comparison', 'random', 'blind', 'same'],
     intro: 'Dockmaster Garrow dried some damp sacks, and complaints halved. Does drying the damp sacks make the bread sweet again? Choose every step a fair test needs, and nothing that would spoil it.',
     statements: [
-      { id: 'a', t: 'Split the damp sacks by drawing lots: dry half, leave half as they are.', adds: ['comparison', 'random'], why: 'Needed: a comparison group, and lots so the two halves start out alike.' },
+      { id: 'a', t: 'Split the damp sacks by drawing lots: dry half, leave half as they are.', adds: ['comparison', 'random'], why: 'Needed: a comparison group, and lots, so the two halves tend to start out alike.' },
       { id: 'b', t: 'The tasters judge the loaves without knowing which sacks they came from.', adds: ['blind'], why: 'Needed: if the tasters know, what they expect can change what they taste.' },
       { id: 'c', t: 'Bake both halves the same way: same ovens, same day, same recipe.', adds: ['same'], why: 'Needed: otherwise a difference could come from the baking, not the drying.' },
       { id: 'd', t: 'Dry the worst-looking sacks and compare them with the best-looking.', flaw: 'groups differ', why: 'Not fair: the two groups differ before you start, so you can’t tell what the drying did.' },

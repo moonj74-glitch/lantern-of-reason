@@ -453,7 +453,7 @@ ACADEMY.WORKSHOPS = {
         ] },
       { id: 'strawman', skill: 'strawman', card: 'strawman', title: 'Strawmen',
         steps: [
-          { kind: 'show', shows: ['fair', 'unfair'], t: 'A strawman answers a view nobody holds. Watch.',
+          { kind: 'show', shows: ['fair', 'unfair'], t: 'A strawman answers a view the other person doesn’t hold. Watch.',
             frames: [
               'Ana says: “Let’s close the market road to carts on festival days, so children can walk safely.”',
               'Bram replies: “Ana wants to ban carts forever and starve every shop in town.” That isn’t what Ana said. Bram is answering a more extreme view, which is easier to knock down. That’s a strawman.',
@@ -733,7 +733,7 @@ ACADEMY.THEATRE = {
         'Now Pip’s answer is rebuilt from Juno’s own words. Watch the first piece go in, then place the rest.',
         'The furniture mountain is gone. Pip still disagrees, but now about the real bench. Strong disagreement is not a strawman.',
         'Last, sort what Pip said. Watch the twisted line go through the trapdoor, then sort the other one.'],
-      lesson: 'A strawman answers a claim nobody made. An honest objection answers the real one, even when it disagrees hard.' },
+      lesson: 'A strawman answers a claim the other side didn’t make. An honest objection answers the real one, even when it disagrees hard.' },
 
     { id: 'library', stage: 'guide', title: 'The Late Library', a: 'bram', b: 'juno', backdrop: '#2c3557',
       intro: 'Your turn, with help. Bram has a request for the library.',

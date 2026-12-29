@@ -277,7 +277,7 @@ const M3_LOGIC = {
       { id: 'd', t: 'Some who signed the night register are not masters.', f: { somenot: ['S', 'M'] }, why: 'Doesn’t follow: nothing rules out every signer being a master.' },
       { id: 'e', t: 'Every master is a keyholder.', f: { all: ['M', 'K'] }, why: 'Doesn’t follow: "all keyholders are masters" doesn’t turn around. There could be masters with no key.' },
     ],
-    note: ['convert', 'The First Door: from "all keyholders are masters" and "some signers are keyholders," both "some signers are masters" and "some masters are signers" follow, and nothing more.'] },
+    note: ['convert', 'The First Door: from "all keyholders are masters" and "some signers are keyholders," both "some signers are masters" and "some masters are signers" follow. None of the other choices does.'] },
   door2: { type: 'follows', title: 'The Second Door: No, and None', terms: ['A', 'S', 'F'],
     intro: 'Take both premises as true. Choose every conclusion that must follow. Remember: "all" never promises anyone is there.',
     premises: [{ t: 'All archivists study in this hall.', f: { all: ['A', 'S'] } }, { t: 'No one who studies in this hall carries fire past the second door.', f: { no: ['S', 'F'] } }],

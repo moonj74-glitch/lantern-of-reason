@@ -703,7 +703,7 @@ const WORKBENCH = {
     options: [
       { id: 'b', t: 'The Fountain Pump is well built.', why: 'Perhaps true, but not enough: being well built isn’t the same as giving safe water, and it says nothing about the new cistern.' },
       { id: 'c', t: 'Nobody will fall sick from the new cistern.', why: 'That’s the conclusion itself. Assuming it to prove it would be arguing in a circle.' },
-      { id: 'a', ok: true, t: 'Whatever the guild builds gives safe water.', why: 'That’s the missing link. With it, the argument reaches its conclusion. Without it, it doesn’t. Now: is it true?' },
+      { id: 'a', ok: true, t: 'Whatever the guild builds gives safe water.', why: 'That’s the missing link. With it, the argument reaches its conclusion. Without it, or another premise that does the same work, it doesn’t. Now: is it true?' },
       { id: 'd', t: 'The Harbor Pump is badly built.', why: 'Maybe so, but it doesn’t connect the guild’s work to safe water.' },
     ],
     then: { ask: 'Is that unstated premise true? What would you need to know?',
