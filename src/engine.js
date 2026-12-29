@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const T = 32;
-const VERSION = '0.8.18';
+const VERSION = '0.8.19';
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -217,6 +217,9 @@ function save(explicit = false) {
   refreshSaveStatus();
   return ok;
 }
+/* A page that is going away, or a phone putting it to sleep, may never get its turn at the lock, so this write does not wait.
+   save() still refuses a slot another tab has changed. */
+function saveNow() { writing = true; try { return save(); } finally { writing = false; } }
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), 300); }
 // A closing document may never receive an asynchronous lock. On reload, replay
 // this tab's checkpoint only under the lock and only against its exact parent.
@@ -3819,11 +3822,10 @@ function wire() {
   });
   window.addEventListener('keyup', (e) => { keys[keyName(e)] = false; });
   window.addEventListener('blur', () => stopMove());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); save(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopMove(); saveNow(); } else if (saveConflicted()) toast(SAVE_CONFLICT, 'bad'); });
   window.addEventListener('pagehide', e => {
     if (e.isTrusted) stageReload();
-    // A closing page never gets its turn at the lock, so write now; save() still refuses a slot another tab has changed.
-    writing = true; try { save(); } finally { writing = false; }
+    saveNow();
   });
   ['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (AC || SET.sound || SET.music) ac(); }, { passive: true }));
   setInterval(musicTick, 200);
