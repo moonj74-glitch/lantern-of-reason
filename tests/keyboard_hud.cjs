@@ -65,6 +65,7 @@ async function main() {
     page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
     page.setDefaultTimeout(7000);
     await page.goto(pathToFileURL(selected).href);
+    await visible(page, "#academyBtn"); // the title is hidden for its first moment, and Tab finds nothing then
     await focusByTab(page, "academyBtn");
     await page.keyboard.press("Enter");
     await page.locator("#nameIn").fill("Synthetic Avery");
