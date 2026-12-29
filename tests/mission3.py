@@ -158,17 +158,9 @@ with sync_playwright() as pw:
         shut2 = r.js("() => window.__LR.walkTile(9, 3)")
         r.plan = {'m3.wyn.hub': ['ready'], 'm3.wyn.confirm': 'go', 'm3.c.2': 'concede'}
         r.js("() => window.__LR.walkTo('wyn')")
-        t0 = time.time()
-        while time.time() - t0 < 60:
-            s = r.dstate()
-            if s['open'] and s['id'] == 'm3.c.3': break
-            if s['open'] and s['typing']: r.click('#dlgText')
-            elif s['open'] and s['ch']:
-                v = r.plan[s['id']]; c = v.pop(0) if isinstance(v, list) else v; r.choose(c, s['id'])
-            elif s['open'] and s['next']: r.click('#dlgNext')
-            elif not s['open']:
-                if not r.js('() => window.__LR.walking()'): r.click('#talkBtn')
-            r.page.wait_for_timeout(60)
+        # Arrival may open the conversation before a pending Talk click.
+        if not r.court_until('m3.c.3', r.plan, timeout=60):
+            raise AssertionError('Inquiry did not reach m3.c.3 before the reload')
         c_mid = r.S('S.crowd'); n_mid = r.S('Object.keys(S.notes).length')
         r.page.wait_for_timeout(600); r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(900)
         resumed = r.dstate()['id']; c_res = r.S('S.crowd')

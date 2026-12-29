@@ -10,9 +10,14 @@ with sync_playwright() as pw:
     r.page.wait_for_timeout(700)
     r.shot('intro-dlg')
     r.plan = {'intro.3': 'a'}
-    print(r.dialog())
+    dialogue = r.dialog()
+    print(dialogue)
     r.page.wait_for_timeout(300)
     r.shot('world')
-    print('pos', r.js('() => window.__LR.pos()'))
+    pos = r.js('() => window.__LR.pos()')
+    print('pos', pos)
     print(r.errors)
     r.close()
+    if dialogue != ['intro.' + str(i) for i in range(1,6)] or pos != [20,7,'district'] or r.errors:
+        raise AssertionError((dialogue, pos, r.errors))
+    print('PASS smoke')

@@ -21,6 +21,10 @@ with sync_playwright() as pw:
     for i in range(40):
         r.page.wait_for_timeout(150)
         if r.dstate()['open']: break
-    print('touch dpad moved', p1[1]-p0[1] > 30, 'stopped after release', abs(p2[1]-p1[1]) < 2, 'fenn dialog', r.dstate()['id'])
+    moved, stopped, dialogue = p1[1]-p0[1] > 30, abs(p2[1]-p1[1]) < 2, r.dstate()['id']
+    print('touch dpad moved', moved, 'stopped after release', stopped, 'fenn dialog', dialogue)
     print(r.errors)
     r.close()
+    if not moved or not stopped or dialogue != 'fenn.start' or r.errors:
+        raise AssertionError((moved, stopped, dialogue, r.errors))
+    print('PASS touch')
