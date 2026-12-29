@@ -112,22 +112,39 @@ Object.assign(NODES, {
     lantern: { words: ['never be rebuilt'], note: 'The Academy failed Lowmarket. Does it follow that it must end, rather than change?' },
     ch: [
       { id: 'show', present: true },
-      { id: 'follow', lan: true, t: 'That doesn’t follow. That it failed Lowmarket is a reason to change it. Whether to end it is a further question.', go: 'm8.c.4', fx: () => { G.crowd(3); G.note('remedy', 'At the Last Council, Hale: the Academy failed Lowmarket, so it should never be rebuilt. You granted the first and showed the second didn’t follow.'); },
+      { id: 'follow', lan: true, t: 'That doesn’t follow. That it failed Lowmarket is a reason to change it. Whether to end it is a further question.', go: 'm8.c.4', fx: () => { G.crowd(3); G.note('remedy', 'At the Last Council, Hale: the Academy failed Lowmarket, so it should never be rebuilt. ' + (lf('conceded') ? 'You granted the first and showed the second didn’t follow.' : 'You showed that the second doesn’t follow from the first.')); },
         why: { tone: 'ok', t: 'The right distinction. A written plan for a different Academy would make it concrete.' } },
       { id: 'agree', t: 'Then I suppose it shouldn’t be rebuilt.', go: 'm8.c.4',
-        why: { tone: 'bad', t: 'You granted the criticism, which was right, and then the conclusion along with it. "It failed us" doesn’t settle "end it" over "change it."' } },
+        why: () => ({ tone: 'bad', t: (lf('conceded') ? 'You granted the criticism, which was right, and then the conclusion along with it.' : 'First you wouldn’t grant the criticism, which was right; now you grant the conclusion, which it doesn’t support.') + ' "It failed us" doesn’t settle "end it" over "change it."' }) },
     ] },
   'm8.c.3p': { sp: 'you', crowd: true, t: 'Eudora and Proctor Wyn have written a plan: lectures open to anyone, the Archive open every evening, accounts on the gate every month, a Lowmarket seat on the Academy’s council, and not one crown from Lowmarket’s waterworks money, ever again. It isn’t "the Academy as it was, or no Academy." There’s a third door.', next: 'm8.c.3r' },
   'm8.c.3r': { sp: 'tessaly', crowd: true, t: 'Noted. The council has more than two choices.', fx: () => G.set('dilemmaShown'), next: 'm8.c.4' },
 
   'm8.c.4': { sp: 'hale', crowd: true, t: 'A plan written by masters. Every master on this hill thinks like Sallow. They’ll smile, and shut the doors again.',
     ch: [
+      /* v0.8.8: test Hale's argument in the Cistern, as in Mission 1. "It leaks" -> oneT (the old 'one' choice's effects, explained
+         as found), a first "sealed" -> sallowtoo. */
+      { id: 'test', toy: { label: 'Test Hale’s argument', title: 'Hale’s argument', who: 'You', map: { leaky: 'oneT', sealed: 'sallowtoo' }, react: { leaky: 'm8.c.4tL', sealed: 'm8.c.4tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: '"Another" is any other master on the hill. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'One master isn’t every master. What Sallow would do tells you about Sallow.',
+          vessels: [{ premises: ['Sallow is a master.', 'Sallow would shut the doors.'], conclusion: 'So every master would shut them.', terms: ['master', 'shut'], badges: { master: 'master', shut: 'would shut the doors' },
+            f: { p: [{ is: ['Sallow', 'master'] }, { is: ['Sallow', 'shut'] }], c: { all: ['master', 'shut'] } },
+            tray: [
+              { id: 'all', t: 'Every master like Sallow', people: { Sallow: ['master', 'shut'], Another: ['master', 'shut'] }, why: 'Holds: Sallow is a master who would shut the doors, and so would the other. Every premise and the conclusion are true here.' },
+              { id: 'other', t: 'A master who would open them', people: { Sallow: ['master', 'shut'], Another: ['master'] }, why: 'Leaks: Sallow is a master who would shut the doors, so both premises are true. But another master would keep them open, so the conclusion is false. Invalid.' },
+              { id: 'open', t: 'Sallow keeps them open', people: { Sallow: ['master'], Another: ['master'] }, why: 'Won’t pour: premise 2 is false here. Sallow would keep the doors open, so this can’t test the argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'one', t: 'One master isn’t every master.', go: 'm8.c.5', fx: () => { G.crowd(2); G.note('hasty', 'At the Last Council, Hale: every master thinks like Sallow. One master isn’t all of them.'); },
         why: { tone: 'ok', t: 'The right objection. Naming the masters who did otherwise would make it stick.' } },
       { id: 'sallowtoo', t: 'Sallow’s an old fool. Nobody listens to him.', go: 'm8.c.5', fx: () => { G.crowd(4); G.trust(-1); },
         why: { tone: 'bad', t: 'People did listen to him: he named Ione at the first Inquiry. Mocking him doesn’t answer Hale’s point about the others.' } },
+      { id: 'oneT', if: () => false, t: 'One master isn’t every master.', go: 'm8.c.5', fx: () => { G.crowd(2); G.note('hasty', 'At the Last Council, Hale: every master thinks like Sallow. One master isn’t all of them.'); },
+        why: { tone: 'good', t: 'You found the leak: what one master would do doesn’t show what every master would. Naming the masters who did otherwise would make it stick.' } },
     ] },
+  'm8.c.4tL': { sp: 'hale', crowd: true, t: '...Then name me one who didn’t.', next: 'm8.c.5' },
+  'm8.c.4tS': { sp: 'hale', crowd: true, t: 'Every master on this hill thinks like Sallow. You’ll see.', next: 'm8.c.5' },
   'm8.c.4m': { sp: 'you', crowd: true, t: () => M8.wynLine() + (G.mh(6, 'eudoraPublic') ? ' And Master Eudora stood up in front of all of you and said she’d been wrong about the Clamor.' : G.mh(6, 'eudoraRevised') ? ' And Master Eudora changed her mind about the Clamor when she was shown the evidence.' : '') + ' Sallow is one master. He isn’t all of them.', next: 'm8.c.4r' },
   'm8.c.4r': { sp: () => G.mh(6, 'eudoraPublic') ? 'hale' : 'tessaly', crowd: true, t: () => G.mh(6, 'eudoraPublic') ? '...I was there when she said it. I’ll grant you that.' : 'Noted.', fx: () => G.set('hastyShown'), next: 'm8.c.5' },
 
@@ -150,7 +167,7 @@ Object.assign(NODES, {
       { id: 'never', t: 'The Academy took Lowmarket’s repair money and kept its doors shut. Don’t rebuild it. Give the hill to Lowmarket’s market, and let Ione keep a reading room.', go: 'm8.c.vote', fx: () => { G.set('concl', 'never'); G.crowd(4); },
         why: { tone: 'ok', t: 'A choice you may make. But there’s a written plan to change it. Ending it gives up what it could be for Lowmarket.' } },
       { id: 'asis', t: 'The Academy was this city’s pride for two hundred years, and its faults were a few people’s faults. Rebuild it as it was, and trust its masters to do better.', go: 'm8.c.vote', fx: () => { G.set('concl', 'asis'); G.crowd(-6); G.trust(-2); },
-        why: { tone: 'bad', t: 'You granted that it failed Lowmarket, then asked for it back unchanged.' } },
+        why: () => ({ tone: 'bad', t: lf('conceded') ? 'You granted that it failed Lowmarket, then asked for it back unchanged.' : 'The record shows it failed Lowmarket, and you asked for it back unchanged.' }) },
       { id: 'delay', t: 'Feelings are too raw on both sides tonight. Wait a year, until tempers cool, and decide then with clearer heads and better numbers.', go: 'm8.c.vote', fx: () => G.set('concl', 'delay'),
         why: { tone: 'bad', t: 'Waiting isn’t neutral: the donors on the hill can rebuild without the council. And nothing a year would add is missing tonight: the criticism, the plan and the costs are all on the table.' } },
     ] },
@@ -177,7 +194,7 @@ Object.assign(PRESENT, {
         why: { tone: 'ok', t: 'Accounts answer part of it. What the Academy would do differently answers the rest.' } },
     },
     miss: {
-      l_log: { t: 'The waterworks log supports Hale’s criticism, which you’ve granted. It doesn’t touch whether the Academy should end.', crowd: 0 },
+      get l_log() { return { t: 'The waterworks log supports Hale’s criticism' + (lf('conceded') ? ', which you’ve granted' : '') + '. It doesn’t touch whether the Academy should end.', crowd: 0 }; },
       l_ione: { t: 'Ione’s petition supports Hale’s criticism. It doesn’t touch whether the Academy should end.', crowd: 0 },
       l_masters: { t: 'What the masters did answers a different claim.' },
       l_record: { t: 'Sabine’s record answers a different claim.' },
@@ -280,7 +297,7 @@ const M8 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Academy hill';
   },
-  startTrust() { const h = G.S.history; const t = (h.m7 && h.m7.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m7 && h.m7.trust != null ? h.m7.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 30 + goodCount() * 2 + (G.mh(7, 'steelman') ? 3 : 0) + (G.mh(6, 'eudoraPublic') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (lf('lessonDone') ? 1 : 0)) / 7; },
   zone() { return null; },

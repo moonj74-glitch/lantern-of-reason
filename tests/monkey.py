@@ -5,6 +5,8 @@ Oren's hint (what a player who asks Oren would do), more often late in a run, an
 Fails on: page errors, console warnings/errors (e.g. a missing dialogue node), out-of-range values,
 a dialogue that can't be advanced, or never reaching the end screen."""
 import sys, random, time, json; import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import os
+CLICK = int(os.getenv('LR_CLICK_MS', '5000'))
 from harness import *
 from playwright.sync_api import TimeoutError as PWTimeout
 
@@ -56,7 +58,9 @@ def step(r, s, steps):
     if s['screen'] == 'title':
         if s['cont'] and (start_m > 1 or rng.random() < 0.95): r.click('#continueBtn')   # a run aimed at a later mission keeps its save
         else:
-            r.click('#newBtn'); r.page.wait_for_timeout(100)
+            # A timed-out click may have already opened the form.
+            if not r.page.is_visible('#nameIn'):
+                r.click('#newBtn'); r.page.wait_for_timeout(100)
             r.page.fill('#nameIn', rng.choice(['Ari', 'Zoë', "O'Neil", 'Ana-María', 'X'])); r.click('#nameGo')
         r.page.wait_for_timeout(300); return
     if s['screen'] == 'intro':
@@ -69,9 +73,9 @@ def step(r, s, steps):
             x = rng.random()
             if x < 0.3: r.click(f'.lsort button[data-sort="{rng.choice(["street", "water", "day"])}"]')
             elif x < 0.65 and r.page.locator('#lq .lopt:not([disabled])').count():
-                o = r.page.locator('#lq .lopt:not([disabled])'); o.nth(rng.randrange(o.count())).click(timeout=1500)
+                o = r.page.locator('#lq .lopt:not([disabled])'); o.nth(rng.randrange(o.count())).click(timeout=CLICK)
             elif x < 0.8 and r.page.locator('.tok').count():
-                t = r.page.locator('.tok'); t.nth(rng.randrange(t.count())).click(timeout=1500)
+                t = r.page.locator('.tok'); t.nth(rng.randrange(t.count())).click(timeout=CLICK)
             else: r.click('#modalClose')
             r.page.wait_for_timeout(60); return
         if 'journal' in m and r.page.locator('#openLedgerBtn').count() and rng.random() < 0.1:
@@ -83,11 +87,11 @@ def step(r, s, steps):
                 o = r.page.locator('.opts .choice:not([disabled])'); x = rng.random()
                 if x < 0.1: r.click('#modalClose')
                 elif r.page.locator('#lgCheck').count() and x < 0.4: r.click('#lgCheck')
-                elif o.count(): o.nth(rng.randrange(o.count())).click(timeout=1500)
+                elif o.count(): o.nth(rng.randrange(o.count())).click(timeout=CLICK)
             elif r.page.locator('#wbDone').count(): r.click('#wbDone')
             elif 'workbench' in m:
                 o = r.page.locator('.opts .choice:not([disabled])')
-                if o.count() and rng.random() < 0.85: o.nth(rng.randrange(o.count())).click(timeout=1500)
+                if o.count() and rng.random() < 0.85: o.nth(rng.randrange(o.count())).click(timeout=CLICK)
                 else: r.click('#modalClose')
             elif r.page.locator('.valve').count():
                 if rng.random() < 0.25:
@@ -100,10 +104,10 @@ def step(r, s, steps):
                     if rng.random() < 0.4: r.click('#lever')
             else:
                 opts = r.page.locator('.opts .choice')
-                if opts.count() and rng.random() < 0.85: opts.nth(rng.randrange(opts.count())).click(timeout=1500)
+                if opts.count() and rng.random() < 0.85: opts.nth(rng.randrange(opts.count())).click(timeout=CLICK)
                 else: r.click('#modalClose')
         elif 'journal' in m and rng.random() < 0.5:
-            tabs = r.page.locator('.tab'); tabs.nth(rng.randrange(tabs.count())).click(timeout=1500)
+            tabs = r.page.locator('.tab'); tabs.nth(rng.randrange(tabs.count())).click(timeout=CLICK)
         elif 'settings' in m and rng.random() < 0.15 and r.page.locator('#toTitle').count():
             r.click('#toTitle')
         else:
@@ -154,15 +158,16 @@ with sync_playwright() as pw:
     warns = []
     r.page.on('console', lambda m: warns.append(m.text) if m.type in ('warning', 'error') else None)
     _click = r.click
-    r.click = lambda sel, timeout=1500: _click(sel, timeout=timeout)
+    r.click = lambda sel, timeout=CLICK: _click(sel, timeout=timeout)
     t0 = time.time(); steps = 0
     while steps < max_steps:
         steps += 1
         try:
             st0 = r.js(STATE_JS)
-            if steps % 500 == 0: print(f'step {steps}: screen={st0["screen"]} mission={r.js("() => window.__LR.S && window.__LR.S.mission")} D={st0["D"]} map={(st0["S"] or {}).get("map")} hearing={(st0["S"] or {}).get("hearing")}', flush=True)
+            if steps % 50 == 0: print(f'step {steps}: screen={st0["screen"]} mission={r.js("() => window.__LR.S && window.__LR.S.mission")} D={st0["D"]} map={(st0["S"] or {}).get("map")} hearing={(st0["S"] or {}).get("hearing")}', flush=True)
             if step(r, st0, steps) == 'stop': break
         except PWTimeout:
+            print('click timeout', steps, st0['screen'], st0['D'], flush=True)
             V['races'] += 1
             if V['races'] > 80: V['problems'].append('too many click timeouts'); break
     end = r.js('() => window.__LR.screen') == 'end'

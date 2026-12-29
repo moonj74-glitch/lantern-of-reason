@@ -97,7 +97,7 @@ def m6(r):
               'm6.c.2': 'EV:f_ink', 'm6.c.3': 'EV:f_watch', 'm6.c.4': 'EV:f_lantern', 'm6.c.5': 'proportion'}
     r.visit('wyn6', 'm6.wyn.hub'); r.visit('mabry', 'm6.mabry.w'); r.visit('mlog', 'm6.log.ink')
     r.visit('warden', 'm6.warden.b'); r.logic('fits', ['c', 'd']); r.visit('tull', 'm6.tull.1'); r.visit('hale6', 'm6.hale.c')
-    r.visit('ione6', 'm6.ione.s'); r.logic('sources', ['b', 'd']); r.visit('ines6', 'm6.ines.f'); r.visit('eudora', 'm6.eudora.t')
+    r.visit('ione6', 'm6.ione.s'); r.logic('sources', ['b', 'd', 'f']); r.visit('ines6', 'm6.ines.f'); r.visit('eudora', 'm6.eudora.t')
     r.visit('wyn6', 'm6.c.0'); r.page.wait_for_timeout(800)
 
 def m7(r):
@@ -141,7 +141,7 @@ with sync_playwright() as pw:
         ('campaign record: seven of seven', 'Across the campaign, all seven earlier missions' in final),
         ('campaign complete, no further hand-off', 'The campaign is complete' in final and 'Go on to Mission' not in final),
         ('the finished campaign survives a reload', label.startswith('See your ending') and 'Mission 8' in label and 'The Lantern Passed On' in again),
-        ('title screen names the whole campaign', sub.strip() == 'A campaign in eight missions'),
+        ('title screen names the whole campaign', sub.strip() == 'An Academy to explore, and a campaign in eight missions'),
         ('notebook carried the whole way', len(S['notes']) >= 40 and all(k in S['notes'] for k in ['trace', 'define', 'valid', 'forms', 'sample', 'reliable', 'steelman', 'hasty'])),
         ('Oren stayed with you', S['bond'] >= 1),
     ]

@@ -41,6 +41,8 @@ def play_open(r, final=False, limit=250):
         st = r.dstate()
         if st['modal'] and not st['open']:
             solve_modal(r); continue
+        if st['modal'] and r.js("() => !!window.__LR.cistern()"):   # v0.8.7: a story toy opened from a hearing
+            r.toy('leaky'); continue
         if not st['open']: return
         if st['typing']: r.click('#dlgText'); continue
         cids = [c['cid'] for c in st['ch'] if not c['dis']]

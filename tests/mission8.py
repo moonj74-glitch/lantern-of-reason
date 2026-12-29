@@ -114,7 +114,7 @@ with sync_playwright() as pw:
                   ('Mission 8 intro follows the Common House', 'drains are sealed' in intro),
                   ('Mission 8 starts with Missions 1–7 archived', st == [8, 'hill', 'health', 'answered']),
                   ('reload keeps Mission 8 and the lesson', label2.startswith('Continue as') and st2 == [8, 'hill', True]),
-                  ('title screen: the whole campaign', sub.strip() == 'A campaign in eight missions'),
+                  ('title screen: the whole campaign', sub.strip() == 'An Academy to explore, and a campaign in eight missions'),
                   ('mid-council reload resumes at the start, gains undone', got and resumed == 'm8.c.0' and c_res < c_mid)]
         print(st, st2, resumed, c_mid, c_res, repr(sub))
     ok = report(r, checks)

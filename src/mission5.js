@@ -43,11 +43,11 @@ const D_ORDER = ['d_tally', 'd_sample', 'd_gorran', 'd_mill', 'd_test', 'd_tansy
 
 Object.assign(NOTES, {
   sample: { kind: 'Move', title: 'A fair sample',
-    body: 'How a sample is chosen matters more than how big it is. Twenty sacks drawn by lot from every part of the granary tell you more than six hundred from the front row. And a fair sample is still an estimate: another draw would come out a little different.' },
+    body: 'How a sample is chosen matters more than how big it is. Twenty sacks drawn by lot from every part of the granary tell you more than six hundred from the front row. And a fair sample is still an estimate: another draw could come out a little different.' },
   baserate: { kind: 'Move', title: 'Ask what you’d expect anyway',
-    body: 'Before reading anything into "thirty of forty," ask what share you’d expect if nothing were different. If three loaves in four are Vessari grain, three sour households in four eating it is exactly what you’d expect.' },
+    body: 'Before reading anything into "thirty of forty," ask what share you’d expect if nothing were different. If three loaves in four are Vessari grain, three sour loaves in four being made from it is exactly what you’d expect.' },
   fairtest: { kind: 'Move', title: 'A fair test',
-    body: 'To find out whether something works, compare doing it with not doing it. Split the cases by lot so the groups start alike, treat both the same in every other way, and judge without knowing which is which. A before-and-after can’t tell you which of two changes did it.' },
+    body: 'To find out whether something works, compare doing it with not doing it. Split the cases by lot, so the groups tend to start alike, treat both the same in every other way, and judge without knowing which is which. A before-and-after can’t tell you which of two changes did it.' },
 });
 notesFrom(5, 'sample', 'baserate', 'fairtest');
 
@@ -106,7 +106,7 @@ Object.assign(NODES, {
   'm5.board.done': { sp: 'narr', t: 'Your twenty sacks are chalked on the board: two moldy, both from the back stacks.', end: true },
 
   /* Corder Bask */
-  'm5.bask.1': { sp: 'bask', t: 'Corder Bask, grain factor. Inland grain, honest grain. Read my flyer: in thirty of the forty households with sour bread, the sour loaf was Vessari grain. Thirty of forty! Ban it at the Docks and the bread comes right.',
+  'm5.bask.1': { sp: 'bask', t: 'Corder Bask, grain factor. Inland grain, honest grain. Read my flyer: thirty of the forty sour loaves were Vessari grain. Thirty of forty! Ban it at the Docks and the bread comes right.',
     lantern: BASK_LANTERN, fx: () => G.set('metBask'),
     ch: [
       { id: 'base', lan: true, t: 'Thirty of forty, out of how many loaves? How much of Lowmarket’s bread is Vessari grain?', go: 'm5.bask.b',
@@ -155,7 +155,7 @@ Object.assign(NODES, {
     ] },
   'm5.gorran.d': { sp: 'gorran', t: 'North wall’s leaked since the spring storms. The back stacks lean right on it. Smells of damp in there. Nobody checks the back. Order nine says the nearest stack, so that’s what they check.',
     fx: () => { G.clue('d_gorran'); G.note('testimony', 'Gorran hauls the sacks himself. He was in a position to know the back stacks lean on a leaking wall, and that nobody checks them.'); }, next: 'm5.gorran.hub' },
-  'm5.sabine.1': { sp: 'sabine', t: 'Forty households with sour bread, by my count. Bask got his numbers from me. Then he did his own arithmetic with them.', end: true },
+  'm5.sabine.1': { sp: 'sabine', t: 'Forty sour loaves, by my count; people brought them to me. Bask got his numbers from me. Then he did his own arithmetic with them.', end: true },
   'm5.saya.1': { sp: 'saya', t: () => (G.S.history.m1 && !G.m1('votePassed') ? 'The council sent my crew away, then found it still wanted Vessari grain. So here we are again. ' : '') + 'Bask’s flyer says our grain rots. Our grain and his sit in the same stacks, against the same wet wall. Check it, student. You did last time.', end: true },
   'm5.seep': { sp: 'narr', t: 'Under the lantern, a dark tide-mark runs along the granary’s north-east corner, where the back stacks lean against the wall.', fx: () => G.set('sawDamp'), next: 'm5.seep2' },
   'm5.seep2': { sp: 'oren', t: 'Damp, right where the back stacks are. And order nine only checks the front.', end: true },
@@ -166,17 +166,33 @@ Object.assign(NODES, {
   'm5.c.1': { sp: 'tessaly', crowd: true, t: 'Lowmarket’s bread has gone sour. I want to know what is wrong with the grain, and what should be done about it. Dockmaster.', next: 'm5.c.2' },
   'm5.c.2': { sp: 'garrow', crowd: true, t: 'Under order nine, my clerks checked twenty sacks this month. All sound. The grain is sound.',
     ch: [
+      /* v0.8.8: test the Dockmaster's argument in the Cistern, as in Mission 1. "It leaks" -> whichT (the old 'which' choice's
+         effects; Garrow's own answer m5.c.2w is the reaction), a first "sealed" -> size. */
+      { id: 'test', toy: { label: 'Test the Dockmaster’s argument', title: 'The Dockmaster’s argument', who: 'You', map: { leaky: 'whichT', sealed: 'size' }, react: { leaky: 'm5.c.2w', sealed: 'm5.c.2tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: '"Twenty" is the twenty sacks his clerks checked; "Rest" is every other sack at the Docks. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'Twenty sound sacks tell you about those twenty. The trouble is where the twenty came from, not how many there were.',
+          vessels: [{ premises: ['My clerks checked twenty sacks.', 'Every sack they checked was sound.'], conclusion: 'So the grain is sound.', terms: ['sack', 'checked', 'sound'], badges: { sack: 'sack', checked: 'checked', sound: 'sound' },
+            f: { p: [{ is: ['Twenty', 'checked'] }, { all: ['checked', 'sound'] }], c: { all: ['sack', 'sound'] } },
+            tray: [
+              { id: 'allsound', t: 'Every sack sound', people: { Twenty: ['sack', 'checked', 'sound'], Rest: ['sack', 'sound'] }, why: 'Holds: the twenty were checked and sound, and so is every other sack. Every premise and the conclusion are true here.' },
+              { id: 'moldy', t: 'Twenty sound, moldy sacks elsewhere', people: { Twenty: ['sack', 'checked', 'sound'], Rest: ['sack'] }, why: 'Leaks: the twenty were checked and all sound, so both premises are true. But sacks nobody checked are moldy, so the conclusion is false. Twenty sound sacks say nothing about the ones nobody checked. Invalid.' },
+              { id: 'unchecked', t: 'Nobody checked', people: { Twenty: ['sack', 'sound'], Rest: ['sack', 'sound'] }, why: 'Won’t pour: premise 1 is false here. Nobody checked any sacks, so this can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'which', t: 'Twenty sacks from where?', go: 'm5.c.2w', fx: () => G.crowd(2),
         why: { tone: 'ok', t: 'The right question. A fairer sample of your own would settle it.' } },
       { id: 'size', t: 'Twenty is too few. Check a thousand.', go: 'm5.c.3', fx: () => G.crowd(3),
         why: { tone: 'bad', t: 'A thousand from the front row would tell you more about the front row. The trouble is where the twenty came from, not how many there were.' } },
+      { id: 'whichT', if: () => false, t: 'Twenty sacks from where?', go: 'm5.c.2w', fx: () => G.crowd(2),
+        why: { tone: 'good', t: 'You found the leak: twenty sound sacks show those twenty are sound, not the rest. Where they came from decides what they can tell you. A fairer sample of your own would settle it.' } },
     ] },
+  'm5.c.2tS': { sp: 'garrow', crowd: true, t: 'Twenty sacks, all sound, as order nine requires. The grain is sound.', next: 'm5.c.3' },
   'm5.c.2w': { sp: 'garrow', crowd: true, t: 'The nearest stack, as order nine requires.', next: 'm5.c.3' },
   'm5.c.2s': { sp: 'you', crowd: true, t: 'I drew twenty sacks by lot from every stack: six front, eight middle, six back. Two were moldy, both from the back. Your twenty all came from the front row, by the door.', next: 'm5.c.2r' },
   'm5.c.2r': { sp: 'tessaly', crowd: true, t: 'So the front row looks sound, and the trouble you found is at the back. Noted.', fx: () => G.set('sampleShown'), next: 'm5.c.3' },
 
-  'm5.c.3': { sp: 'bask', crowd: true, t: 'Here is the count that matters. In thirty of the forty households with sour bread, the sour loaf was Vessari grain. Thirty of forty! Ban Vessari grain at the Docks.',
+  'm5.c.3': { sp: 'bask', crowd: true, t: 'Here is the count that matters. Of the forty sour loaves, thirty were Vessari grain. Thirty of forty! Ban Vessari grain at the Docks.',
     lantern: BASK_LANTERN,
     ch: [
       { id: 'show', present: true },
@@ -251,10 +267,10 @@ Object.assign(PRESENT, {
   },
   'm5.c.3': {
     pool: D_ORDER, then: 'm5.c.4',
-    claim: 'Corder Bask: in thirty of forty sour households the sour loaf was Vessari grain; so ban Vessari grain.',
+    claim: 'Corder Bask: thirty of the forty sour loaves were Vessari grain; so ban Vessari grain.',
     retort: { sp: 'bask', t: 'And how does that touch thirty of forty?' },
     ok: {
-      d_mill: { tier: 'strong', go: 'm5.c.3m', fx: () => { G.crowd(8); G.trust(1); G.note('baserate', 'Corder Bask: in thirty of forty sour households the sour loaf was Vessari grain. The Tide Mill’s ledger: three loaves in four were Vessari grain. Thirty of forty is what you’d expect.'); },
+      d_mill: { tier: 'strong', go: 'm5.c.3m', fx: () => { G.crowd(8); G.trust(1); G.note('baserate', 'Corder Bask: thirty of the forty sour loaves were Vessari grain. The Tide Mill’s ledger: three loaves in four were Vessari grain. Thirty of forty is what you’d expect.'); },
         why: { tone: 'good', t: 'You compared his count with what you’d expect anyway, and it matched.' } },
       d_gorran: { tier: 'partial', fx: () => G.crowd(4), say: 'The back stacks lean on a leaking wall, Vessari and inland grain alike. Damp spoils any grain.',
         reply: { sp: 'bask', t: 'And yet: thirty of forty.' },
@@ -304,7 +320,7 @@ const M5_LOGIC = {
     opened: 'You draw twenty by lot: six from the front, eight from the middle, six from the back. Two are moldy, both from the back stacks.', goLabel: 'Back to the quay',
     done() { lgDone('sample'); G.set('sampleDone'); G.clue('d_sample'); G.note('sample', 'The sample board: twenty sacks drawn by lot from every stack, in proportion. Two were moldy, both from the back. Six hundred from the front row would have found none.'); } },
   rate: { type: 'rate', title: 'The Tide Mill’s ledger', observed: { n: GRAIN.sour.n, of: GRAIN.sour.of }, base: GRAIN.vessariShare,
-    intro: 'Corder Bask: in thirty of the forty households with sour bread, the sour loaf was Vessari grain. The mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. What does Bask’s count show?',
+    intro: 'Corder Bask: thirty of the forty sour loaves were Vessari grain. The mill’s ledger: three loaves in every four baked in Lowmarket this season were Vessari grain. What does Bask’s count show?',
     options: [
       { id: 'a', t: 'Vessari grain goes sour more often. Most of the sour bread was Vessari.', claim: 'worse', why: 'Three loaves in four were Vessari grain, and three sour loaves in four were Vessari grain. That’s what you’d expect if both grains went sour at the same rate.' },
       { id: 'b', t: 'No difference shows. It’s the share you’d expect anyway.', claim: 'same', why: 'Yes. Compared with how much of it Lowmarket eats, Vessari grain turns up among the sour loaves no more often than you’d expect.' },
@@ -316,7 +332,7 @@ const M5_LOGIC = {
   fairtest: { type: 'design', title: 'A fair test', needs: ['comparison', 'random', 'blind', 'same'],
     intro: 'Dockmaster Garrow dried some damp sacks, and complaints halved. Does drying the damp sacks make the bread sweet again? Choose every step a fair test needs, and nothing that would spoil it.',
     statements: [
-      { id: 'a', t: 'Split the damp sacks by drawing lots: dry half, leave half as they are.', adds: ['comparison', 'random'], why: 'Needed: a comparison group, and lots so the two halves start out alike.' },
+      { id: 'a', t: 'Split the damp sacks by drawing lots: dry half, leave half as they are.', adds: ['comparison', 'random'], why: 'Needed: a comparison group, and lots, so the two halves tend to start out alike.' },
       { id: 'b', t: 'The tasters judge the loaves without knowing which sacks they came from.', adds: ['blind'], why: 'Needed: if the tasters know, what they expect can change what they taste.' },
       { id: 'c', t: 'Bake both halves the same way: same ovens, same day, same recipe.', adds: ['same'], why: 'Needed: otherwise a difference could come from the baking, not the drying.' },
       { id: 'd', t: 'Dry the worst-looking sacks and compare them with the best-looking.', flaw: 'groups differ', why: 'Not fair: the two groups differ before you start, so you can’t tell what the drying did.' },
@@ -386,7 +402,7 @@ const M5 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Grain Docks';
   },
-  startTrust() { const h = G.S.history; const t = (h.m4 && h.m4.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m4 && h.m4.trust != null ? h.m4.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(4, 'finding') === 'withdrawn' ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return (G.S.clueOrder.length + (df('metTess') ? 1 : 0) + (df('rateRead') ? 1 : 0)) / 8; },
   zone() { return null; },

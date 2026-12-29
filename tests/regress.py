@@ -70,7 +70,9 @@ with sync_playwright() as pw:
     c0 = None
     r.click('#dlgChoices button[data-cid="show"]'); r.click('#dlgChoices button[data-cid="clue:cluster"]'); r.page.wait_for_timeout(700)
     tried_before = r.S("(S.tried['hear.2'] || []).length")
-    r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn'); r.page.wait_for_timeout(1000)
+    r.page.reload(); r.page.wait_for_timeout(500); r.click('#continueBtn')
+    r.page.wait_for_function("() => !!window.__LR.D",timeout=8000)
+    print('hearing reload',r.dstate()['id'],tried_before,r.S("(S.tried && S.tried['hear.2'] || []).length"))
     checks.append(('reload after a miss resumes at the hearing start with the miss undone', r.dstate()['id'] == 'hear.0' and tried_before == 1 and r.S("(S.tried && S.tried['hear.2'] || []).length") == 0))
     r.close()
 
@@ -79,7 +81,9 @@ with sync_playwright() as pw:
     new_game(r)
     for c in ['firstcase', 'water', 'cluster']: r.js(f"() => window.G.clue('{c}')")
     r.js("() => { const S = window.__LR.S; S.flags.metSabine = true; S.flags.fennTalked = true; S.flags.sabineAsked = true; S.flags.askedNotSick = true; }")
-    r.page.wait_for_timeout(300)
+    # Wait for the actual autosave, not merely the 300 ms debounce interval.
+    r.page.wait_for_function("""() => {const s=JSON.parse(localStorage.getItem('lantern.save.v1'));
+       return s.flags.metSabine && ['firstcase','water','cluster'].every(k=>s.clues[k]);}""", timeout=10000)
     r.js("""() => { const s = JSON.parse(localStorage.getItem('lantern.save.v1'));
        delete s.seed; delete s.ledger; delete s.tried; delete s.mission; delete s.history;
        s.tm = { walk: 1, talk: 1, menu: 0, idle: 0, since: 0, gap: 0, toHearing: 1, hints: 0, tabs: {}, resumes: 0 };

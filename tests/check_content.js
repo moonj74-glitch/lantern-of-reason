@@ -85,6 +85,24 @@ if (R.filter((r) => r[1] === 'fountain' && /docks/.test(r[3])).length !== 2) pro
   // optional fixture: 9 spoiled crates among 108 flagged is 8⅓ %; against a base rate of one in twelve, that is no difference
   if (Math.abs(9 / 108 - 1 / 12) > 1e-12 || LOGIC.rateClaim({ observed: { n: 9, of: 108 }, base: 1 / 12 }) !== 'same') problems.push('reference: 9 of 108 is 8⅓%, the same as a one-in-twelve base rate');
   if (LOGIC.rateClaim({ observed: { n: 30, of: 40 }, base: 0.75 }) !== 'same') problems.push('reference: 30 of 40 against a base rate of three in four is no difference'); }
+// v0.6.2 reasoning corrections, with expected answers worked out by hand (not read from the evaluators)
+{ const L6 = MODS[6].logic, byId = (P, id) => LOGIC.items(P).find((x) => x.id === id);
+  // sources: two sources are independent when they have different origins; a shared interest alone does not make them dependent
+  const expectIndep = { a: false, b: true, c: false, d: true, e: false, f: true };
+  for (const [id, want] of Object.entries(expectIndep)) { const it = byId(L6.sources, id); if (!it) problems.push('M6 sources: missing pair ' + id); else if (LOGIC.right(L6.sources, it) !== want) problems.push('M6 sources: pair ' + id + ' should be ' + (want ? 'independent' : 'not independent')); }
+  // fits: no account is excluded by weather alone, and each excluded account contradicts an explicit observation
+  const F = L6.fits;
+  if (F.statements.some((x) => /lightning/i.test(x.t) && x.contradicts.length)) problems.push('M6 fits: lightning must not be excluded by the weather');
+  if (Object.keys(F.observations).some((k) => /clear|night|weather/i.test(F.observations[k]))) problems.push('M6 fits: weather must not be used as an observation');
+  for (const x of F.statements) if (x.contradicts.some((k) => !F.observations[k])) problems.push('M6 fits: ' + x.id + ' contradicts an unknown observation');
+  const fitting = F.statements.filter((x) => !x.contradicts.length).map((x) => x.id).sort().join();
+  if (fitting !== 'c,d') problems.push('M6 fits: the accident (c) and the deliberate fire (d) should be the accounts that fit; got ' + fitting);
+  // the glass and crowd are stated as observations, not as general rules about heat or crowds
+  const everyM6 = Object.values(NODES).filter((n) => n && typeof n.t === 'string').map((n) => n.t).join(' ') + JSON.stringify(Object.values(CLUES).map((c) => c.text + c.short));
+  if (/Heat (blows|bursts) glass outward/i.test(everyM6)) problems.push('M6: a general rule about heat and glass is still stated');
+  // Mission 3: no line claims Sallow's own presence disproves the rule
+  const m3 = JSON.stringify(Object.entries(NODES).filter(([k]) => k.startsWith('m3.c.3')).map(([, v]) => v.t));
+  if (/absurd|would convict you too/i.test(m3)) problems.push('M3: Sallow\u2019s presence must not be presented as disproving his rule'); }
 // logic doors and locks: every authored verdict must agree with the exact evaluators (LOGIC / PROP / KK)
 let doors = 0;
 for (const M of Object.values(MODS)) for (const [id, P] of Object.entries(M.logic || {})) {
@@ -118,6 +136,28 @@ if (typeof GRAIN_ !== 'undefined') {
 }
 // each mission's clues: present in its own PRESENT pools only
 for (const M of Object.values(MODS)) for (const cl of M.clueOrder || []) if (!CLUES[cl]) problems.push('mission ' + M.n + ' unknown clue ' + cl);
-console.log([...new Set(problems)].join('\n') || 'CONTENT CHECKS OK', '| nodes', ids.size, '| logic doors', doors);
+// v0.8.7: Academy toys inside the story. Every pour's feedback starts with its computed verdict (ACL.pour), an invalid
+// vessel has exactly one leak beside a hold and a won't-pour, and each call maps to a real choice of that node:
+// the right call ("it leaks") to a choice explained as good, the wrong call to one that isn't.
+let toys = 0;
+{ const ctx = require('vm').createContext({ console, window: {} });
+  require('vm').runInContext(['content.js'].concat(MFILES, ['academy.js']).map((f) => fs.readFileSync('src/' + f, 'utf8')).join('\n') + '\n;globalThis.__ACL = ACL;', ctx);
+  const ACL = ctx.__ACL, tone = (c) => { const w = typeof c.why === 'function' ? c.why() : c.why; return w && w.tone; };
+  for (const [id, n] of Object.entries(NODES)) for (const c of n.ch || []) {
+    if (!c.toy) continue; toys++; const T0 = c.toy, at = id + ' toy: ';
+    if (!T0.step || T0.step.kind !== 'cistern' || (T0.step.vessels || []).length !== 1) { problems.push(at + 'must be one Cistern vessel'); continue; }
+    const v = T0.step.vessels[0], fates = v.tray.map((x) => ACL.pour(v, x.people));
+    if (ACL.sealed(v)) problems.push(at + 'a sealed story vessel is not supported yet');
+    v.tray.forEach((x, j) => { const r = fates[j], lead = r.fate === 'nopour' ? 'Won’t pour: premise ' + (r.premise + 1) + ' is false here.' : r.fate === 'holds' ? 'Holds:' : 'Leaks:';
+      if (!x.why.startsWith(lead)) problems.push(at + x.id + ' should start "' + lead + '"');
+      if (r.fate === 'leak' && !/Invalid\.$/.test(x.why)) problems.push(at + x.id + ' leak should end "Invalid."'); });
+    if (fates.filter((r) => r.fate === 'leak').length !== 1 || !fates.some((r) => r.fate === 'holds') || !fates.some((r) => r.fate === 'nopour')) problems.push(at + 'needs one leak, a hold and a won’t-pour');
+    const right = n.ch.find((x) => x.id === T0.map.leaky), wrong = n.ch.find((x) => x.id === T0.map.sealed);
+    if (!right || !wrong || right.toy || wrong.toy) problems.push(at + 'calls must map to this node’s own choices');
+    for (const k of ['leaky', 'sealed']) if (T0.react && !NODES[T0.react[k]]) problems.push(at + 'reaction to ' + k + ' is not a node');
+    else if (tone(right) !== 'good' || tone(wrong) === 'good') problems.push(at + 'the right call must map to a good choice, the wrong one to a choice that isn’t');
+  }
+}
+console.log([...new Set(problems)].join('\n') || 'CONTENT CHECKS OK', '| nodes', ids.size, '| logic doors', doors, '| story toys', toys);
 console.log(JSON.stringify(tiers));
 process.exit(problems.length ? 1 : 0);

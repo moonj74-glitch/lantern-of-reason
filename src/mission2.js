@@ -404,12 +404,28 @@ Object.assign(NODES, {
 
   'm2.c.3': { sp: 'lisle', crowd: true, t: 'And Lowmarket should know why to trust us. Our guild built the Fountain Pump, and in thirty years nobody has fallen sick from the Fountain. What we build gives safe water.',
     ch: [
+      /* v0.8.8: test Lisle's argument in the Cistern, as in Mission 1. "It leaks" -> q_gap's own outcome (gapT), a first "sealed" -> accept. */
+      { id: 'test', toy: { label: 'Test Lisle’s argument', title: 'Lisle’s argument', who: 'You', map: { leaky: 'gapT', sealed: 'accept' }, react: { leaky: 'm2.c.3tL', sealed: 'm2.c.3tS' },
+        step: { kind: 'cistern', title: 'Sealed or leaky?', ask: ['Is every premise true here?', 'If so, is the conclusion false here?'],
+          t: 'Imagine situations. One leaks if every premise is true there and the conclusion false. Pour, then call it: sealed, or it leaks.',
+          say: 'Each pump gets its badges. A situation leaks if every premise is true in it and the conclusion false.',
+          lesson: 'One safe Fountain can’t show that whatever the guild builds gives safe water. His argument needs that step, and never shows it.',
+          vessels: [{ premises: ['Our guild built the Fountain.', 'No one fell sick from it.'], conclusion: 'So our work gives safe water.', terms: ['guild', 'safe'], badges: { guild: 'guild-built', safe: 'safe water' },
+            f: { p: [{ is: ['Fountain', 'guild'] }, { is: ['Fountain', 'safe'] }], c: { all: ['guild', 'safe'] } },
+            tray: [
+              { id: 'good', t: 'Two guild pumps, both safe', people: { Fountain: ['guild', 'safe'], Another: ['guild', 'safe'] }, why: 'Holds: the guild built both pumps and both give safe water. Every premise and the conclusion are true here.' },
+              { id: 'foul', t: 'A second guild pump, foul water', people: { Fountain: ['guild', 'safe'], Another: ['guild'] }, why: 'Leaks: the guild built the Fountain and its water is safe, so both premises are true. But another guild pump gives foul water, so the conclusion is false. One safe pump can’t vouch for the rest. Invalid.' },
+              { id: 'other', t: 'Someone else built the Fountain', people: { Fountain: ['safe'] }, why: 'Won’t pour: premise 1 is false here. The guild didn’t build this Fountain, so it can’t test his argument.' }] }] } } },
       { id: 'show', present: true },
       { id: 'accept', t: 'That’s a strong record.', go: 'm2.c.4', fx: () => G.crowd(2),
         why: { tone: 'bad', t: 'A good building record is a reason to trust the building. Whether the Fountain’s good water is the guild’s doing is exactly what his argument never shows.' } },
       { id: 'motive', t: 'You’d say anything for nine hundred crowns.', go: 'm2.c.4', fx: () => { G.crowd(-5); G.trust(-1); G.note('attack', 'At the hearing you answered Lisle’s Fountain argument with his motive instead of checking it.'); },
         why: { tone: 'bad', t: 'His motive is real and irrelevant to whether the argument holds. Check the argument.' } },
+      { id: 'gapT', if: () => false, t: 'Your argument needs one more step: that whatever your guild builds gives safe water. Is that true?', go: 'm2.c.4', fx: () => { G.set('gapNamed'); G.crowd(4); },
+        why: { tone: 'good', t: 'You found the leak: a safe Fountain doesn’t show that whatever the guild builds gives safe water. Showing whether that step is true takes evidence about where the Fountain’s water comes from.' } },
     ] },
+  'm2.c.3tL': { sp: 'lisle', crowd: true, t: 'It’s been true so far!', next: 'm2.c.4' },
+  'm2.c.3tS': { sp: 'lisle', crowd: true, t: 'Thirty years, and nobody sick from the Fountain. Lowmarket can trust what we build.', next: 'm2.c.4' },
   'm2.c.3s': { sp: 'you', crowd: true, t: () => 'The Fountain draws from a deep spring under the hill. ' + (qf('springFromBook') ? 'The Academy’s survey of the wells says so. ' : 'Your own guild’s old engineer says so. ') + 'Its water was good before your guild touched it. You built the housing.', next: 'm2.c.3r' },
   'm2.c.3r': { sp: 'lisle', crowd: true, t: '...We built it well.', next: 'm2.c.4' },
 
@@ -640,7 +656,7 @@ Object.assign(PRESENT, {
     ok: {
       q_tamsin: { tier: 'strong', go: 'm2.c.7t', fx: () => { G.set('thirdShown'); G.crowd(10); G.trust(1); G.note('dilemma', 'Hale said: a Lowmarket crew, or the guilds bleed us dry. You named a third way: a Lowmarket crew led by Tamsin Rook, who ran the waterworks for eleven years.'); },
         why: { tone: 'good', t: 'You didn’t just say there were other options; you named one, with someone qualified to make it work.' } },
-      q_estimate: { tier: 'partial', fx: () => G.crowd(3),
+      q_estimate: { tier: 'partial', fx: () => { G.crowd(3); G.set('estimateShown'); },
         say: 'The guild’s figure is padded by about two hundred crowns, says the engineer who priced this job twice. That’s a reason to bargain, not a reason to pick between only two.',
         reply: { sp: 'hale', t: 'Bargain with the guild? They’ll still bleed us.' },
         why: partialWhy('It shows the guild door isn’t fixed, which weakens his dilemma. It doesn’t name a third door.') },
@@ -664,7 +680,7 @@ Object.assign(PRESENT, {
         say: 'Tamsin Rook’s crew would cost less than the guild. The squeeze is smaller than you say.',
         reply: { sp: 'voss', t: 'Smaller is still a squeeze.' },
         why: partialWhy('A cheaper option eases the squeeze, but his either-or still stands: it doesn’t find any money.') },
-      q_estimate: { tier: 'partial', fx: () => G.crowd(3),
+      q_estimate: { tier: 'partial', fx: () => { G.crowd(3); G.set('estimateShown'); },
         say: 'The guild’s price is padded by about two hundred crowns. Bargain it down and the squeeze is smaller.',
         reply: { sp: 'voss', t: 'Smaller is still a squeeze.' },
         why: partialWhy('Bargaining eases the squeeze, but his either-or still stands: it doesn’t find any money.') },
@@ -687,7 +703,7 @@ const WORKBENCH = {
     options: [
       { id: 'b', t: 'The Fountain Pump is well built.', why: 'Perhaps true, but not enough: being well built isn’t the same as giving safe water, and it says nothing about the new cistern.' },
       { id: 'c', t: 'Nobody will fall sick from the new cistern.', why: 'That’s the conclusion itself. Assuming it to prove it would be arguing in a circle.' },
-      { id: 'a', ok: true, t: 'Whatever the guild builds gives safe water.', why: 'That’s the missing link. With it, the argument reaches its conclusion. Without it, it doesn’t. Now: is it true?' },
+      { id: 'a', ok: true, t: 'Whatever the guild builds gives safe water.', why: 'That’s the missing link. With it, the argument reaches its conclusion. Without it, or another premise that does the same work, it doesn’t. Now: is it true?' },
       { id: 'd', t: 'The Harbor Pump is badly built.', why: 'Maybe so, but it doesn’t connect the guild’s work to safe water.' },
     ],
     then: { ask: 'Is that unstated premise true? What would you need to know?',
@@ -767,7 +783,7 @@ const M2 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Archive Quarter';
   },
-  startTrust() { const t = (G.S.history.m1 && G.S.history.m1.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const t = G.S.history.m1 && G.S.history.m1.trust != null ? G.S.history.m1.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   startPurse() { return 2 + (G.S.bond >= 1 ? 1 : 0); },
   courtStart() { return 35 + (G.m1('votePassed') ? 5 : 0) + (G.mh(1, 'rebuild') === 'academy' ? 5 : 0) + (G.m1('fennCorrected') ? 3 : 0) + (G.S.trust >= 6 ? 3 : 0) + (qf('haleThird') ? 4 : 0); },
   progress() { return (G.S.clueOrder.length + (qf('metTessaly') ? 1 : 0) + (qf('metVoss') ? 1 : 0)) / 11; },
@@ -814,7 +830,7 @@ const M2 = {
   },
   /* the court's ruling: it can go against your recommendation */
   rule() {
-    const rec = qf('rec'), levy = qf('levyShown'), lib = qf('libraryWaits'), est = qhas('q_estimate');
+    const rec = qf('rec'), levy = qf('levyShown'), lib = qf('libraryWaits'), est = qf('estimateShown');
     let ruling, line;
     const fundsRepair = levy || lib;
     if (rec === 'crew' && !qf('tamsinShown')) {
@@ -840,10 +856,11 @@ const M2 = {
     if (/Lib$/.test(ruling)) { G.set('libraryPostponed'); if (!qf('libraryWaits')) G.bond(-1); }
     return line;
   },
-  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
+  afterSpeaker() { return qf('libraryPostponed') ? 'oren' : qf('overruled') ? 'oren' : qf('ruling') === 'asis' ? 'lisle' : qf('thirdShown') && /^crew/.test(qf('ruling') || '') ? 'hale' : 'marrow'; },
   afterLine() {
     if (qf('libraryPostponed')) return 'The library waits a year. ...I know. Water first. I just wish it hadn’t been the last of Eudora’s Academy that paid for it.';
     if (qf('overruled')) return 'She didn’t take your recommendation. ...That’s a court for you. It has to be convinced, not just argued at.';
+    if (qf('ruling') === 'asis') return 'As written, then. The water will run clear. You have the Guild’s word on it.';
     if (qf('thirdShown') && /^crew/.test(qf('ruling') || '')) return 'A Lowmarket crew. Rook leading. ...Don’t look at me like that, student. I’ll say it: that was a better answer than mine.';
     return 'Ten days. Every Harbor home. Safer, not safe. I’ll hold myself to it.';
   },
@@ -857,7 +874,7 @@ const M2 = {
     return who + ' has the drain rebuilt and is sealing the cistern. Filters went in within ten days. ' + sand + ' Sabine’s count of new Harbor households is the lowest since the storm. She won’t say yet how much of that is the filters, the repairs, or people still drawing from Rope Street.' + (qf('defined') ? ' The contract has her keep counting for a full month after the seal.' : '');
   },
   orenClosing() {
-    let s = { kept: 'Promises in writing. Eudora would have liked that.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';
+    let s = { kept: qf('defined') ? 'Promises in writing. Eudora would have liked that.' : 'A good crew, and the right money. I wish we had written down what "clean" means.', costly: 'The water first. The library can wait a year. ...It can, can’t it?', vague: 'Clear as promised. I hate that it was exactly as promised.', stopgap: 'Sand and hope. It’s not nothing.', overruled: '' }[M2.ending()] || '';
     if (qf('m2letter')) s += ' And Eudora’s letter, {name}. "The Temple." She meant the old logic hall, above the Archive. Its doors only open for sound conclusions.';
     else if (qhas('q_oil')) s += ' And Dunn’s book says the steward’s seal ordered that oil. Not Ione. Someone in the Archive knew more than they said.';
     else s += ' Somewhere up the hill, someone still knows what happened the night the Academy burned.';
@@ -875,7 +892,8 @@ const M2 = {
     const E = { kept: ['Promises in Writing', 'The cistern is being sealed, the standard is written down, and the money came from where it was always meant to.'],
       costly: ['The Library Waits', 'The cistern is being sealed. The last of the Academy library paid for it.'],
       vague: ['Clear as Promised', 'The Guild kept its word, to the letter.'],
-      stopgap: ['Sand and Hope', 'Filters for now. The cistern waits.'] }[M2.ending()];
+      stopgap: ['Sand and Hope', 'Filters for now. The cistern waits.'] }[M2.ending()].slice();
+    if (M2.ending() === 'kept' && !qf('defined')) { E[0] = 'A Promise, Not in Writing'; E[1] = 'The cistern is being sealed, and the money came from where it was always meant to. Nobody wrote down what "clean" means.'; }
     const L = [];
     const rec = { guild: 'the guild’s rebuild with a written standard', crew: 'a Lowmarket crew under Tamsin Rook', filters: 'Marrow’s filters', asis: 'the guild’s bid as written', hale: 'a Lowmarket crew with no one named to lead it' }[qf('rec')] || 'nothing in particular';
     L.push('You recommended ' + rec + '.' + (qf('overruled') ? ' The court ruled otherwise.' : ' The court agreed.'));

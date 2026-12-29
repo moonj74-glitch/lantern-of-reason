@@ -297,7 +297,7 @@ const M7 = {
     for (const [k, v] of P) if (id.startsWith(k)) return v;
     return 'The Common House';
   },
-  startTrust() { const h = G.S.history; const t = (h.m6 && h.m6.trust) || 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
+  startTrust() { const h = G.S.history; const t = h.m6 && h.m6.trust != null ? h.m6.trust : 3; return Math.max(1, Math.min(6, Math.round(3 + (t - 3) / 2))); },
   courtStart() { return 35 + (G.mh(6, 'eudoraPublic') ? 3 : 0) + (G.mh(6, 'finding') === 'clamor' ? -5 : 0) + (G.S.trust >= 6 ? 3 : 0); },
   progress() { return 0; },
   zone() { return null; },
@@ -363,7 +363,7 @@ const M7 = {
     return M7.libraryFunded() ? 'The Last Council. Whether there’s an Academy at all. ...Hale asked for you by name. I don’t know whether that’s good.' : 'The Last Council. Whether there’s an Academy at all. I keep thinking about those fifteen hundred books. ...Hale asked for you by name.';
   },
   ending() { return cf('finding') || 'deadlock'; },
-  copyLine() { return 'Recommendation: ' + (cf('concl') || '—') + ' | Finding: ' + (cf('finding') || '—') + ' | Stated Hale’s case: ' + (cf('steelman') ? 'yes' : 'no') + ' | Oren: ' + (cf('orenPromised') ? 'promised' : cf('orenHonest') ? 'told the truth' : 'dodged'); },
+  copyLine() { return 'Recommendation: ' + (cf('concl') || '—') + ' | Finding: ' + (cf('finding') || '—') + ' | Stated Hale’s case: ' + (cf('steelman') ? 'yes' : 'no') + ' | Oren: ' + (!cf('orenAsked') ? 'not asked' : cf('orenPromised') ? 'promised' : cf('orenHonest') ? 'told the truth' : 'dodged'); },
   endInfo() {
     const E = { health: ['What It Costs', 'The drains, the wall and the fire stores. The library waits.'], library: ['The Long Memory', 'The library and the wall, with a reserve. The drains wait.'],
       start: ['A Start on Both', 'The drains, the wall, and the first of the books. The fire stores wait.'], deadlock: ['Behind Closed Doors', 'The House couldn’t agree, and the council decided without it.'],

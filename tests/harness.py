@@ -14,7 +14,7 @@ class Run:
         self.name = name
         self.pw = pw
         dev = pw.devices[device] if device else {'viewport': {'width': 1280, 'height': 800}}
-        self.browser = pw.chromium.launch()
+        self.browser = pw.chromium.launch(executable_path=os.environ.get('LR_CHROMIUM') or None)
         self.ctx = self.browser.new_context(**dev)
         self.ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin='null') if False else None
         self.page = self.ctx.new_page()
@@ -39,7 +39,8 @@ class Run:
     def shot(self, label):
         self.page.screenshot(path=str(SHOTS / f'{self.name}-{label}.png'))
 
-    def click(self, sel, timeout=5000):
+    # LR_CLICK_MS raises the click limit on a heavily loaded computer (clicks took 3-4 s on Jason's PC on 2026-11-22)
+    def click(self, sel, timeout=int(os.environ.get('LR_CLICK_MS', 5000))):
         self.page.locator(sel).first.click(timeout=timeout)
 
     # ---------- dialogue ----------
@@ -92,6 +93,8 @@ class Run:
             c = c[4:]
             if not self.js("() => document.querySelector('#lanternBtnD').classList.contains('raised')"):
                 self.click('#lanternBtnD'); self.page.wait_for_timeout(50)
+        if c.startswith('TOY:'):
+            self.click('#dlgChoices button[data-cid="test"]'); self.page.wait_for_timeout(300); self.toy(c[4:]); return
         clue = None
         if c.startswith('EV:'):
             clue, c = c[3:], 'show'
@@ -106,6 +109,28 @@ class Run:
             if self.page.locator(csel).count() == 0:
                 raise AssertionError(f'{self.name}: evidence {clue} not offered at {nid}')
             self.click(csel); self.page.wait_for_timeout(60)
+
+    def toy_idle(self, ms=40000):
+        for _ in range(ms // 100):
+            c = self.js("() => window.__LR.cistern()")
+            if c and not c['busy']: return c
+            self.page.wait_for_timeout(100)
+        raise AssertionError(f'{self.name}: the story Cistern never settled')
+
+    def toy(self, call):
+        """In a story toy (v0.8.7, one Cistern vessel): make the first call 'sealed' (after pouring one that holds) or 'leaky'
+        (then pour the leak), let it play out, and press Go on."""
+        c = self.toy_idle(); k = {f: j for j, (_, f) in reversed(list(enumerate(c['tray'])))}
+        def pour(f):
+            self.click(f'#ciTray .ciwho[data-k="{k[f]}"]'); self.page.wait_for_timeout(150)
+            self.click(f'#ciPred .cip[data-p="{f}"]'); self.page.wait_for_timeout(150); return self.toy_idle()
+        if call == 'sealed':
+            pour('holds'); self.click('#ciSealed')
+        else:
+            self.click('#ciLeaky'); self.page.wait_for_timeout(200); self.toy_idle(); pour('leak')
+        self.page.wait_for_timeout(200); c = self.toy_idle()
+        if c['phase'] != 'done': raise AssertionError(f'{self.name}: story toy not done after {call}: {c}')
+        self.click('#ciNext'); self.page.wait_for_timeout(300)
 
     LEDGER_OK = {'street': 'several', 'water': 'rates', 'day': 'before'}
 
@@ -201,7 +226,12 @@ class Run:
             elif s['open'] and s['ch']:
                 v = self.plan[s['id']]; c = v.pop(0) if isinstance(v, list) else v; self.choose(c, s['id'])
             elif s['open'] and s['next']: self.click('#dlgNext')
-            elif not s['open'] and not self.js('() => window.__LR.walking()'): self.click('#talkBtn')
+            elif not s['open'] and not self.js('() => window.__LR.walking()'):
+                # a walk's arrival can open the dialogue (hiding the Talk button) between the check above and this click
+                if self.page.locator('#talkBtn').is_visible():
+                    try: self.click('#talkBtn', timeout=1500)
+                    except Exception:
+                        if not self.dstate()['open']: raise
             self.page.wait_for_timeout(60)
         return False
 
